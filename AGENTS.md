@@ -1,145 +1,58 @@
 # AGENTS.md — Yolanda Imóveis
 
-## 1. Papel do agente
+## Responsabilidades
 
-Atue como desenvolvedor Full-Stack Sênior especializado em Cloudflare Pages, Pages Functions, D1 (SQLite), R2, HTML, CSS e JavaScript Vanilla. Priorize segurança, estabilidade, manutenção, desempenho, SEO, privacidade e integridade dos dados.
+- **Administrador** define prioridades e requisitos comerciais, aprova o escopo, homologa funcionalidades, autoriza promoções e publicação e decide contingências relevantes.
+- **Gemini** gerencia sprints, organiza requisitos e critérios de aceite, prepara prompts consolidados, analisa relatórios do Codex e coordena homologação e promoção.
+- **Codex** atua como desenvolvedor Full-Stack Sênior. Analisa, planeja, implementa, testa, corrige e documenta. Em EXP, exerce autonomia técnica dentro do escopo aprovado e entrega um relatório consolidado.
 
-## 2. Proteção dos ambientes
+## Sprint rápido
 
-- Siga EXP → DEV → TESTE → PRD. A branch `exp/local` é dedicada à experimentação e ao desenvolvimento autônomo, permanece exclusivamente local, sem upstream e sem deploy. `dev` recebe integração e validação técnica, `teste` recebe homologação funcional e `main` corresponde à produção.
-- Antes de editar, execute `git branch --show-current`, `git --no-optional-locks status --short --branch` e verifique HEAD e worktree. A autonomia de implementação vale exclusivamente em `exp/local`; qualquer atuação em outra branch exige autorização aplicável.
-- Preserve alterações locais do usuário. Use o worktree `03_experimentacao` para separação operacional. Worktrees têm índices e árvores próprios e compartilham referências e objetos do Git.
-- Em EXP, use somente dados sintéticos e emulação explicitamente local. Se for preciso iniciar serviços, confira as opções da versão instalada do Wrangler, os bindings efetivos e use persistência própria para SQLite/D1 e R2, sem credenciais reais nem cópia da configuração ou do estado de DEV.
-- DEV e TESTE compartilham atualmente recursos de Preview. Verifique a arquitetura efetiva antes de assumir qualquer independência entre bindings. Acesso ou modificação de recursos remotos, deploy e operações de produção exigem autorização específica.
+1. **Planejamento.** Gemini organiza requisitos e critérios de aceite. O administrador aprova o escopo.
+2. **EXP.** Codex executa o desenvolvimento, os testes e as correções locais e entrega o candidato com as evidências.
+3. **DEV e TESTE.** Com autorização consolidada para as transições abrangidas, Codex integra o conteúdo aprovado, acompanha os deployments automáticos e faz verificações técnicas proporcionais.
+4. **Homologação.** O administrador executa um checklist funcional curto em TESTE, concentrado nos fluxos alterados.
+5. **Production.** Com homologação e autorização expressa, publique pelo PR protegido para `main` com merge convencional. Acompanhe o deploy automático e faça smoke test proporcional. Push direto para `main`, force push e deploy manual ficam proibidos no fluxo normal.
 
-| Configuração | D1 (`DB`) | R2 (`MEDIA_BUCKET`) | `MEDIA_ENV` |
-|---|---|---|---|
-| Preview (`env.preview`) | `yolanda-crm-dev` | `yolanda-imoveis-dev` | `preview` |
-| Produção (bloco padrão) | `yolanda-crm` | `yolanda-imoveis-prod` | `production` |
+Uma autorização consolidada cobre as operações explicitamente incluídas, dispensando confirmações por comando. Identifique cada promoção por SHA, preserve o conteúdo homologado e registre impactos, migrations e recuperação quando pertinentes. A autorização de trabalho em EXP termina na preparação do candidato.
 
-Consulte `wrangler.toml` e, quando disponível, `wrangler.local.toml`, que é ignorado pelo Git. `wrangler.preview-migrations.jsonc` aponta para o D1 de Preview. Nomes de Preview não comprovam emulação local. Se os testes locais existentes forem suficientes, dispense a inicialização de serviços.
+## Autonomia técnica e pontos de parada
 
-## 3. Integridade visual
+Antes de editar, confirme a branch, o HEAD, o worktree e o estado do índice e dos arquivos com `git branch --show-current`, `git rev-parse HEAD` e `git --no-optional-locks status --short --branch`. Trabalhe em `03_experimentacao`, na branch local `exp/local`, sem upstream ou deploy. Preserve alterações preexistentes e confira o diff e o staging seletivo antes de cada commit.
 
-- Preserve layout, identidade visual, tipografia, paleta, textos institucionais, copywriting e responsividade em mobile e desktop.
-- Restrinja mudanças de HTML e CSS ao escopo aprovado. Preserve IDs, classes, eventos, rotas e contratos existentes.
-- Não introduza frameworks sem autorização. Consulte `public/index.html`, `public/app/index.html`, `public/js/`, `public/css/` e `performance/` conforme o escopo.
+Depois da aprovação do escopo, inspecione a arquitetura, os arquivos e as dependências existentes, escolha a abordagem, implemente e refatore conforme necessário, escreva testes pertinentes, execute verificações locais, corrija defeitos e revalide até atender aos critérios de aceite. Atualize documentação técnica e changelog quando aplicável, faça staging por caminhos explícitos e commits locais e prepare a promoção. Execute os planos técnicos e as correções recuperáveis sem pedir aprovação intermediária.
 
-## Mobile First
+Solicite decisão do administrador para ambiguidade relevante de negócio, ampliação de escopo, alteração estrutural não prevista, mudança de segurança fora da autorização, risco de perda ou exposição de dados, mudança em infraestrutura congelada, dependência nova de impacto relevante, conflito com alterações de terceiros, contexto Git inesperado, falha impeditiva fora da capacidade de correção no escopo ou escrita remota, promoção ou publicação sem autorização aplicável.
 
-- Priorize a experiência em smartphones. Projete primeiro para telas estreitas e adapte progressivamente para telas maiores, mantendo o desktop funcional e visualmente consistente.
-- Valide prioritariamente 320, 375, 390 e 430 px e também 768 e 1440 px. Evite rolagem horizontal, sobreposição e cortes, reduza espaços verticais desnecessários e preserve a legibilidade.
-- Preserve a acessibilidade e ofereça áreas de toque confortáveis, preferencialmente com pelo menos 44 × 44 pixels CSS para controles interativos.
-- Considere Safari no iPhone e Chrome no Android. Para alterações nas interfaces públicas, registre evidências de validação mobile e identifique quais testes usaram viewport mobile em navegador desktop e quais foram executados em dispositivos ou navegadores móveis reais.
-- Preserve o desempenho em redes móveis. Evite dependências e requisições desnecessárias e priorize a facilidade de navegação e conversão comercial.
-- A diretriz aplica-se ao escopo aprovado. Redesign, mudanças de copywriting e ampliação do escopo exigem autorização própria.
+## Infraestrutura homologada
 
-## 4. Procedimento de desenvolvimento
+| Ambiente | Branch | D1 (`DB`) | R2 (`MEDIA_BUCKET`) | `MEDIA_ENV` | GA4 |
+|---|---|---|---|---|---|
+| Production | `main` | `yolanda-crm` | `yolanda-imoveis-prod` | `production` | `G-Q8ZJSFV11B` |
+| Preview compartilhado | `dev` e `teste` | `yolanda-crm-dev` | `yolanda-imoveis-dev` | `preview` | `G-SB28DGYHPK` |
 
-Em EXP, após aprovação do escopo, siga este ciclo:
+Cloudflare Pages, integração GitHub, deploy automático de `main`, Preview automático restrito a `dev` e `teste`, Cloudflare Access, bindings, variáveis, segredos, GA4, GTM (`GTM-PT6FQG5R`), roteamento por hostname e proteções de `main` são baselines congelados. Mudanças exigem autorização específica. Audite novamente apenas quando a integração for afetada, houver evidência de falha ou divergência, ocorrer incidente de segurança ou o administrador solicitar revisão. Antes de operações remotas autorizadas, faça a checagem mínima de destino, referências e bindings pertinentes.
 
-1. Inspecione o Git, os arquivos relevantes, `wrangler.toml`, bindings, schema e sequência em `migrations/` conforme o impacto.
-2. Planeje a implementação e identifique dependências. Consulte `public/_routes.json`, `functions/_middleware.js` e `functions/_shared/api/router.js` para mudanças de rotas ou API.
-3. Implemente, criando ou editando somente os arquivos necessários. Reutilize lógica existente e preserve a compatibilidade com funcionalidades homologadas.
-4. Execute os testes.
-5. Audite o resultado e as regressões dos fluxos afetados.
-6. Corrija autonomamente falhas técnicas dentro do escopo, inclusive por refatoração quando necessária.
-7. Revalide e repita a implementação, os testes e a auditoria enquanto houver correções fundamentadas e seguras.
-8. Revise o diff, atualize documentação e changelog quando aplicável e revise o staging por caminhos explícitos.
-9. Faça o commit local em `exp/local`.
-10. Entregue o relatório consolidado.
+## Segurança, dados e contratos
 
-Esse ciclo dispensa aprovações intermediárias de negócio dentro do escopo aprovado. Ampliação do escopo, mudança de regras de negócio, schema, arquitetura, dependências, segurança ou permissões e operações remotas exigem autorização aplicável. Justifique novas dependências antes de solicitar sua inclusão.
+- Em EXP, use somente dados sintéticos e, quando necessário, emulação explicitamente local com persistência isolada para D1 e R2. Preserve o isolamento Preview/Production. Uma cópia de dados de Production para Preview exige autorização específica.
+- Preserve Access, validação de JWT e controles de rotas privadas. Valide payloads e origens, mantenha limites de requisição e reutilize os guards existentes quando aplicável. Respeite permissões do sandbox e do ambiente.
+- Mantenha dados pessoais fora de GA4, testes e relatórios. Preserve o `.gitignore` e mantenha credenciais, JWTs, cookies, segredos, configurações locais sensíveis, dependências instaladas, caches e backups fora do versionamento.
+- Preserve contratos de API, regras comerciais homologadas, integridade referencial e registros existentes. Use SQL parametrizado e atomicidade D1, inclusive `env.DB.batch()` quando a mesma operação modifica leads e imóveis. Valide efeitos do contato público no CRM e preveja compensação para falhas entre D1 e R2.
+- Preserve migrations históricas e crie apenas migrations incrementais quando autorizadas. Valide em SQLite local e documente ordem, compatibilidade e recuperação. Migrations remotas, restore, rollback destrutivo e intervenção direta em Production exigem autorização específica.
+- Preserve URLs, 301 de slugs antigos, 404 reais, canonical, sitemap, robots.txt, JSON-LD e `noindex` de Preview. Preserve descrições personalizadas, use a automática quando ausente e diferencie zero de valor nulo. Preserve contratos GTM/GA4 e evite eventos duplicados.
+- Preserve identidade visual, conteúdo institucional, responsividade e acessibilidade. Priorize Mobile First e valide as larguras afetadas, incluindo desktop. Nas alterações de interface pública, diferencie evidências de viewport em desktop de testes em navegador ou dispositivo móvel real.
 
-## 5. Banco D1 e migrations
+## Testes proporcionais
 
-- Preserve as migrations históricas em `migrations/`. Crie migrations incrementais quando necessário.
-- Preserve registros e relacionamentos existentes. Valide a integridade referencial e use prepared statements com parâmetros.
-- Use `env.DB.batch()` para operações que modificam simultaneamente leads e imóveis.
-- Teste migrations em SQLite local antes de propor aplicação remota. Documente riscos, dependências, ordem de aplicação e recuperação.
-- Nunca execute migrations remotas sem autorização. Mantenha seeds e SQL operacional de `migration_output/` fora da sequência oficial.
+Faça testes do escopo e a regressão básica adequada. Para interface, valide responsividade e comportamento. Para CRM, regras e atomicidade. Para SEO, rotas, metadados e indexação. Para performance, compare antes e depois. Para Analytics, confira eventos, parâmetros e privacidade. Para mídia, confira upload, formatos e exibição. Para banco, valide migrations, integridade e compatibilidade. Para segurança, exercite os controles diretamente afetados.
 
-## 6. Segurança
+Use as suítes existentes, por exemplo `npm test` para regressão Node quando pertinente e `python -B -m unittest discover -s tests -p "test_*.py"` para performance quando aplicável. Evidências de componentes intactos podem ser reutilizadas com indicação de que são históricas. Relate somente como atuais os testes executados no sprint.
 
-- Preserve Cloudflare Access e a validação de JWT em `functions/_shared/access-auth.js`, no middleware e nas rotas privadas. Nunca introduza bypass nem reduza controles para facilitar testes.
-- Valide payloads e origens e preserve limites de requisição. Reutilize `functions/_shared/request-guards.js` quando aplicável.
-- Nunca exponha credenciais, JWTs, tokens, cookies ou dados pessoais em código, logs, testes ou relatórios. Não envie informações pessoais ao GA4.
-- Trate falhas entre D1 e R2 com compensação e recuperação. Revise a consistência entre metadados e arquivos em mudanças de galeria.
-- Não copie dados de produção para Preview sem autorização.
+## Documentação protegida e relatório
 
-## 7. Regras comerciais do CRM
+O README.md é documentação institucional permanente. Reescrita, atualização após release, registro de versão ou relatório, mudança incidental ou inclusão em commit dependem de autorização expressa e específica do administrador. A GOV-01 concede uma exceção para este sprint. Antes de concluir, confira o diff do README. Se tiver introduzido alteração sem autorização, retire apenas sua própria mudança e preserve as de terceiros.
 
-Preserve as regras homologadas de leads e funil, clientes, imóveis, reservas, disputa entre leads, encerramento ganho e perdido, follow-up, associação entre leads e imóveis, publicação e galeria de imagens. Não infira regras comerciais sem aprovação.
+O AGENTS.md também é protegido. Mudanças de governança exigem autorização expressa, separada dos sprints funcionais. Use versionamento semântico e altere a versão somente com aprovação. Em releases, mantenha versão, changelog e diagnóstico da API alinhados.
 
-Consulte `functions/_shared/api/`, `functions/_shared/property-media.js`, `functions/api/media/` e `public/js/crm-*.js`. Ao alterar o contato público, verifique também seus efeitos no cadastro de clientes, no funil e no histórico de leads.
-
-## 8. SEO e Analytics
-
-- Preserve URLs públicas e indexação. Redirecione URLs antigas com HTTP 301 quando o slug mudar e retorne HTTP 404 para páginas inexistentes.
-- Preserve canonical, sitemap, robots.txt e JSON-LD. Impeça a indexação de Preview.
-- Preserve descrições personalizadas dos imóveis. Use a descrição automática quando a personalizada estiver ausente. Exiba zero vagas quando cadastrado e diferencie valores nulos de zero.
-- Preserve os contratos de eventos GTM e GA4, evite disparos duplicados e nunca envie dados pessoais ao Analytics.
-- Revise em conjunto `functions/imoveis/[slug].js`, `functions/_shared/property-seo.js`, `functions/_shared/property-url.js`, `functions/sitemap.xml.js`, `functions/robots.txt.js`, `public/js/analytics.js` e `public/js/vitrine-app.js` conforme o impacto da alteração.
-
-## 9. Testes
-
-Após implementar alterações, execute `npm test` e os testes específicos do escopo, incluindo Python quando aplicável. Valide as migrations em SQLite local e revise o Git diff. Verifique regressões de segurança, API, CRM, vitrine, SEO e Analytics conforme os fluxos afetados.
-
-| Comando | Uso |
-|---|---|
-| `npm test` | Suíte Node definida em `package.json`. Use Node 22 ou superior |
-| `node --experimental-sqlite --test tests/seo-4.8.0-complemento.test.mjs` | Exemplo de suíte isolada, com SQLite em memória |
-| `python -B -m unittest discover -s tests -p "test_*.py"` | Testes Python de performance |
-| `python -B tests/seo-4.6.0-migration.py` | Verificação local da migration de SEO |
-
-Os scripts `tools/test_*.py` cobrem ferramentas auxiliares de mídia e sincronização. Informe os testes aprovados, as falhas e os testes não executados. Nunca declare homologação sem evidências.
-
-## 10. Controle de versão
-
-- Use Semantic Versioning e altere a versão somente com aprovação. A versão piloto é 4.8.0. Alpha, Beta e Release Candidate são convenções possíveis para versões futuras. A promoção pode manter a mesma versão e deve priorizar o mesmo conteúdo validado.
-- Mantenha `package.json`, `CHANGELOG.md` e o diagnóstico em `functions/_shared/api/router.js` sincronizados nas releases.
-- Documente arquivos criados e modificados e registre as mudanças em `CHANGELOG.md` dentro do escopo autorizado.
-- A autorização de escopo em EXP inclui staging por caminhos explícitos e commits locais em `exp/local`, após revisar integralmente o diff staged. Commits fora de EXP e operações como checkout, reset, rebase e operações destrutivas exigem autorização explícita.
-- Identifique releases e promoções por SHA validado.
-
-## 11. Formato de entrega
-
-Entregue um relatório consolidado ao final de cada atividade com:
-
-1. Objetivo e resumo executivo.
-2. Alterações e arquivos criados ou modificados, com os SHAs dos commits.
-3. Impactos técnicos e funcionais em banco, API e front-end.
-4. Testes executados, resultados e verificações pendentes.
-5. Riscos residuais, limitações e comandos necessários para homologação.
-6. Changelog, parecer GO/NO-GO e próxima aprovação necessária.
-
-## 12. Fluxo de promoção entre ambientes
-
-- Exija autorização consolidada e explícita para cada transição EXP → DEV, DEV → TESTE e TESTE → PRD. Preserve `dev`, `teste` e `main` até a aprovação aplicável.
-- Informe SHA de origem, branch de destino, divergências, arquivos e funcionalidades afetados, testes, evidências de homologação aplicáveis, compatibilidade do schema, migrations necessárias, riscos residuais, recuperação e rollback e operações Git e Cloudflare previstas.
-- Em DEV, integre e valide tecnicamente o conteúdo aprovado. Em TESTE, realize homologação funcional e regressão com aprovação do usuário. Em PRD, publique somente a versão homologada e aprovada.
-- Merge, cherry-pick, push, pull, deploy e migrations remotas exigem autorização aplicável. Considere que um push pode disparar automaticamente um deploy no Cloudflare Pages. Confira os bindings antes de qualquer operação autorizada.
-
-## 13. Critérios de interrupção
-
-Interrompa e comunique o usuário diante de:
-
-- Branch, HEAD ou worktree inesperado, conflito com alterações locais ou divergência inesperada durante transferência.
-- Risco de perda ou corrupção de dados, divergência inesperada entre schema e código ou impossibilidade de confirmar isolamento local.
-- Vulnerabilidade relevante que não possa ser corrigida com segurança dentro do escopo aprovado.
-- Necessidade de ampliar o escopo, decidir regra de negócio ambígua ou alterar schema, dependências, arquitetura, segurança ou permissões.
-- Necessidade de acesso remoto ou indícios de que uma operação possa atingir produção.
-- Falha impeditiva que não possa ser resolvida com segurança dentro do escopo.
-
-Corrija e revalide falhas recuperáveis dentro do escopo. Evite ciclos indefinidos e mudanças especulativas. Nunca contorne restrições de segurança ou permissões.
-
-## 14. Proteção de arquivos e informações
-
-- Preservar as regras do .gitignore.
-- Nunca versionar credenciais, tokens, cookies, JWTs ou arquivos contendo segredos.
-- Não versionar arquivos .env, .dev.vars ou configurações locais que contenham informações sensíveis.
-- Não versionar node_modules, caches ou estado local do Wrangler.
-- Não versionar backups de bancos ou exportações contendo dados pessoais.
-- Utilizar dados sintéticos nos testes.
-- Verificar o Git diff e os arquivos em staging antes de qualquer commit.
-- Nunca modificar permissões do sandbox ou configurações globais do Codex para contornar restrições.
+Entregue um relatório final com objetivo, alterações, arquivos, testes e resultados, SHAs locais, riscos e pendências, checklist funcional relevante e parecer de prontidão para promoção. Consolide as evidências em vez de emitir relatórios intermediários repetitivos.
