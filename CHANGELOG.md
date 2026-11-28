@@ -9,6 +9,7 @@ Nenhuma alteração pendente registrada.
 
 ## [4.9.0]
 
+- Home com marco semântico de conteúdo principal e contraste reforçado. As filas fora da área visível têm layout adiado, e os controles medem a rolagem após o layout. A ficha SSR pré-carrega a foto principal adequada à largura de tela e usa a versão original ao ampliar.
 - “Ver Detalhes” abre o modal acessível da vitrine no celular e no desktop. O link mantém a ficha SSR como destino para acessos diretos, nova aba e navegação sem JavaScript.
 - Faixa de preço com máscara brasileira de milhar e conclusão pelo teclado móvel. O botão Limpar filtros fica no fim do painel.
 - Vitrine agrupada por tipo, com contadores e filas horizontais. Selecionar um tipo mantém a grade padrão. A home inclui links de imóveis no HTML para navegação sem JavaScript.

@@ -408,7 +408,7 @@
 
             function unavailablePropertyImageHtml(visible) {
                 return '<div data-image-unavailable="1" class="absolute inset-0 items-center justify-center p-5 text-center" style="display:' + (visible ? 'flex' : 'none') + '">' +
-                    '<div class="flex flex-col items-center gap-2 text-moss/70">' +
+                    '<div class="flex flex-col items-center gap-2 text-moss">' +
                         '<i data-lucide="image-off" aria-hidden="true" class="w-7 h-7"></i>' +
                         '<span class="font-heading text-sm sm:text-base font-semibold">' + PROPERTY_IMAGE_UNAVAILABLE + '</span>' +
                     '</div>' +
@@ -726,18 +726,37 @@
                     .map(key => groups.get(key));
             }
 
-            function updatePropertyTrack(track) {
+            function readPropertyTrack(track) {
                 const controls = track.parentElement.querySelector('[data-property-track-controls]');
                 const [previous, next] = controls.querySelectorAll('button');
                 const end = Math.max(0, track.scrollWidth - track.clientWidth);
-                controls.hidden = end <= 1;
-                // Preserve foco no botão ao alcançar uma ponta. O estado ARIA comunica a indisponibilidade.
-                previous.setAttribute('aria-disabled', String(track.scrollLeft <= 1));
-                next.setAttribute('aria-disabled', String(track.scrollLeft >= end - 1));
+                const startReached = track.scrollLeft <= 1;
+                const endReached = track.scrollLeft >= end - 1;
+                return {controls, previous, next, end, startReached, endReached};
             }
 
-            function refreshPropertyTracks(grid) {
-                grid.querySelectorAll?.('[data-property-track]').forEach(updatePropertyTrack);
+            function updatePropertyTrack({controls, previous, next, end, startReached, endReached}) {
+                controls.hidden = end <= 1;
+                // Preserve foco no botão ao alcançar uma ponta. O estado ARIA comunica a indisponibilidade.
+                previous.setAttribute('aria-disabled', String(startReached));
+                next.setAttribute('aria-disabled', String(endReached));
+            }
+
+            let propertyTrackObserver;
+            function observePropertyTracks(grid) {
+                const tracks = Array.from(grid.querySelectorAll?.('[data-property-track]') ?? []);
+                if (!tracks.length) return;
+                if (typeof ResizeObserver !== 'function') {
+                    tracks.map(readPropertyTrack).forEach(updatePropertyTrack);
+                    return;
+                }
+                // A entrega do observer acontece após o layout. Leia toda a geometria antes de escrever.
+                propertyTrackObserver ??= new ResizeObserver(entries => {
+                    entries.filter(entry => entry.target.isConnected)
+                        .map(entry => readPropertyTrack(entry.target))
+                        .forEach(updatePropertyTrack);
+                });
+                tracks.forEach(track => propertyTrackObserver.observe(track));
             }
 
             function renderPropertyRow({label, items}, index, renderCard) {
@@ -838,11 +857,8 @@
                 if (typeof grid.addEventListener === 'function' && grid.dataset?.yolandaModalHandlerInstalled !== '1') {
                     if (grid.dataset) grid.dataset.yolandaModalHandlerInstalled = '1';
                     grid.addEventListener('scroll', event => {
-                        if (event.target.matches?.('[data-property-track]')) updatePropertyTrack(event.target);
+                        if (event.target.matches?.('[data-property-track]')) updatePropertyTrack(readPropertyTrack(event.target));
                     }, true);
-                    if (typeof ResizeObserver === 'function') {
-                        new ResizeObserver(() => refreshPropertyTracks(grid)).observe(grid);
-                    }
                     grid.addEventListener('click', function (event) {
                         const control = event.target?.closest?.('[data-property-scroll]');
                         if (control) {
@@ -870,6 +886,7 @@
                 }
 
                 const grouped = (!type || type === "Todos") && list.length > 0;
+                propertyTrackObserver?.disconnect();
                 grid.classList?.toggle("property-grid-grouped", grouped);
                 if (list.length === 0) {
                     grid.innerHTML =
@@ -892,8 +909,8 @@
                 grid.innerHTML = grouped
                     ? groupPropertiesByType(list).map((group, index) => renderPropertyRow(group, index, renderCard)).join('')
                     : list.map(renderCard).join('');
-                refreshPropertyTracks(grid);
                 safeRefreshIcons();
+                observePropertyTracks(grid);
             }
 
             function setFinalidadeFilter(fin) {
