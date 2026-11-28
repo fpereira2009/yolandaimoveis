@@ -396,10 +396,6 @@
                                        placeholder="Ex: YTI-001, condomínio, piscina..."
                                        class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-xs sm:text-sm focus:outline-none focus:border-moss">
                             </div>
-                            <button type="button" onclick="resetFilters()" title="Limpar filtros"
-                                    class="px-3 py-2.5 rounded-xl bg-sand hover:bg-terracotta-soft text-moss hover:text-terracotta border border-sand-border text-xs font-bold shrink-0 transition-colors">
-                                Limpar
-                            </button>
                         </div>
                     </div>
 
@@ -409,14 +405,18 @@
                     <legend class="text-xs font-bold text-moss">Faixa de preço (R$)</legend>
                     <div class="price-filters-fields">
                         <label class="text-xs font-bold text-moss">Mínimo
-                            <input id="filter-price-min" inputmode="decimal" maxlength="20" aria-describedby="price-filter-status" onchange="applyFilters('property_filter')" class="w-full px-3 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                            <input id="filter-price-min" type="text" inputmode="numeric" enterkeyhint="done" maxlength="13" aria-describedby="price-filter-status" onblur="commitPriceFilters()" onkeydown="finishPriceInput(event)" class="w-full px-3 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                         </label>
                         <label class="text-xs font-bold text-moss">Máximo
-                            <input id="filter-price-max" inputmode="decimal" maxlength="20" aria-describedby="price-filter-status" onchange="applyFilters('property_filter')" class="w-full px-3 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                            <input id="filter-price-max" type="text" inputmode="numeric" enterkeyhint="done" maxlength="13" aria-describedby="price-filter-status" onblur="commitPriceFilters()" onkeydown="finishPriceInput(event)" class="w-full px-3 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                         </label>
                     </div>
                     <p id="price-filter-status" role="status" class="text-xs text-moss"></p>
                 </fieldset>
+                <button type="button" onclick="resetFilters()"
+                        class="property-detail-control px-5 py-2.5 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-xs">
+                    Limpar filtros
+                </button>
             </div>
 
             <!-- Grid Responsivo de Cards de Imóveis -->
@@ -661,8 +661,8 @@
 
     <!-- ==================== JAVASCRIPT ==================== -->
     <script src="/js/property-description.js?v=4.8.0" defer></script>
-    <script src="/js/crm-input-masks.js?v=4.5.3" defer></script>
-    <script src="/js/analytics.js?v=4.7.9" defer></script>
-    <script src="/js/vitrine-app.js?v=4.9.0&amp;rev=2" defer></script>
+    <script src="/js/crm-input-masks.js?v=4.9.0" defer></script>
+    <script src="/js/analytics.js?v=4.9.0" defer></script>
+    <script src="/js/vitrine-app.js?v=4.9.0&amp;rev=3" defer></script>
 </body>
 </html>

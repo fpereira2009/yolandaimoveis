@@ -3,7 +3,7 @@
 (function () {
     'use strict';
     const phoneIds = new Set(['lead-phone', 'crc-phone', 'interest-phone', 'owner-phone']);
-    const moneyIds = new Set(['lead-value', 'prop-price']);
+    const moneyIds = new Set(['lead-value', 'prop-price', 'filter-price-min', 'filter-price-max']);
     const digitsOnly = value => String(value ?? '').replace(/\D/g, '');
     function formatPhone(value) {
         let digits = digitsOnly(value);

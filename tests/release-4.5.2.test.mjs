@@ -128,5 +128,5 @@ check(buttons[0].attrs['aria-pressed']==='true' && buttons[8].attrs['aria-presse
 check(read('wrangler.toml').includes('yolanda-crm-dev') && read('wrangler.toml').includes('yolanda-imoveis-dev'), 'separação dos ambientes preservada');
 check(read('functions/_shared/access-auth.js').includes("redirect: 'manual'"), 'correção JWT mantida');
 check(JSON.parse(read('package.json')).version==='4.9.0', 'versão declarada 4.5.2');
-check(read('public/index.html').includes('?v=4.5.3') && html.includes('?v=4.5.3'), 'atualização dos recursos JS sem cache antigo');
+check(read('public/index.html').includes('crm-input-masks.js?v=4.9.0') && html.includes('?v=4.5.3'), 'atualização dos recursos JS sem cache antigo');
 console.log(`PASSOU: ${checks} verificações específicas da versão 4.5.2.`);
