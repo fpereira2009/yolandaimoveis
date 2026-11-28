@@ -151,7 +151,7 @@ test('ficha com CSS local, scripts diferidos, mídia responsiva e contexto do na
   assert.match(ssr, /href="\/css\/tailwind\.min\.css"/);
   assert.equal([...ssr.matchAll(/<script src=[^>]+>/g)].every(([tag])=>tag.includes('defer')),true);
   assert.equal((ssr.match(/fetchpriority="high"/g)||[]).length,1);
-  assert.equal((home.match(/fetchpriority="high"/g)||[]).length,1);
+  assert.doesNotMatch(home, /fetchpriority="high"/);
   assert.match(ssr, /width="960" height="640" srcset="[^"]+-thumb\.webp 480w, [^"]+\.webp 960w"/);
   assert.match(ssr, /data-slide="1"><img [^>]+loading="lazy" decoding="async"/);
   const gallery = read('public/js/property-detail-preview.js');

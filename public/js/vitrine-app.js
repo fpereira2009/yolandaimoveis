@@ -703,7 +703,133 @@
                     }).join('') + '</div>';
             }
 
- function renderProperties(list) {
+            const propertyTypeLabels = new Map([
+                ['casa', 'Casas'], ['apartamento', 'Apartamentos'], ['kitnet', 'Kitnets'],
+                ['comercial', 'Comerciais'], ['chacara/sitio', 'Chácaras/Sítios'],
+                ['terreno', 'Terrenos'], ['cobertura', 'Coberturas']
+            ]);
+
+            function groupPropertiesByType(list) {
+                const groups = new Map();
+                for (const property of list) {
+                    const name = String(property.tipo ?? '').trim();
+                    const key = propertyTypeKey(name);
+                    if (!groups.has(key)) {
+                        const label = propertyTypeLabels.get(key) || (name ? 'Imóveis do tipo ' + name : 'Imóveis sem tipo informado');
+                        groups.set(key, {label, items: []});
+                    }
+                    groups.get(key).items.push(property);
+                }
+                const known = [...propertyTypeLabels.keys()];
+                const order = key => known.includes(key) ? known.indexOf(key) : known.length;
+                return [...groups.keys()].sort((a, b) => order(a) - order(b) || a.localeCompare(b, 'pt-BR'))
+                    .map(key => groups.get(key));
+            }
+
+            function updatePropertyTrack(track) {
+                const controls = track.parentElement.querySelector('[data-property-track-controls]');
+                const [previous, next] = controls.querySelectorAll('button');
+                const end = Math.max(0, track.scrollWidth - track.clientWidth);
+                controls.hidden = end <= 1;
+                // Preserve foco no botão ao alcançar uma ponta. O estado ARIA comunica a indisponibilidade.
+                previous.setAttribute('aria-disabled', String(track.scrollLeft <= 1));
+                next.setAttribute('aria-disabled', String(track.scrollLeft >= end - 1));
+            }
+
+            function refreshPropertyTracks(grid) {
+                grid.querySelectorAll?.('[data-property-track]').forEach(updatePropertyTrack);
+            }
+
+            function renderPropertyRow({label, items}, index, renderCard) {
+                const heading = 'property-type-title-' + index;
+                const track = 'property-type-track-' + index;
+                const title = esc(label);
+                const button = (step, direction, glyph) =>
+                    '<button type="button" data-property-scroll="' + step + '" aria-controls="' + track +
+                    '" aria-label="Rolar ' + title + ' para a ' + direction + '">' + glyph + '</button>';
+                return '<section class="property-type-row col-span-full">' +
+                    '<div class="property-type-header">' +
+                        '<h3 id="' + heading + '" class="font-heading font-bold text-moss">' + title +
+                            ' (Exibindo ' + items.length + (items.length === 1 ? ' Imóvel)' : ' Imóveis)') + '</h3>' +
+                        '<div class="property-type-controls" data-property-track-controls hidden>' +
+                            button(-1, 'esquerda', '&lt;') + button(1, 'direita', '&gt;') +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="property-type-track" id="' + track + '" data-property-track role="region" aria-labelledby="' +
+                        heading + '">' + items.map(renderCard).join('') + '</div>' +
+                '</section>';
+            }
+
+            function renderPropertyCard(prop, priority) {
+                const isRental = prop.finalidade === "Alugar";
+                const badgeClass = isRental ? "bg-terracotta text-white" : "bg-moss text-white";
+                const destaqueHtml = prop.destaque
+                    ? '<span class="px-2.5 py-1 rounded-full bg-white/95 text-moss font-heading font-bold text-[11px] shadow-xs">' + esc(prop.destaque) + '</span>'
+                    : "";
+
+                const resolvedImg = getPropertyCoverUrl(prop);
+                const normalizedRawKey = normalizeImgbbViewerUrl(prop.foto_url) || String(prop.foto_url || "").trim();
+
+                return (
+                    '<article class="bg-white rounded-3xl border border-sand-border shadow-card overflow-hidden flex flex-col justify-between group hover:border-moss/35 transition-all">' +
+                        '<div>' +
+                            '<div class="property-image-frame relative aspect-[16/10] bg-moss-soft overflow-hidden">' +
+                                (resolvedImg ?
+                                    '<img src="' + esc(resolvedImg) + '" ' +
+                                         'data-raw-img="' + esc(normalizedRawKey) + '" ' +
+                                         responsiveCoverAttributes(prop) + ' ' +
+                                         'onerror="handlePropertyImgError(this)" decoding="async" ' +
+                                         (priority ? 'loading="eager" fetchpriority="high" ' : 'loading="lazy" ') +
+                                         'alt="' + esc(prop.titulo) + '" draggable="false" ' +
+                                         'class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">'
+                                    : '') +
+                                unavailablePropertyImageHtml(!resolvedImg) +
+                                '<div class="absolute top-3 left-3 flex flex-wrap gap-1.5">' +
+                                    '<span class="px-3 py-1 rounded-full text-[11px] font-heading font-bold ' + badgeClass + '">' + esc(prop.finalidade) + '</span>' +
+                                    destaqueHtml +
+                                '</div>' +
+                                '<span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-charcoal/80 text-white font-mono text-[11px] font-bold">' + esc(prop.codigo) + '</span>' +
+                            '</div>' +
+
+                            '<div class="p-5 space-y-3">' +
+                                '<div>' +
+                                    '<p class="text-xs font-semibold text-terracotta flex items-center gap-1">' +
+                                        '<i data-lucide="map-pin" class="w-3.5 h-3.5"></i>' +
+                                        '<span>' + esc(prop.bairro) + ' • ' + esc(prop.cidade) + '</span>' +
+                                    '</p>' +
+                                    '<h3 class="font-heading font-bold text-moss text-base sm:text-lg leading-snug mt-1 line-clamp-2">' + esc(prop.titulo) + '</h3>' +
+                                '</div>' +
+
+                                '<p class="font-heading font-extrabold text-charcoal text-xl sm:text-2xl">' +
+                                    formatCurrency(prop.valor, prop.finalidade) +
+                                '</p>' +
+
+                                renderPropertyFeatures(prop) +
+                            '</div>' +
+                        '</div>' +
+
+                        '<div class="px-5 pb-5 pt-1 flex items-center gap-2">' +
+                            '<a data-property-modal-code="' + esc(prop.codigo) + '" href="' + esc(propertyDeepLink(prop)) + '" ' +
+                                'class="inline-flex items-center justify-center py-3 px-4 rounded-xl bg-sand hover:bg-moss hover:text-white text-moss font-heading font-bold text-xs text-center whitespace-nowrap transition-colors">' +
+                                'Ver Detalhes' +
+                            '</a>' +
+                            '<button type="button" onclick="openCardInterestWhatsApp(event, \'' + esc(prop.codigo) + '\')" ' +
+                               'title="Tenho interesse pelo WhatsApp" aria-label="Tenho interesse pelo WhatsApp" ' +
+                               'class="flex-1 py-3 px-3 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors">' +
+                                '<i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>' +
+                                '<span>Tenho Interesse</span>' +
+                            '</button>' +
+                            '<a data-share-code="' + esc(prop.codigo) + '" href="' + esc(getSharePropertyWhatsAppLink(prop)) + '" target="_blank" rel="noopener noreferrer" ' +
+                               'title="Encaminhar anúncio pelo WhatsApp" aria-label="Encaminhar anúncio pelo WhatsApp" ' +
+                               'class="p-3 rounded-xl bg-sand hover:bg-moss-soft text-moss border border-sand-border inline-flex items-center justify-center shrink-0 transition-colors">' +
+                                '<i data-lucide="share-2" class="w-4 h-4"></i>' +
+                            '</a>' +
+                        '</div>' +
+                    '</article>'
+                );
+            }
+
+            function renderProperties(list, type = "Todos") {
                 const grid = document.getElementById("properties-grid");
                 const counter = document.getElementById("results-counter");
                 if (!grid) return;
@@ -711,7 +837,21 @@
                 // Telas estreitas seguem o href da ficha. Em desktop, o clique normal abre o modal.
                 if (typeof grid.addEventListener === 'function' && grid.dataset?.yolandaModalHandlerInstalled !== '1') {
                     if (grid.dataset) grid.dataset.yolandaModalHandlerInstalled = '1';
+                    grid.addEventListener('scroll', event => {
+                        if (event.target.matches?.('[data-property-track]')) updatePropertyTrack(event.target);
+                    }, true);
+                    if (typeof ResizeObserver === 'function') {
+                        new ResizeObserver(() => refreshPropertyTracks(grid)).observe(grid);
+                    }
                     grid.addEventListener('click', function (event) {
+                        const control = event.target?.closest?.('[data-property-scroll]');
+                        if (control) {
+                            if (control.getAttribute("aria-disabled") === "true") return;
+                            const track = control.closest('.property-type-row').querySelector('[data-property-track]');
+                            const [first, next] = track.children;
+                            if (next) track.scrollBy({left: Number(control.dataset.propertyScroll) * (next.offsetLeft - first.offsetLeft)});
+                            return;
+                        }
                         if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                         const target = event.target;
                         const link = target && typeof target.closest === 'function'
@@ -730,6 +870,8 @@
                     counter.textContent = "Exibindo " + list.length + (list.length === 1 ? " imóvel" : " imóveis");
                 }
 
+                const grouped = (!type || type === "Todos") && list.length > 0;
+                grid.classList?.toggle("property-grid-grouped", grouped);
                 if (list.length === 0) {
                     grid.innerHTML =
                         '<div class="col-span-full bg-white rounded-3xl border border-sand-border p-10 text-center space-y-3">' +
@@ -742,74 +884,16 @@
                     return;
                 }
 
-                grid.innerHTML = list.map(function (prop) {
-                    const isRental = prop.finalidade === "Alugar";
-                    const badgeClass = isRental ? "bg-terracotta text-white" : "bg-moss text-white";
-                    const destaqueHtml = prop.destaque
-                        ? '<span class="px-2.5 py-1 rounded-full bg-white/95 text-moss font-heading font-bold text-[11px] shadow-xs">' + esc(prop.destaque) + '</span>'
-                        : "";
-
-                    const resolvedImg = getPropertyCoverUrl(prop);
-                    const normalizedRawKey = normalizeImgbbViewerUrl(prop.foto_url) || String(prop.foto_url || "").trim();
-
-                    return (
-                        '<article class="bg-white rounded-3xl border border-sand-border shadow-card overflow-hidden flex flex-col justify-between group hover:border-moss/35 transition-all">' +
-                            '<div>' +
-                                '<div class="property-image-frame relative aspect-[16/10] bg-moss-soft overflow-hidden">' +
-                                    (resolvedImg ?
-                                        '<img src="' + esc(resolvedImg) + '" ' +
-                                             'data-raw-img="' + esc(normalizedRawKey) + '" ' +
-                                             responsiveCoverAttributes(prop) + ' ' +
-                                             'onerror="handlePropertyImgError(this)" loading="lazy" decoding="async" ' +
-                                             'alt="' + esc(prop.titulo) + '" draggable="false" ' +
-                                             'class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">'
-                                        : '') +
-                                    unavailablePropertyImageHtml(!resolvedImg) +
-                                    '<div class="absolute top-3 left-3 flex flex-wrap gap-1.5">' +
-                                        '<span class="px-3 py-1 rounded-full text-[11px] font-heading font-bold ' + badgeClass + '">' + esc(prop.finalidade) + '</span>' +
-                                        destaqueHtml +
-                                    '</div>' +
-                                    '<span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-charcoal/80 text-white font-mono text-[11px] font-bold">' + esc(prop.codigo) + '</span>' +
-                                '</div>' +
-
-                                '<div class="p-5 space-y-3">' +
-                                    '<div>' +
-                                        '<p class="text-xs font-semibold text-terracotta flex items-center gap-1">' +
-                                            '<i data-lucide="map-pin" class="w-3.5 h-3.5"></i>' +
-                                            '<span>' + esc(prop.bairro) + ' • ' + esc(prop.cidade) + '</span>' +
-                                        '</p>' +
-                                        '<h3 class="font-heading font-bold text-moss text-base sm:text-lg leading-snug mt-1 line-clamp-2">' + esc(prop.titulo) + '</h3>' +
-                                    '</div>' +
-
-                                    '<p class="font-heading font-extrabold text-charcoal text-xl sm:text-2xl">' +
-                                        formatCurrency(prop.valor, prop.finalidade) +
-                                    '</p>' +
-
-                                    renderPropertyFeatures(prop) +
-                                '</div>' +
-                            '</div>' +
-
-                            '<div class="px-5 pb-5 pt-1 flex items-center gap-2">' +
-                                '<a data-property-modal-code="' + esc(prop.codigo) + '" href="' + esc(propertyDeepLink(prop)) + '" ' +
-                                    'class="inline-flex items-center justify-center py-3 px-4 rounded-xl bg-sand hover:bg-moss hover:text-white text-moss font-heading font-bold text-xs text-center whitespace-nowrap transition-colors">' +
-                                    'Ver Detalhes' +
-                                '</a>' +
-                                '<button type="button" onclick="openCardInterestWhatsApp(event, \'' + esc(prop.codigo) + '\')" ' +
-                                   'title="Tenho interesse pelo WhatsApp" aria-label="Tenho interesse pelo WhatsApp" ' +
-                                   'class="flex-1 py-3 px-3 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors">' +
-                                    '<i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>' +
-                                    '<span>Tenho Interesse</span>' +
-                                '</button>' +
-                                '<a data-share-code="' + esc(prop.codigo) + '" href="' + esc(getSharePropertyWhatsAppLink(prop)) + '" target="_blank" rel="noopener noreferrer" ' +
-                                   'title="Encaminhar anúncio pelo WhatsApp" aria-label="Encaminhar anúncio pelo WhatsApp" ' +
-                                   'class="p-3 rounded-xl bg-sand hover:bg-moss-soft text-moss border border-sand-border inline-flex items-center justify-center shrink-0 transition-colors">' +
-                                    '<i data-lucide="share-2" class="w-4 h-4"></i>' +
-                                '</a>' +
-                            '</div>' +
-                        '</article>'
-                    );
-                }).join("");
-
+                let first = true;
+                const renderCard = prop => {
+                    const priority = first;
+                    first = false;
+                    return renderPropertyCard(prop, priority);
+                };
+                grid.innerHTML = grouped
+                    ? groupPropertiesByType(list).map((group, index) => renderPropertyRow(group, index, renderCard)).join('')
+                    : list.map(renderCard).join('');
+                refreshPropertyTracks(grid);
                 safeRefreshIcons();
             }
 
@@ -826,6 +910,11 @@
 
             let discoveryTimer;
             let lastDiscovery = '';
+            function propertyTypeKey(value) {
+                const key = normalizeText(value).trim().replace(/\s*\/\s*/g, '/');
+                return key === 'chacara' || key === 'sitio' ? 'chacara/sitio' : key;
+            }
+
             function parsePriceBound(raw) {
                 const input = raw.trim();
                 if (!input) return null;
@@ -839,7 +928,7 @@
 
             function applyFilters(eventName) {
                 const locVal = document.getElementById("filter-location") ? document.getElementById("filter-location").value : "Todos";
-                const typeVal = document.getElementById("filter-type") ? document.getElementById("filter-type").value : "Todos";
+                const typeVal = document.getElementById("filter-type")?.value || "Todos";
                 const bedsVal = Number(document.getElementById("filter-bedrooms") ? document.getElementById("filter-bedrooms").value : 0);
                 const searchVal = normalizeText(document.getElementById("filter-search") ? document.getElementById("filter-search").value : "");
 
@@ -864,7 +953,8 @@
                     const matchLoc = locVal === "Todos" ||
                         normalizeText(p.bairro).includes(normalizeText(locVal)) ||
                         normalizeText(p.cidade).includes(normalizeText(locVal));
-                    const matchType = typeVal === "Todos" || normalizeText(p.tipo).includes(normalizeText(typeVal));
+                    const matchType = !typeVal || typeVal === "Todos" || propertyTypeKey(p.tipo) === propertyTypeKey(typeVal) ||
+                        normalizeText(p.tipo).includes(normalizeText(typeVal));
                     const matchBeds = bedsVal === 0 || Number(p.quartos) >= bedsVal;
                     const matchSearch = !searchVal ||
                         normalizeText(p.codigo).includes(searchVal) ||
@@ -879,7 +969,7 @@
                     return matchFin && matchLoc && matchType && matchBeds && matchSearch && matchPrice;
                 });
 
-                renderProperties(filtered);
+                renderProperties(filtered, typeVal);
                 if (eventName) clearTimeout(discoveryTimer);
                 if (validRange && (eventName === 'property_filter' || eventName === 'property_search')) {
                     const snapshot = {
@@ -1278,16 +1368,26 @@
                     const yearEl = document.getElementById("current-year");
                     if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
-                    populateLocationDropdown();
-                    renderProperties(properties);
-                    safeRefreshIcons();
-
                     // Carrega o catálogo do banco ao abrir a página
                     window.addEventListener('popstate', function () {
                         propertyHistoryEntry = Boolean(window.history?.state?.yolandaProperty);
                         syncPropertyModalWithUrl();
                     });
-                    loadCatalog(false);
+                    const seed = document.getElementById('catalog-initial-data');
+                    let initialItems;
+                    if (seed?.textContent) {
+                        try { initialItems = prepareCatalog(JSON.parse(seed.textContent)); } catch {}
+                    }
+                    if (initialItems) {
+                        renderCatalog(initialItems, false);
+                        lastValidCatalog = initialItems;
+                        saveCatalogCache(initialItems);
+                    } else {
+                        populateLocationDropdown();
+                        renderProperties(properties);
+                        safeRefreshIcons();
+                        loadCatalog(false);
+                    }
                 } catch (err) {
                     /* mantém a página sem imóveis de exemplo */
                 }
