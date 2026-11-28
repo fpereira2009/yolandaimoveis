@@ -12,10 +12,16 @@
   const activeImage = () => slides[index]?.querySelector('img');
   const distance = ([a, b]) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
 
+  function useOriginal(image) {
+    image.parentElement.querySelector('source')?.remove();
+    image.removeAttribute('srcset');
+  }
+
   function zoom(value, x, y) {
     const image = activeImage();
     if (!image || image.hidden) return;
     scale = Math.max(1, Math.min(3, value));
+    if (scale > 1 && image.hasAttribute('srcset')) useOriginal(image);
     if (x != null && y != null) {
       const bounds = area.getBoundingClientRect();
       image.style.transformOrigin = `${x - bounds.left}px ${y - bounds.top}px`;
@@ -72,12 +78,13 @@
   area?.addEventListener('touchcancel', () => { pinch = swipeStart = undefined; }, {passive: true});
 
   function showImageFallback(image) {
-    if (image.hasAttribute('srcset') && image.currentSrc && image.currentSrc !== image.src) {
-      image.removeAttribute('srcset');
+    if (image.hasAttribute('srcset') && image.currentSrc !== image.src) {
+      useOriginal(image);
       return;
     }
     image.hidden = true;
-    image.nextElementSibling?.classList.remove('hidden');
+    if (image.parentElement.tagName === 'PICTURE') image.parentElement.style.display = 'none';
+    image.closest('[data-slide]')?.querySelector('.seo-image-fallback')?.classList.remove('hidden');
   }
   area?.addEventListener('error', event => {
     if (event.target.tagName === 'IMG') showImageFallback(event.target);

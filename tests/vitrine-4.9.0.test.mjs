@@ -19,6 +19,15 @@ const photos = [
 ];
 const ssr = makeHtml(property, photos, 'https://example.test/imoveis/' + property.slug);
 
+test('Home tem um main que contém a vitrine e preserva cabeçalho e rodapé', () => {
+  assert.equal((home.match(/<main\b/g) || []).length, 1);
+  const main = home.match(/<main id="conteudo-principal">([\s\S]*?)<\/main>/);
+  assert.ok(main);
+  assert.match(main[1], /id="properties-grid"/);
+  assert.doesNotMatch(main[1], /<footer\b/);
+  assert.ok(home.indexOf('</header>') < main.index);
+});
+
 test('acesso privado apenas no rodapé, diálogo acessível e sem sincronização pública', () => {
   assert.doesNotMatch(home + ssr, /Sincronizar|loadCatalog\(true\)/i);
   const [body, footer] = home.split('<footer');
@@ -198,7 +207,22 @@ test('ficha com CSS local, scripts diferidos, mídia responsiva e contexto do na
   assert.doesNotMatch(ssr, /cdn\.tailwindcss\.com/);
   assert.match(ssr, /href="\/css\/tailwind\.min\.css"/);
   assert.equal([...ssr.matchAll(/<script src=[^>]+>/g)].every(([tag])=>tag.includes('defer')),true);
-  assert.equal((ssr.match(/fetchpriority="high"/g)||[]).length,1);
+  const head = ssr.split('</head>')[0];
+  const preload = head.match(/<link rel="preload" as="image" href="([^"]+)" fetchpriority="high" imagesrcset="([^"]+)" imagesizes="([^"]+)" media="\(width > 440px\)">/);
+  const cover = ssr.match(/data-slide="0"><picture[^>]*><source[^>]*><img src="([^"]+)" width="960" height="640" srcset="([^"]+)" sizes="([^"]+)"[^>]+loading="eager" fetchpriority="high" decoding="async"/);
+  assert.ok(preload);
+  assert.ok(cover);
+  assert.deepEqual(preload.slice(1),cover.slice(1));
+  const phonePreload = head.match(/<link rel="preload" as="image" href="([^"]+-thumb\.webp)" fetchpriority="high" media="\(width <= 440px\)">/);
+  const phoneSource = ssr.match(/<source media="\(width <= 440px\)" srcset="([^"]+)">/);
+  assert.ok(phonePreload);
+  assert.ok(phoneSource);
+  assert.equal(phonePreload[1],phoneSource[1]);
+  assert.equal((ssr.match(/fetchpriority="high"/g)||[]).length,3);
+  const legacy = makeHtml(property, photos.slice(1), 'https://example.test/imoveis/' + property.slug);
+  assert.match(legacy, /<link rel="preload" as="image" href="[^"]+\.jpg" fetchpriority="high">/);
+  assert.match(legacy, /data-slide="0"><img [^>]*width="1600" height="1000"/);
+  assert.doesNotMatch(makeHtml(property, [], 'https://example.test/imoveis/' + property.slug), /rel="preload" as="image"/);
   assert.doesNotMatch(home, /fetchpriority="high"/);
   assert.match(ssr, /width="960" height="640" srcset="[^"]+-thumb\.webp 480w, [^"]+\.webp 960w"/);
   assert.match(ssr, /data-slide="1"><img [^>]+loading="lazy" decoding="async"/);
