@@ -19,12 +19,11 @@ const photos = [
 ];
 const ssr = makeHtml(property, photos, 'https://example.test/imoveis/' + property.slug);
 
-test('acesso privado apenas no rodapé, navegação mobile e sem sincronização pública', () => {
+test('acesso privado apenas no rodapé, diálogo acessível e sem sincronização pública', () => {
   assert.doesNotMatch(home + ssr, /Sincronizar|loadCatalog\(true\)/i);
   const [body, footer] = home.split('<footer');
   assert.doesNotMatch(body, /crc\.yolandaimoveis\.com\.br|Área da Corretora/);
   assert.match(footer.split('</footer>')[0], /href="https:\/\/crc\.yolandaimoveis\.com\.br"[^>]*>.*Área da Corretora/);
-  assert.match(app, /property\.url && window\.matchMedia\?\.\("\(max-width: 767px\)"\)\.matches\) return/);
   assert.match(home, /role="dialog" aria-modal="true" aria-labelledby="property-modal-title"/);
   assert.match(app, /id="property-modal-title"/);
 });

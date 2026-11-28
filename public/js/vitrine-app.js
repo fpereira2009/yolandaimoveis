@@ -809,7 +809,7 @@
                         '</div>' +
 
                         '<div class="px-5 pb-5 pt-1 flex items-center gap-2">' +
-                            '<a data-property-modal-code="' + esc(prop.codigo) + '" href="' + esc(propertyDeepLink(prop)) + '" ' +
+                            '<a data-property-modal-code="' + esc(prop.codigo) + '" href="' + esc(prop.url || propertyDeepLink(prop)) + '" ' +
                                 'class="inline-flex items-center justify-center py-3 px-4 rounded-xl bg-sand hover:bg-moss hover:text-white text-moss font-heading font-bold text-xs text-center whitespace-nowrap transition-colors">' +
                                 'Ver Detalhes' +
                             '</a>' +
@@ -834,7 +834,7 @@
                 const counter = document.getElementById("results-counter");
                 if (!grid) return;
 
-                // Telas estreitas seguem o href da ficha. Em desktop, o clique normal abre o modal.
+                // O clique primário abre o modal. O href continua disponível para navegação nativa.
                 if (typeof grid.addEventListener === 'function' && grid.dataset?.yolandaModalHandlerInstalled !== '1') {
                     if (grid.dataset) grid.dataset.yolandaModalHandlerInstalled = '1';
                     grid.addEventListener('scroll', event => {
@@ -860,7 +860,6 @@
                         const code = link.getAttribute('data-property-modal-code');
                         const property = properties.find(p => p.codigo === code);
                         if (!property) return;
-                        if (property.url && window.matchMedia?.("(max-width: 767px)").matches) return;
                         event.preventDefault();
                         openPropertyModal(code, false, link);
                     });
@@ -1040,12 +1039,14 @@
                 prefetchPropertyGallery(activePropertyImages, activePropertyImageIndex);
             }
 
-            // Zoom por duplo clique no desktop ou dois toques no celular.
+            // Zoom por duplo clique, dois toques ou pinça.
             // O gesto de arrastar move a área de interesse quando a foto está ampliada.
             let propertyZoomed = false;
+            let propertyZoomScale = 1;
             let propertyZoomOrigin = {x: 50, y: 50};
             function resetPropertyZoom() {
                 propertyZoomed = false;
+                propertyZoomScale = 1;
                 propertyZoomOrigin = {x: 50, y: 50};
                 const image = document.getElementById('modal-property-img');
                 const area = document.getElementById('property-gallery-swipe');
@@ -1053,30 +1054,51 @@
                 if (area) area.classList.remove('is-zoomed');
             }
             function togglePropertyZoom(clientX, clientY) {
+                if (propertyZoomed) { resetPropertyZoom(); return; }
+                setPropertyZoom(2.2, clientX, clientY);
+            }
+            function setPropertyZoom(scale, clientX, clientY) {
                 const area = document.getElementById('property-gallery-swipe');
                 const image = document.getElementById('modal-property-img');
                 if (!area || !image) return;
-                if (propertyZoomed) { resetPropertyZoom(); return; }
+                if (scale <= 1) { resetPropertyZoom(); return; }
                 const r = area.getBoundingClientRect();
                 propertyZoomOrigin.x = Math.max(0, Math.min(100, 100 * (clientX - r.left) / r.width));
                 propertyZoomOrigin.y = Math.max(0, Math.min(100, 100 * (clientY - r.top) / r.height));
                 propertyZoomed = true;
+                propertyZoomScale = Math.min(3, scale);
                 image.style.transformOrigin = `${propertyZoomOrigin.x}% ${propertyZoomOrigin.y}%`;
-                image.style.transform = 'scale(2.2)';
+                image.style.transform = `scale(${propertyZoomScale})`;
                 area.classList.add('is-zoomed');
             }
             function attachPropertyImageGestures(area) {
                 let tapAt = 0, tapX = 0, tapY = 0, lastTouch = 0, start = null, drag = null;
+                let pinch = null;
+                const touchDistance = ([a, b]) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
                 area.addEventListener('dblclick', e => {
                     if (Date.now() - lastTouch < 650 || e.target.closest('button')) return;
                     e.preventDefault(); togglePropertyZoom(e.clientX, e.clientY);
                 });
                 area.addEventListener('touchstart', e => {
+                    if (e.touches.length === 2 && !e.target.closest('button')) {
+                        pinch = {distance: touchDistance(e.touches), scale: propertyZoomScale};
+                        start = drag = null;
+                        tapAt = 0;
+                        lastTouch = Date.now();
+                        return;
+                    }
                     if (e.touches.length !== 1 || e.target.closest('button')) { start = null; return; }
                     const touch = e.touches[0]; start = {x:touch.clientX,y:touch.clientY};
                     if (propertyZoomed) drag = {...start, ox:propertyZoomOrigin.x, oy:propertyZoomOrigin.y};
                 }, {passive:true});
                 area.addEventListener('touchmove', e => {
+                    if (pinch?.distance && e.touches.length === 2) {
+                        if (e.cancelable) e.preventDefault();
+                        const [a, b] = e.touches;
+                        setPropertyZoom(pinch.scale * touchDistance(e.touches) / pinch.distance,
+                            (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+                        return;
+                    }
                     if (!propertyZoomed || !drag || e.touches.length !== 1) return;
                     e.preventDefault();
                     const rect = area.getBoundingClientRect();
@@ -1086,6 +1108,11 @@
                     document.getElementById('modal-property-img').style.transformOrigin = `${propertyZoomOrigin.x}% ${propertyZoomOrigin.y}%`;
                 }, {passive:false});
                 area.addEventListener('touchend', e => {
+                    if (pinch) {
+                        pinch = null;
+                        lastTouch = Date.now();
+                        return;
+                    }
                     const touch = e.changedTouches[0];
                     if (!touch || !start) return;
                     const distance = Math.hypot(touch.clientX-start.x,touch.clientY-start.y);
@@ -1100,6 +1127,7 @@
                     }
                     start = null; drag = null;
                 }, {passive:false});
+                area.addEventListener('touchcancel', () => { start = drag = pinch = null; });
                 let mouse = null;
                 area.addEventListener('pointerdown', e => {
                     if (!propertyZoomed || e.pointerType !== 'mouse' || e.target.closest('button')) return;
