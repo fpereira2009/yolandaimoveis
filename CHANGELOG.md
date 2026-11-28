@@ -1,4 +1,20 @@
-# Release 4.8.0
+# Histórico de alterações
+
+Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
+Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões segundo [Semantic Versioning](https://semver.org/lang/pt-BR/).
+
+## [Unreleased]
+
+Nenhuma alteração pendente registrada.
+
+## [4.9.0]
+
+- “Ver Detalhes” abre o modal acessível da vitrine no celular e no desktop. O link mantém a ficha SSR como destino para acessos diretos, nova aba e navegação sem JavaScript.
+- Faixa de preço com máscara brasileira de milhar e conclusão pelo teclado móvel. O botão Limpar filtros fica no fim do painel.
+- Vitrine agrupada por tipo, com contadores e filas horizontais. Selecionar um tipo mantém a grade padrão. A home inclui links de imóveis no HTML para navegação sem JavaScript.
+- Acesso ao CRM no rodapé, abertura direta de fichas no celular e filtros por faixa de preço.
+- Contraste de texto e botões, foco no modal e zoom na galeria da ficha.
+- CSS local na ficha, scripts diferidos e priorização de imagens principais.
 
 ## [4.8.0]
 ### Added
@@ -22,16 +38,130 @@
 - A migration 0012 foi aplicada em 26/11/2026 no D1 yolanda-crm-dev, compartilhado entre DEV e TESTE. Os seis slugs, os triggers e o índice único foram validados, a verificação de integridade referencial ficou sem violações e os nove testes de consulta em TESTE passaram. A atomicidade em caso de falha remota não foi testada. A produção permanece intocada.
 - O gerador de sincronização de Preview aceita snapshots compatíveis com os schemas 0009 e 0012, exclui aliases de mídia, preserva slugs de origem e separa a contagem de imagens da de objetos R2. A cópia inclui miniaturas e compara SHA-256 entre origem e destino.
 
-Histórico recuperado do commit e70e189; releases intermediárias possuem documentos próprios.
+### Validação e recuperação
+- No Pages Preview, verificar HTTP 404 real, `/app`, `/app/`, assets, home, fichas, CRM e Analytics. O arquivo `404.html` na raiz altera o fallback de SPA do Pages. O schema usa GoodRelations `LeaseOut` para locação e Open Graph reutiliza o logo.
+- A migration 0012 preserva slugs existentes e mantém metragem para Comercial e Terreno. A validação histórica conferiu os dois triggers e o índice `uq_properties_slug`.
+- Em falha futura de migration, mantenha a pausa nas escritas e consulte histórico, schema, slugs e integridade referencial. Se houver divergência, avalie restauração via D1 Time Travel sob aprovação específica, considerando as escritas posteriores ao ponto de retorno. Confira triggers e índice antes de liberar escritas.
 
-# Histórico de alterações
+## [4.7.9]
+- Busca e filtros enviam finalidade, tipo, localização, quartos, indicador de busca, contagem de resultados e ausência de resultados com validação dos valores. O contexto é zerado nos demais eventos. O texto livre da busca fica fora do payload.
+- Ajustado o carregamento do GTM na home e acrescentada regressão de Analytics.
 
-Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
-Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões segundo [Semantic Versioning](https://semver.org/lang/pt-BR/).
+## [4.7.8]
+### Analytics e conversões
+- Centralizados os eventos `property_view`, `whatsapp_click`, `lead_whatsapp`, `owner_lead`, `property_share`, `property_search`, `property_filter` e `lead_error`. `phone_click` estava previsto no módulo, sem link `tel:` identificado na vitrine à época.
+- `property_code`, `property_name`, `property_type`, `property_city`, `property_neighborhood`, `property_price`, `property_purpose` e `contact_origin` compõem o contexto conforme o evento. Valores nulos limpam contexto anterior. Nomes de pessoas, telefones, mensagem, URL de saída e texto livre ficam fora de GA4.
+- `lead_whatsapp` e `owner_lead` representam atendimentos registrados com HTTP 201, inclusive repetidos. Falhas e honeypot HTTP 200 ficam fora das conversões. `whatsapp_click` mede interação e `property_share` mede intenção de compartilhar.
+- A nota original previa homologação de disparo único por ação no GTM, ausência de contexto residual em links institucionais, associação do contato no CRM, validação de falhas e uso do DebugView em desktop e dispositivos móveis. O plano de isolamento por hostname usava um destino GA4 por ambiente e excluía hosts desconhecidos. A revisão de publicação do container era uma etapa externa ao pacote.
+- Evidência histórica: sintaxe e teste dedicado passaram. Naquele snapshot, as regressões antigas de SEO e WhatsApp também falhavam na base, por expectativa 404/503 e ausência do changelog. A proposta não foi homologada em navegador ou GTM nessa rodada.
 
-## [Unreleased]
+## [4.7.7]
 
-Nenhuma alteração pendente registrada.
+### Added
+- Seleção de imagens HEIC/HEIF, além de JPEG, PNG e WebP, quando decodificáveis pelo navegador.
+- Mensagem de erro para HEIC não suportado no navegador.
+
+### Changed
+- Geração local de JPEG 80%, lado maior até 1600 px, sem ampliação.
+- Miniatura JPEG 80%, lado maior até 480 px.
+- Endpoint multipart aceita JPEG ou WebP, com principal e miniatura no mesmo MIME.
+
+### Fixed
+- Remoção da dependência de WebP na conversão local de imagens.
+- Persistência de extensão e Content-Type corretos em R2, sem migração D1.
+- Compatibilidade de leitura de arquivos legados WebP preservada.
+
+- O nome informado passou para o início da mensagem de interesse. O hotfix de upload não requeria migration.
+
+## [4.7.6]
+- Corrigida a referência ao container de Analytics na home.
+
+## [4.7.5]
+- Instrumentadas intenção de contato e visualização de imóveis na vitrine.
+
+## [4.7.4]
+- Corrigidas as tags do Google na página pública.
+
+## [4.7.3]
+- Adicionada a integração inicial do Google Analytics na home.
+
+## [4.7.2]
+- Substituído o carregamento externo do Lucide na home por renderer local com 16 ícones e atribuição de licença. Favicon e ícone Apple passaram a ser locais e o avatar público já otimizado foi reaproveitado.
+- O aplicador verifica a base 4.7.1 e referências esperadas, recusa `main` e salva backup em pasta temporária. O escopo da entrega original era home e vitrine.
+- O comparativo Lighthouse usa três execuções Mobile Navigation nas mesmas condições e mede a mediana. A referência 4.7.1 registrava Performance 78, FCP 1,6 s, LCP 3,0 s, TBT 620 ms e CLS 0,065. As metas originais de LCP próximo de 2,5 s e Performance de 90 dependiam de medição após deploy.
+
+## [4.7.1]
+- Compilação local de Tailwind para a home, Lucide adiado e imagens institucionais WebP responsivas. Tipografia, layout, rotas SSR e contratos de mídia foram preservados.
+- As verificações de Preview cobriam CSS local, imagens e carregamento adiado, interações da vitrine e ausências de erros no console. Lighthouse compara FCP, LCP, TBT, CLS, transferência de imagem e bloqueio de renderização. INP real requer medição em campo.
+
+## [4.7.0]
+
+### Adicionado
+- Variantes de fotos WebP principal até 1600 px, miniatura até 480 px.
+- Persistência D1 de `thumb_key` e dimensões reais para `srcset` e CLS.
+- Upload multipart validado no Worker, com compatibilidade binária legada.
+- Chaves UUID imutáveis, Cache-Control explícito no R2 e autorização dos dois formatos pelo D1.
+- Migração local R2->WebP com hash, HEAD, idempotência e geração offline de SQL CAS.
+- Verificação de acervo após o update e limpeza adiada por sete dias com confirmação explícita.
+- Patch SSR opcional, fail-closed, preservando o código SEO da branch de desenvolvimento atual.
+- Testes locais de mídia e conversão, e ferramenta para baseline PageSpeed mobile.
+
+### Compatibilidade
+- Rotas de API atuais, bindings DB/MEDIA_BUCKET e políticas de autenticação.
+- Paleta, tipografia, estrutura HTML, conteúdo de anúncios e fluxo de edição do CRM.
+
+### Plano histórico de homologação
+- Conferir contra o projeto atual 4.6.3 em dev/teste; o snapshot de API do pacote é 4.5.3.
+- Aplicar migration 0011 apenas no Preview antes do deploy do novo código de mídia.
+- Repetir testes no Cloudflare Preview e testar URLs SSR e imagem no smartphone.
+- Compilar Tailwind e remover CDN somente em segundo PR com regressão visual aprovada.
+
+- A proposta previa `srcset` no SSR, validação do acervo antes de trocar referências, preservação de URLs por aliases e limpeza de objetos antigos em janela posterior, com aprovação. O baseline PageSpeed e a compilação Tailwind eram etapas separadas.
+
+## [4.6.2]
+- Sitemap dinâmico disponibilizado em Preview e Production, com `X-Robots-Tag: noindex` em Preview. Fichas ativas passaram a ser indexáveis em Production. Imóveis ausentes preservaram HTTP 404 e `noindex`. Hotfix restrito às Functions, com migrations 0009 e 0010 como pré-requisitos de schema.
+- Complemento de metadados para a listagem imobiliária e para a home.
+
+## [4.6.1]
+- Ajustes de textos e botões e inclusão de Kitnet no dropdown de tipo de imóvel.
+
+## [4.6.0]
+
+### Compatibilidade histórica
+
+- `public/index.html`: todo o layout, textos institucionais, paleta, fontes e seção de Resende.
+- `public/app/index.html` e `public/js/crm-properties.js`: hotfix do dropdown Tipo, seis opções e preservação de valores antigos.
+- `public/js/vitrine-app.js`: cards com links existentes, modais, galeria e CTA WhatsApp.
+- `functions/_shared/api/`: contratos de imóveis, leads, clientes, serialização, contatos e API de vitrine.
+- `functions/_shared/access-auth.js` e `wrangler.toml`: Access/JWT e segregação de ambientes D1/R2.
+- `migrations/0001_init.sql` ... `0009_public_url.sql`: histórico intacto.
+
+### Atualizado ou adicionado
+
+- `0010_seo_slug_4_6_0.sql`: coluna `slug` única, backfill e triggers; Comerciais e Terrenos usam m².
+- SSR de detalhes mais completo, mantendo identidade visual, sem reconstruir home ou CRM.
+- OG/canonical/JSON-LD e galeria R2 no HTML inicial.
+- Páginas de imóvel com resposta 200/301/404/503, Preview noindex e robots.
+- Sitemap dinâmico do Preview; links cards usam a API já existente da 4.5.5.
+- Scripts offline de clonagem D1 Production (somente leitura) → Preview e transferência de fotos R2.
+- Testes de regressão. Corrigido apenas o *teste* de hotfix que tinha regex incompatível com CRLF do Windows; arquivos funcionais do hotfix mantidos.
+
+### Estado ao preparar a release
+
+- Nenhuma aplicação remota de migrations, limpeza de Preview ou cópia de fotos foi executada.
+- Antes da futura promoção para `main`, decidir a ativação do SSR e das regras de indexação em Production e aplicar migração correspondente no D1 de Production com plano de rollback.
+
+- O ajuste visual trouxe o cartão compacto da 4.5.5 à ficha SSR, com galeria 16:9 e os IDs originais de formulário e compartilhamento. A vitrine preservou clique normal no modal com `pushState` e `href` canônico para abertura direta, nova aba e rastreamento.
+- A revisão do sincronizador passou a selecionar registros ativos e imagens correspondentes, preservando IDs e validando vínculos no clone SQLite. O procedimento vigente está no README.
+
+## [4.5.5]
+- Base visual da vitrine e do modal preservada pela integração SSR. O dropdown de tipo de imóvel manteve o hotfix e o valor legado ao editar.
+
+## [4.5.4]
+- Revisado o destaque da home, com atualização da imagem, SEO e créditos.
+
+## [4.5.0]
+- O pacote das nove melhorias incorporou links diretos de anúncios, máscaras de telefone e valor, filtros e atalhos de telefone no CRC, vínculo de atendimentos ao imóvel, cache e carregamento de fotos, acessibilidade das ações e atualização dos textos legais. Os detalhes constam no grupo funcional registrado historicamente em 4.4.0.
 
 ## [4.5.3-hotfix-1] - 2026-11-22
 
@@ -155,7 +285,19 @@ Nenhuma alteração pendente registrada.
 - **Pré-requisito:** configurar `ACCESS_TEAM_DOMAIN` e `ACCESS_AUD` também no Preview antes de publicar; sem essas variáveis, o acesso administrativo falhará de forma segura (503).
 - Não há nova migration para esta versão.
 
+## [4.3.9]
+- Hotfix de unificação das regras de negócio entre ambientes.
+
 ## [4.3.8] - 2026-11-21
 
 ### Changed
 - Unificadas as regras de disputa de leads e a integração de mídia R2 entre Preview e Production, preservando os recursos separados de D1 e R2.
+
+## [4.3.7] a [4.3.0]
+- Iterações na proteção de imagens, ações de encerramento e movimentação de leads, resolução de disputas, associação de imóveis reservados e apresentação de cards de inclusão. A 4.3.1 retirou o fluxo de imagens legado e ajustou Markdown. A 4.3.0 introduziu o acervo próprio e a ferramenta de upload.
+
+## [4.2.2]
+- Modalidade de venda no cadastro de clientes, leads e captação, remoção do campo de perfil e classificação de clientes por grupos.
+
+## [4.2.0]
+- Ícones, logo e ajuste no filtro de cidades. As revisões subsequentes incorporaram compartilhamento por WhatsApp e exportação de cards de anúncios.

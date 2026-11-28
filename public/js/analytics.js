@@ -14,11 +14,14 @@
     const discovery = event === 'property_search' || event === 'property_filter';
     const allowed = (v, values) => values.includes(v) ? v : null;
     const count = discovery && Number.isSafeInteger(filters?.count) && filters.count >= 0 ? filters.count : null;
+    const priceBound = value => Number.isSafeInteger(value) && value >= 0 && value <= 9999999999 ? value : null;
     Object.assign(payload, {
       filter_purpose: discovery ? allowed(filters?.purpose, ['Todos','Comprar','Alugar']) : null,
       filter_type: discovery ? allowed(filters?.type, ['Todos','Apartamento','Casa','Kitnet','Terreno','Comercial','Chácara/Sítio']) : null,
       filter_location: discovery && typeof filters?.location === 'string' && filters.location.length <= 80 && /^[\p{L}\p{M} .'-]+$/u.test(filters.location) ? filters.location : null,
       filter_bedrooms: discovery ? allowed(filters?.bedrooms, [0,1,2,3,4]) : null,
+      filter_price_min: event === 'property_filter' ? priceBound(filters?.priceMin) : null,
+      filter_price_max: event === 'property_filter' ? priceBound(filters?.priceMax) : null,
       search_used: discovery ? Boolean(filters?.searchUsed) : null,
       results_count: count,
       no_results: count === null ? null : count === 0

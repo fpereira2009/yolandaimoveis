@@ -18,5 +18,9 @@ __pycache__/
 *.pyc
 *.pyo
 .venv/
+
+# Quarentena local de arquivos
+junk/
+/junk/
 /tools/__pycache__/
 /migration_output/
