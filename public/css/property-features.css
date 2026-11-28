@@ -2,7 +2,7 @@
   --terracotta-text: #93432f;
   --terracotta-button: #a34b34;
   --terracotta-hover: #803723;
-  --terracotta-on-dark: #ffb49a;
+  --terracotta-on-dark: #ffc2ae;
   --whatsapp-text: #142720;
 }
 
@@ -31,7 +31,11 @@
 .property-detail-control:focus-visible { outline: 2px solid #2c4a3e; outline-offset: 2px; }
 
 .property-grid-grouped { grid-template-columns: minmax(0, 1fr); }
-.property-type-row { min-width: 0; }
+.property-type-row {
+  min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 28rem;
+}
 .property-type-header {
   display: flex;
   align-items: center;

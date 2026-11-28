@@ -75,7 +75,7 @@
 
     <!-- CSS compilado e servido localmente pelo Cloudflare Pages -->
     <link rel="stylesheet" href="/css/tailwind.min.css">
-    <link rel="stylesheet" href="/css/property-features.css?v=4.9.0&amp;rev=2">
+    <link rel="stylesheet" href="/css/property-features.css?v=4.9.0&amp;rev=3">
 
     <!-- Lucide Icons -->
     <script src="/js/lucide-vitrine-472.js?v=4.7.2" defer></script>
@@ -144,7 +144,7 @@
                     <span class="block font-heading font-extrabold text-moss text-base sm:text-lg leading-tight tracking-tight truncate">
                         Yolanda
                     </span>
-                    <span class="block text-[10px] sm:text-[11px] font-semibold text-moss/75 tracking-wider uppercase truncate">
+                    <span class="block text-[10px] sm:text-[11px] font-semibold text-moss tracking-wider uppercase truncate">
                         Transações Imobiliárias
                     </span>
                 </div>
@@ -182,6 +182,7 @@
         </div>
     </header>
 
+    <main id="conteudo-principal">
     <!-- ==================== 2. HERO SECTION ==================== -->
     <section id="inicio" class="pt-8 pb-12 sm:pt-14 sm:pb-16 px-4 sm:px-6 lg:px-8">
         <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
@@ -333,7 +334,7 @@
                         </button>
                     </div>
 
-                    <span id="results-counter" class="text-xs font-bold text-moss/75">
+                    <span id="results-counter" class="text-xs font-bold text-moss">
                         Exibindo 4 imóveis
                     </span>
                 </div>
@@ -343,7 +344,7 @@
 
                     <!-- Localidade / Bairro -->
                     <div class="lg:col-span-3">
-                        <label for="filter-location" class="block text-[11px] font-bold uppercase tracking-wider text-moss/70 mb-1">
+                        <label for="filter-location" class="block text-[11px] font-bold uppercase tracking-wider text-moss mb-1">
                             Localidade / Bairro
                         </label>
                         <select id="filter-location" onchange="applyFilters('property_filter')"
@@ -354,7 +355,7 @@
 
                     <!-- Tipo de Imóvel -->
                     <div class="lg:col-span-3">
-                        <label for="filter-type" class="block text-[11px] font-bold uppercase tracking-wider text-moss/70 mb-1">
+                        <label for="filter-type" class="block text-[11px] font-bold uppercase tracking-wider text-moss mb-1">
                             Tipo de Imóvel
                         </label>
                         <select id="filter-type" onchange="applyFilters('property_filter')"
@@ -371,7 +372,7 @@
 
                     <!-- Dormitórios -->
                     <div class="lg:col-span-2">
-                        <label for="filter-bedrooms" class="block text-[11px] font-bold uppercase tracking-wider text-moss/70 mb-1">
+                        <label for="filter-bedrooms" class="block text-[11px] font-bold uppercase tracking-wider text-moss mb-1">
                             Dormitórios
                         </label>
                         <select id="filter-bedrooms" onchange="applyFilters('property_filter')"
@@ -386,7 +387,7 @@
 
                     <!-- Busca por Código ou Palavra-chave -->
                     <div class="lg:col-span-4">
-                        <label for="filter-search" class="block text-[11px] font-bold uppercase tracking-wider text-moss/70 mb-1">
+                        <label for="filter-search" class="block text-[11px] font-bold uppercase tracking-wider text-moss mb-1">
                             Código ou Palavra-chave
                         </label>
                         <div class="relative flex gap-2">
@@ -587,6 +588,8 @@
         </div>
     </section>
 
+    </main>
+
     <!-- ==================== 6. FOOTER ==================== -->
     <footer class="bg-moss-dark text-sand/85 pt-12 pb-24 sm:pb-12 px-4 sm:px-6 lg:px-8 border-t border-white/10">
         <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 pb-8 border-b border-white/10">
@@ -663,6 +666,6 @@
     <script src="/js/property-description.js?v=4.8.0" defer></script>
     <script src="/js/crm-input-masks.js?v=4.9.0" defer></script>
     <script src="/js/analytics.js?v=4.9.0" defer></script>
-    <script src="/js/vitrine-app.js?v=4.9.0&amp;rev=4" defer></script>
+    <script src="/js/vitrine-app.js?v=4.9.0&amp;rev=5" defer></script>
 </body>
 </html>
