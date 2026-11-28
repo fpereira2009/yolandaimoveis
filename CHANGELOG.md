@@ -9,6 +9,7 @@ Nenhuma alteração pendente registrada.
 
 ## [4.9.0]
 
+- “Ver Detalhes” abre o modal acessível da vitrine no celular e no desktop. O link mantém a ficha SSR como destino para acessos diretos, nova aba e navegação sem JavaScript.
 - Faixa de preço com máscara brasileira de milhar e conclusão pelo teclado móvel. O botão Limpar filtros fica no fim do painel.
 - Vitrine agrupada por tipo, com contadores e filas horizontais. Selecionar um tipo mantém a grade padrão. A home inclui links de imóveis no HTML para navegação sem JavaScript.
 - Acesso ao CRM no rodapé, abertura direta de fichas no celular e filtros por faixa de preço.

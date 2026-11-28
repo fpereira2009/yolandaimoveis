@@ -11,6 +11,7 @@ const css = read('public/css/property-features.css');
 
 function catalogHarness() {
   const listeners = {};
+  const opened = [];
   const counter = {};
   const grid = {
     dataset:{}, classList:{toggle(_, value){grid.grouped = value;}},
@@ -20,6 +21,8 @@ function catalogHarness() {
   const context = vm.createContext({
     document:{getElementById:id=>id==='properties-grid'?grid:counter},
     safeRefreshIcons(){}, catalogFailed:false,
+    properties:[{codigo:'YTI-0001',url:'/imoveis/casa-teste-yti-0001'}],
+    openPropertyModal(...args){opened.push(args);},
     normalizeText:value=>String(value ?? '').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase(),
     esc:value=>String(value).replace(/</g,'&lt;')
   });
@@ -33,8 +36,35 @@ function catalogHarness() {
     vm.runInContext('renderProperties(items, type)',context);
     return grid.innerHTML;
   };
-  return {grid, counter, render, listeners};
+  return {grid, counter, render, listeners, opened};
 }
+
+test('clique primário abre detalhes nas filas e na grade, com fallback para nova aba', () => {
+  const {render,listeners,opened} = catalogHarness();
+  const link = {
+    href:'/imoveis/casa-teste-yti-0001',
+    getAttribute(name){return name === 'data-property-modal-code' ? 'YTI-0001' : this.href;}
+  };
+  for (const type of ['Todos','Casa']) {
+    render(['Casa'],type);
+    const click = modifiers => {
+      let prevented = false;
+      listeners.click({
+        button:0,...modifiers,
+        target:{closest:selector=>selector === 'a[data-property-modal-code]' ? link : null},
+        preventDefault(){prevented = true;}
+      });
+      return prevented;
+    };
+    for (const modifiers of [{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{button:1}]) {
+      assert.equal(click(modifiers),false);
+    }
+    assert.equal(click({}),true);
+    assert.deepEqual(opened.at(-1),['YTI-0001',false,link]);
+    assert.equal(link.href,'/imoveis/casa-teste-yti-0001');
+  }
+  assert.equal(opened.length,2);
+});
 
 test('agrupa dados já filtrados, ordena tipos e mantém prioridade no primeiro card', () => {
   const {grid,counter,render} = catalogHarness();
