@@ -915,15 +915,24 @@
                 return key === 'chacara' || key === 'sitio' ? 'chacara/sitio' : key;
             }
 
+            let appliedPriceInputs = ['', ''];
+
             function parsePriceBound(raw) {
-                const input = raw.trim();
-                if (!input) return null;
-                if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(input) &&
-                    !/^\d+\.\d{1,2}$/.test(input)) return NaN;
-                const normalized = input.includes(',') || /\.\d{3}$/.test(input)
-                    ? input.replace(/\./g, '').replace(',', '.') : input;
-                const cents = Math.round(Number(normalized) * 100);
-                return Number.isSafeInteger(cents) ? cents : NaN;
+                const digits = raw.trim().replace(/\./g, '');
+                if (!digits) return raw.trim() ? NaN : null;
+                return /^\d{1,10}$/.test(digits) ? Number(digits) : NaN;
+            }
+
+            function commitPriceFilters() {
+                const min = document.getElementById('filter-price-min').value;
+                const max = document.getElementById('filter-price-max').value;
+                if (min !== appliedPriceInputs[0] || max !== appliedPriceInputs[1]) applyFilters('property_filter');
+            }
+
+            function finishPriceInput(event) {
+                if (event.key !== 'Enter' || event.isComposing) return;
+                event.preventDefault();
+                event.currentTarget.blur();
             }
 
             function applyFilters(eventName) {
@@ -934,8 +943,8 @@
 
                 const minInput = document.getElementById('filter-price-min');
                 const maxInput = document.getElementById('filter-price-max');
-                const min = parsePriceBound(minInput?.value ?? '');
-                const max = parsePriceBound(maxInput?.value ?? '');
+                appliedPriceInputs = [minInput?.value ?? '', maxInput?.value ?? ''];
+                const [min, max] = appliedPriceInputs.map(parsePriceBound);
                 const inverted = min !== null && max !== null && min > max;
                 const invalidMin = Number.isNaN(min) || inverted;
                 const invalidMax = Number.isNaN(max) || inverted;
@@ -963,9 +972,9 @@
                         normalizeText(p.cidade).includes(searchVal) ||
                         normalizeText(p.descricao).includes(searchVal);
 
-                    const cents = p.valor == null || p.valor === '' ? NaN : Math.round(Number(p.valor) * 100);
+                    const price = p.valor == null || p.valor === '' ? NaN : Number(p.valor);
                     const matchPrice = !validRange || (min === null && max === null) ||
-                        (Number.isSafeInteger(cents) && (min === null || cents >= min) && (max === null || cents <= max));
+                        (Number.isFinite(price) && (min === null || price >= min) && (max === null || price <= max));
                     return matchFin && matchLoc && matchType && matchBeds && matchSearch && matchPrice;
                 });
 
@@ -975,7 +984,8 @@
                     const snapshot = {
                         purpose: activeFinalidade, type: typeVal,
                         location: locVal === 'Todos' || properties.some(p => String(p.bairro || '').trim() === locVal) ? locVal : null,
-                        bedrooms: bedsVal, searchUsed: Boolean(searchVal), count: filtered.length
+                        bedrooms: bedsVal, searchUsed: Boolean(searchVal), count: filtered.length,
+                        priceMin: min, priceMax: max
                     };
                     const signature = JSON.stringify([eventName, snapshot, searchVal, min, max]);
                     const emit = () => {
@@ -1330,6 +1340,8 @@
             window.setFinalidadeFilter = setFinalidadeFilter;
             window.applyFilters = applyFilters;
             window.resetFilters = resetFilters;
+            window.commitPriceFilters = commitPriceFilters;
+            window.finishPriceInput = finishPriceInput;
             window.openPropertyModal = openPropertyModal;
             window.movePropertyGallery = movePropertyGallery;
             window.closePropertyModal = closePropertyModal;

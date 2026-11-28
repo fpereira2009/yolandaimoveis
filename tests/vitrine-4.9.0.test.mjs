@@ -56,8 +56,11 @@ test('faixa inclusiva, limites independentes, invalidez, limpeza e privacidade',
     vm.runInContext("applyFilters('property_filter')", context);
     return Array.from(rendered, item=>item.valor);
   };
-  assert.deepEqual(apply('100.000','200.000,10'),[100000,200000.10]);
-  assert.deepEqual(apply('200000.10',''),[200000.10,400000]);
+  assert.deepEqual(apply('100.000','200.000'),[100000]);
+  assert.equal(window.dataLayer.at(-1).filter_price_min,100000);
+  assert.equal(window.dataLayer.at(-1).filter_price_max,200000);
+  assert.deepEqual(apply('200.000',''),[200000.10,400000]);
+  assert.equal(window.dataLayer.at(-1).filter_price_max,null);
   assert.deepEqual(apply('','0'),[0]);
   assert.deepEqual(apply('450000','500000'),[]);
   assert.equal(window.dataLayer.at(-1).no_results, true);
@@ -71,9 +74,55 @@ test('faixa inclusiva, limites independentes, invalidez, limpeza e privacidade',
   assert.equal(JSON.stringify(window.dataLayer).includes('privado@example.test'),false);
   assert.equal(window.dataLayer.at(-1).property_code,null);
   assert.equal(window.dataLayer.at(-1).property_price,null);
-  vm.runInContext('resetFilters()', context);
+  const panel = home.slice(home.indexOf('<!-- Barra de Filtros Interativos -->'),home.indexOf('<!-- Grid Responsivo'));
+  const reset = panel.match(/<\/fieldset>\s*<button type="button" onclick="([^"]+)"\s+class="property-detail-control[^"]+">\s*Limpar filtros\s*<\/button>\s*<\/div>\s*$/);
+  assert.ok(reset);
+  assert.equal((panel.match(/onclick="resetFilters\(\)"/g) || []).length,1);
+  nodes['filter-type'].value = 'Casa';
+  nodes['filter-location'].value = 'Centro';
+  nodes['filter-bedrooms'].value = '2';
+  nodes['filter-search'].value = 'YTI-0001';
+  vm.runInContext(reset[1], context);
   assert.deepEqual([min.value,max.value,min.attrs['aria-invalid']],['','','false']);
+  assert.deepEqual(['filter-type','filter-location','filter-bedrooms','filter-search'].map(id=>nodes[id].value),['Todos','Todos','0','']);
+  assert.equal(window.dataLayer.at(-1).filter_price_min,null);
   assert.equal(rendered.length,5);
+});
+
+test('os dois campos reutilizam a máscara do CRM e concluem pelo Enter', () => {
+  const listeners = {};
+  const document = {addEventListener(name, callback){listeners[name] = callback;}};
+  const context = vm.createContext({window:{},document,Event});
+  vm.runInContext(read('public/js/crm-input-masks.js'),context);
+  const start = app.indexOf('function finishPriceInput');
+  const end = app.indexOf('function applyFilters',start);
+  vm.runInContext(app.slice(start,end),context);
+  for (const id of ['filter-price-min','filter-price-max']) {
+    assert.match(home,new RegExp('id="'+id+'" type="text" inputmode="numeric" enterkeyhint="done"'));
+    const input = {
+      id,value:'200000',selectionStart:6,selectionEnd:6,
+      setSelectionRange(start,end){this.selectionStart=start;this.selectionEnd=end;},
+      dispatchEvent(event){listeners[event.type]({target:this});},
+      blur(){this.blurred=true;}
+    };
+    document.activeElement = input;
+    listeners.input({target:input});
+    assert.equal(input.value,'200.000');
+    assert.equal(input.selectionStart,7);
+    input.value = '1a500000';
+    input.setSelectionRange(4,4);
+    listeners.input({target:input});
+    assert.equal(input.value,'1.500.000');
+    assert.equal(input.selectionStart,4);
+    input.setSelectionRange(2,2);
+    let prevented = 0;
+    listeners.keydown({target:input,key:'Backspace',preventDefault(){prevented++;}});
+    assert.equal(input.value,'500.000');
+    assert.equal(input.selectionStart,0);
+    context.finishPriceInput({key:'Enter',currentTarget:input,preventDefault(){prevented++;}});
+    assert.equal(input.blurred,true);
+    assert.equal(prevented,2);
+  }
 });
 
 test('modal percorre o foco nos dois sentidos e o devolve ao acionar Escape ou backdrop', () => {
