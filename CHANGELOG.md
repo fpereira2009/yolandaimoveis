@@ -7,6 +7,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 Nenhuma alteração pendente registrada.
 
+## [4.9.0]
+
+- Acesso ao CRM no rodapé, abertura direta de fichas no celular e filtros por faixa de preço.
+- Contraste de texto e botões, foco no modal e zoom na galeria da ficha.
+- CSS local na ficha, scripts diferidos e priorização de imagens principais.
+
 ## [4.8.0]
 ### Added
 - Página 404 e testes SEO.

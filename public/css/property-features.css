@@ -1,3 +1,35 @@
+:root {
+  --terracotta-text: #93432f;
+  --terracotta-button: #a34b34;
+  --terracotta-hover: #803723;
+  --terracotta-on-dark: #ffb49a;
+  --whatsapp-text: #142720;
+}
+
+.text-terracotta,
+.hover\:text-terracotta:hover { color: var(--terracotta-text); }
+.hover\:text-terracotta-hover:hover { color: var(--terracotta-hover); }
+.text-terracotta-on-dark,
+.hover\:text-terracotta-on-dark:hover { color: var(--terracotta-on-dark); }
+.bg-terracotta.text-white { background-color: var(--terracotta-button); }
+.hover\:bg-terracotta:hover,
+.hover\:bg-terracotta-hover:hover { background-color: var(--terracotta-hover); }
+.bg-whatsapp.text-white { color: var(--whatsapp-text); }
+
+.price-filters { min-inline-size: 0; }
+.price-filters-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  margin-top: .25rem;
+  max-width: 28rem;
+}
+.price-filters input { min-width: 0; min-height: 44px; }
+.price-filters input[aria-invalid="true"] { border-color: var(--terracotta-text); }
+#price-filter-status:not(:empty) { margin-top: .5rem; }
+.price-filters input:focus-visible,
+.property-detail-control:focus-visible { outline: 2px solid #2c4a3e; outline-offset: 2px; }
+
 [data-property-features] {
   display: grid;
   grid-template-columns: repeat(var(--feature-columns), minmax(0, 1fr));
@@ -66,7 +98,17 @@
 
 .property-ssr-price { margin-top: .5rem; }
 
-#seo-gallery { position: relative; }
+#seo-gallery { position: relative; overflow: hidden; touch-action: pan-y; }
+#seo-gallery .seo-slide { overflow: hidden; }
+#seo-gallery .seo-slide img { -webkit-touch-callout: default; }
+#seo-gallery .seo-slide img[hidden] { display: none; }
+.seo-image-fallback:not(.hidden) {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: #2c4a3e;
+}
+#property-gallery-swipe img { -webkit-touch-callout: default; }
 #seo-gallery .seo-slide img { display: block; width: 100%; height: 100%; object-fit: cover; }
 #seo-gallery .property-ssr-no-photo { display: grid; place-items: center; aspect-ratio: 16 / 10; }
 

@@ -188,7 +188,7 @@
             }
             function syncPropertyModalWithUrl() {
                 if (!catalogLoaded) return;
-                const code = getLinkedPropertyCode();
+                const code = window.history?.state?.yolandaProperty || getLinkedPropertyCode();
                 if (code) {
                     const prop = properties.find(p => p.codigo === code);
                     if (prop) openPropertyModal(code, true);
@@ -519,8 +519,6 @@
             let catalogRequest = 0;
             async function loadCatalog(manualTrigger) {
                 const request = ++catalogRequest;
-                const syncIcon = document.getElementById("sync-icon");
-                if (syncIcon) syncIcon.classList.add("animate-spin");
                 updateSyncStatusUI("loading", "Atualizando catálogo...");
                 let selectedLocation;
                 let timer;
@@ -552,7 +550,6 @@
                     return;
                 } finally {
                     clearTimeout(timer);
-                    if (request === catalogRequest && syncIcon) syncIcon.classList.remove("animate-spin");
                 }
                 const count = lastValidCatalog.length;
                 const nowStr = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -711,8 +708,7 @@
                 const counter = document.getElementById("results-counter");
                 if (!grid) return;
 
-                // Mantem o modal original 4.5.5 para visitantes na vitrine, sem bloquear SEO.
-                // O href continua sendo a pagina SSR, aberta normalmente sem JavaScript ou em nova aba.
+                // Telas estreitas seguem o href da ficha. Em desktop, o clique normal abre o modal.
                 if (typeof grid.addEventListener === 'function' && grid.dataset?.yolandaModalHandlerInstalled !== '1') {
                     if (grid.dataset) grid.dataset.yolandaModalHandlerInstalled = '1';
                     grid.addEventListener('click', function (event) {
@@ -722,9 +718,11 @@
                             ? target.closest('a[data-property-modal-code]') : null;
                         if (!link) return;
                         const code = link.getAttribute('data-property-modal-code');
-                        if (!properties.some(function (p) { return p.codigo === code; })) return;
+                        const property = properties.find(p => p.codigo === code);
+                        if (!property) return;
+                        if (property.url && window.matchMedia?.("(max-width: 767px)").matches) return;
                         event.preventDefault();
-                        openPropertyModal(code);
+                        openPropertyModal(code, false, link);
                     });
                 }
 
@@ -828,11 +826,38 @@
 
             let discoveryTimer;
             let lastDiscovery = '';
+            function parsePriceBound(raw) {
+                const input = raw.trim();
+                if (!input) return null;
+                if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(input) &&
+                    !/^\d+\.\d{1,2}$/.test(input)) return NaN;
+                const normalized = input.includes(',') || /\.\d{3}$/.test(input)
+                    ? input.replace(/\./g, '').replace(',', '.') : input;
+                const cents = Math.round(Number(normalized) * 100);
+                return Number.isSafeInteger(cents) ? cents : NaN;
+            }
+
             function applyFilters(eventName) {
                 const locVal = document.getElementById("filter-location") ? document.getElementById("filter-location").value : "Todos";
                 const typeVal = document.getElementById("filter-type") ? document.getElementById("filter-type").value : "Todos";
                 const bedsVal = Number(document.getElementById("filter-bedrooms") ? document.getElementById("filter-bedrooms").value : 0);
                 const searchVal = normalizeText(document.getElementById("filter-search") ? document.getElementById("filter-search").value : "");
+
+                const minInput = document.getElementById('filter-price-min');
+                const maxInput = document.getElementById('filter-price-max');
+                const min = parsePriceBound(minInput?.value ?? '');
+                const max = parsePriceBound(maxInput?.value ?? '');
+                const inverted = min !== null && max !== null && min > max;
+                const invalidMin = Number.isNaN(min) || inverted;
+                const invalidMax = Number.isNaN(max) || inverted;
+                minInput?.setAttribute('aria-invalid', String(invalidMin));
+                maxInput?.setAttribute('aria-invalid', String(invalidMax));
+                const priceStatus = document.getElementById('price-filter-status');
+                if (priceStatus) {
+                    priceStatus.textContent = inverted ? 'O preço mínimo deve ser menor ou igual ao máximo.' :
+                        invalidMin || invalidMax ? 'Informe um valor válido em reais.' : '';
+                }
+                const validRange = !invalidMin && !invalidMax;
 
                 const filtered = properties.filter(function (p) {
                     const matchFin = activeFinalidade === "Todos" || p.finalidade === activeFinalidade;
@@ -848,18 +873,21 @@
                         normalizeText(p.cidade).includes(searchVal) ||
                         normalizeText(p.descricao).includes(searchVal);
 
-                    return matchFin && matchLoc && matchType && matchBeds && matchSearch;
+                    const cents = p.valor == null || p.valor === '' ? NaN : Math.round(Number(p.valor) * 100);
+                    const matchPrice = !validRange || (min === null && max === null) ||
+                        (Number.isSafeInteger(cents) && (min === null || cents >= min) && (max === null || cents <= max));
+                    return matchFin && matchLoc && matchType && matchBeds && matchSearch && matchPrice;
                 });
 
                 renderProperties(filtered);
-                if (eventName === 'property_filter' || eventName === 'property_search') {
-                    clearTimeout(discoveryTimer);
+                if (eventName) clearTimeout(discoveryTimer);
+                if (validRange && (eventName === 'property_filter' || eventName === 'property_search')) {
                     const snapshot = {
                         purpose: activeFinalidade, type: typeVal,
                         location: locVal === 'Todos' || properties.some(p => String(p.bairro || '').trim() === locVal) ? locVal : null,
                         bedrooms: bedsVal, searchUsed: Boolean(searchVal), count: filtered.length
                     };
-                    const signature = JSON.stringify([eventName, snapshot, searchVal]);
+                    const signature = JSON.stringify([eventName, snapshot, searchVal, min, max]);
                     const emit = () => {
                         if (signature === lastDiscovery) return;
                         lastDiscovery = signature;
@@ -880,6 +908,10 @@
                 if (typeEl) typeEl.value = "Todos";
                 if (bedsEl) bedsEl.value = "0";
                 if (searchEl) searchEl.value = "";
+                for (const id of ['filter-price-min', 'filter-price-max']) {
+                    const input = document.getElementById(id);
+                    if (input) input.value = '';
+                }
                 setFinalidadeFilter("Todos");
             }
 
@@ -984,7 +1016,11 @@
             }
 
             // ==================== MODAL DETALHES DO IMÓVEL ====================
-            function openPropertyModal(codigo, fromUrl = false) {
+            let modalOpener;
+            let previousOverflow;
+            let inertBackground = [];
+
+            function openPropertyModal(codigo, fromUrl = false, opener = document.activeElement) {
                 const prop = properties.find(function (p) { return p.codigo === codigo; });
                 const modal = document.getElementById("property-modal");
                 const content = document.getElementById("property-modal-content");
@@ -1011,7 +1047,7 @@
                     '<header class="property-detail-header property-modal-header">' +
                         '<div>' +
                             '<p class="text-xs font-bold text-terracotta">' + esc(prop.tipo) + ' • ' + esc(prop.bairro) + ', ' + esc(prop.cidade) + '</p>' +
-                            '<h3 class="font-heading font-extrabold text-moss text-xl sm:text-2xl mt-1">' + esc(prop.titulo) + '</h3>' +
+                            '<h3 id="property-modal-title" class="font-heading font-extrabold text-moss text-xl sm:text-2xl mt-1">' + esc(prop.titulo) + '</h3>' +
                         '</div>' +
                         '<p class="property-modal-price font-heading font-extrabold text-charcoal text-2xl sm:text-3xl">' + formatCurrency(prop.valor, prop.finalidade).replace(/\./g, '$&<wbr>') + '</p>' +
                         '<button type="button" onclick="closePropertyModal()" aria-label="Fechar detalhes" ' +
@@ -1060,8 +1096,8 @@
                         '<form id="interest-form" onsubmit="submitInterest(event, \'' + prop.codigo + '\')" class="space-y-2">' +
                             '<h4 class="font-heading font-bold text-moss text-sm">Quero falar sobre este imóvel</h4>' +
                             '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
-                                '<input type="text" id="interest-name" required minlength="2" maxlength="120" autocomplete="name" placeholder="Seu nome *" class="w-full px-4 py-3 rounded-xl bg-sand/70 border border-sand-border text-sm focus:outline-none focus:ring-2 focus:ring-moss/30">' +
-                                '<input type="tel" id="interest-phone" required autocomplete="tel" placeholder="Seu WhatsApp com DDD *" class="w-full px-4 py-3 rounded-xl bg-sand/70 border border-sand-border text-sm focus:outline-none focus:ring-2 focus:ring-moss/30">' +
+                                '<input type="text" id="interest-name" aria-label="Seu nome" required minlength="2" maxlength="120" autocomplete="name" placeholder="Seu nome *" class="w-full px-4 py-3 rounded-xl bg-sand/70 border border-sand-border text-sm focus:outline-none focus:ring-2 focus:ring-moss/30">' +
+                                '<input type="tel" id="interest-phone" aria-label="Seu WhatsApp com DDD" required autocomplete="tel" placeholder="Seu WhatsApp com DDD *" class="w-full px-4 py-3 rounded-xl bg-sand/70 border border-sand-border text-sm focus:outline-none focus:ring-2 focus:ring-moss/30">' +
                             '</div>' +
                             '<input type="text" id="interest-website" tabindex="-1" autocomplete="off" aria-hidden="true" class="hidden">' +
                             '<p class="text-[11px] text-charcoal/60">Seu contato fica registrado para a Iêda retornar, e o WhatsApp abre em seguida.</p>' +
@@ -1071,7 +1107,7 @@
                             '<div class="flex items-center gap-3">' +
                                 '<img src="' + esc(BROKER_AVATAR) + '\" ' +
                                      'onerror="this.onerror=null;this.src=\'https://placehold.co/200x200/2C4A3E/F5F2EB?text=IH\';" ' +
-                                     'alt="Iêda Holanda" ' +
+                                     'alt="Iêda Holanda" width="48" height="48" loading="lazy" decoding="async" ' +
                                      'class="w-12 h-12 aspect-square rounded-full object-cover object-top border-2 border-terracotta shrink-0">' +
                                 '<div>' +
                                     '<p class="font-heading font-bold text-moss text-sm">Iêda Holanda</p>' +
@@ -1087,8 +1123,16 @@
                         '</div>' +
                     '</div>';
 
+                if (previousOverflow === undefined) {
+                    modalOpener = opener;
+                    previousOverflow = document.body.style.overflow ?? '';
+                    inertBackground = Array.from(document.body.children || []).filter(el => el !== modal && !el.inert);
+                    inertBackground.forEach(el => { el.inert = true; });
+                }
                 modal.classList.remove("hidden");
                 document.body.style.overflow = "hidden";
+                modal.scrollTop = 0;
+                (content.querySelector?.('button') || content).focus?.({ preventScroll: true });
 
                 const swipeArea = document.getElementById('property-gallery-swipe');
                 if (swipeArea && activePropertyImages.length) attachPropertyImageGestures(swipeArea);
@@ -1099,7 +1143,19 @@
             function closePropertyModal(fromHistory = false) {
                 const modal = document.getElementById("property-modal");
                 if (modal) modal.classList.add("hidden");
-                document.body.style.overflow = "";
+                if (previousOverflow !== undefined) {
+                    document.body.style.overflow = previousOverflow;
+                    previousOverflow = undefined;
+                    inertBackground.forEach(el => { el.inert = false; });
+                    inertBackground = [];
+                    const fallback = document.getElementById('filter-search');
+                    const code = modalOpener?.dataset?.propertyModalCode;
+                    const replacement = code && Array.from(document.querySelectorAll('a[data-property-modal-code]'))
+                        .find(link => link.dataset.propertyModalCode === code);
+                    const target = modalOpener?.isConnected && modalOpener !== document.body ? modalOpener : replacement || fallback;
+                    target?.focus?.();
+                    modalOpener = undefined;
+                }
                 resetPropertyZoom();
                 if (!fromHistory && typeof history !== 'undefined' && (propertyHistoryEntry || getLinkedPropertyCode())) {
                     if (propertyHistoryEntry) {
@@ -1157,12 +1213,6 @@
             function installPropertyPhotoProtection() {
                 if (propertyPhotoProtectionInstalled) return;
                 propertyPhotoProtectionInstalled = true;
-                document.addEventListener('contextmenu', function (event) {
-                    if (event.target && typeof event.target.closest === 'function' &&
-                        event.target.closest('img, .property-image-frame')) {
-                        event.preventDefault();
-                    }
-                }, true);
                 document.addEventListener('dragstart', function (event) {
                     if (event.target && typeof event.target.closest === 'function' &&
                         event.target.closest('img')) {
@@ -1196,10 +1246,35 @@
             window.handleOwnerSubmit = handleOwnerSubmit;
             window.toggleMobileMenu = toggleMobileMenu;
 
+            function installPropertyModalControls() {
+                const modal = document.getElementById('property-modal');
+                modal?.addEventListener?.('click', event => {
+                    if (!event.target.closest('#property-modal-content')) closePropertyModal();
+                });
+                modal?.addEventListener?.('keydown', event => {
+                    if (event.key === 'Escape') {
+                        event.preventDefault();
+                        closePropertyModal();
+                    } else if (event.key === 'Tab') {
+                        const dialog = document.getElementById('property-modal-content');
+                        const controls = [...dialog.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')]
+                            .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+                        const first = controls[0];
+                        const last = controls.at(-1);
+                        const current = document.activeElement;
+                        if (!controls.includes(current) || current === (event.shiftKey ? first : last)) {
+                            event.preventDefault();
+                            (event.shiftKey ? last || dialog : first || dialog).focus();
+                        }
+                    }
+                });
+            }
+
             // Inicialização Protegida com DOMContentLoaded + try/catch
             function initApp() {
                 try {
                     installPropertyPhotoProtection();
+                    installPropertyModalControls();
                     const yearEl = document.getElementById("current-year");
                     if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
@@ -1209,7 +1284,7 @@
 
                     // Carrega o catálogo do banco ao abrir a página
                     window.addEventListener('popstate', function () {
-                        propertyHistoryEntry = false;
+                        propertyHistoryEntry = Boolean(window.history?.state?.yolandaProperty);
                         syncPropertyModalWithUrl();
                     });
                     loadCatalog(false);

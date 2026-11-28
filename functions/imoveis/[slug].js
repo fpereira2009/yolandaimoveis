@@ -21,7 +21,7 @@ export async function onRequestGet({request, env, params}) {
       return seoResponse(301, '', {Location:redirectTo.toString()});
     }
     const imgs = (await env.DB.prepare(
-      'SELECT object_key, is_cover, position, id FROM property_images WHERE property_id = ? ORDER BY is_cover DESC, position ASC, id ASC LIMIT 10'
+      'SELECT object_key, width, height, thumb_key, thumb_width, thumb_height FROM property_images WHERE property_id = ? ORDER BY is_cover DESC, position ASC, id ASC LIMIT 10'
     ).bind(id).all()).results || [];
     return seoResponse(200, makeHtml(property, imgs, request.url, env.MEDIA_ENV === 'production'),
       env.MEDIA_ENV === 'production' ? {'X-Robots-Tag':'index, follow'} : {});
