@@ -71,11 +71,11 @@
     <!-- Google Fonts: Plus Jakarta Sans & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 
     <!-- CSS compilado e servido localmente pelo Cloudflare Pages -->
     <link rel="stylesheet" href="/css/tailwind.min.css">
-    <link rel="stylesheet" href="/css/property-features.css?v=4.8.0&amp;rev=2">
+    <link rel="stylesheet" href="/css/property-features.css?v=4.9.0&amp;rev=2">
 
     <!-- Lucide Icons -->
     <script src="/js/lucide-vitrine-472.js?v=4.7.2" defer></script>
@@ -159,12 +159,6 @@
 
             <!-- Botões de Ação -->
             <div class="flex items-center gap-2 shrink-0">
-                <a href="https://crc.yolandaimoveis.com.br" target="_blank" rel="noopener noreferrer"
-                        class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2.5 rounded-xl bg-white hover:bg-moss-soft text-moss border border-sand-border font-heading font-bold text-xs transition-colors">
-                    <i data-lucide="lock" class="w-3.5 h-3.5 text-terracotta"></i>
-                    <span class="hidden sm:inline">Área da Corretora</span>
-                    <span class="sm:hidden">Corretora</span>
-                </a>
 
                 <a data-contact-origin="header" href="https://wa.me/5524999040775?text=Ol%C3%A1%20I%C3%AAda%20Holanda!%20Vim%20pelo%20site%20da%20Yolanda%20Transa%C3%A7%C3%B5es%20Imobili%C3%A1rias%20e%20gostaria%20de%20um%20atendimento."
                    target="_blank" rel="noopener noreferrer" title="Conversar no WhatsApp" aria-label="Conversar no WhatsApp"
@@ -244,7 +238,7 @@
             <div class="lg:col-span-5">
                 <div class="bg-white p-4 sm:p-5 rounded-3xl border border-sand-border shadow-soft space-y-4">
                     <div class="relative rounded-2xl overflow-hidden aspect-[16/10] bg-moss-soft group">
-                        <img src="/img/resende-hero.webp" srcset="/img/resende-hero-480.webp 480w, /img/resende-hero.webp 960w" sizes="(max-width: 640px) calc(100vw - 32px), 480px" width="960" height="640" loading="lazy" decoding="async" fetchpriority="low"
+                        <img src="/img/resende-hero.webp" srcset="/img/resende-hero-480.webp 480w, /img/resende-hero.webp 960w" sizes="(max-width: 640px) calc(100vw - 32px), 480px" width="960" height="640" loading="eager" decoding="async"
                             onerror="this.onerror=null;this.src='https://placehold.co/800x500/2C4A3E/F5F2EB?text=Yolanda+Transa%C3%A7%C3%B5es+Imobili%C3%A1rias';"
                             alt="Vista panorâmica da cidade de Resende RJ aos pés da Serra da Mantiqueira"
                             title="Crédito: Foto: Pedro Luz Fotografia / Wikimedia Commons (CC BY-SA 4.0)"
@@ -315,17 +309,7 @@
                         <span id="sheets-live-text">Carteira selecionada</span>
                     </div>
 
-                    <button type="button" onclick="loadCatalog(true)" title="Atualizar imóveis da planilha agora"
-                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-moss-soft text-moss border border-sand-border font-heading font-bold text-xs transition-colors">
-                        <i data-lucide="refresh-cw" id="sync-icon" class="w-3.5 h-3.5 text-terracotta"></i>
-                        <span>Sincronizar</span>
-                    </button>
 
-                    <a href="https://crc.yolandaimoveis.com.br" target="_blank" rel="noopener noreferrer"
-                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-xs transition-colors">
-                        <i data-lucide="lock" class="w-3.5 h-3.5 text-terracotta"></i>
-                        <span>Área da Corretora</span>
-                    </a>
                 </div>
             </div>
 
@@ -420,12 +404,30 @@
                     </div>
 
                 </div>
+
+                <fieldset class="price-filters">
+                    <legend class="text-xs font-bold text-moss">Faixa de preço (R$)</legend>
+                    <div class="price-filters-fields">
+                        <label class="text-xs font-bold text-moss">Mínimo
+                            <input id="filter-price-min" inputmode="decimal" maxlength="20" aria-describedby="price-filter-status" onchange="applyFilters('property_filter')" class="w-full px-3 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                        </label>
+                        <label class="text-xs font-bold text-moss">Máximo
+                            <input id="filter-price-max" inputmode="decimal" maxlength="20" aria-describedby="price-filter-status" onchange="applyFilters('property_filter')" class="w-full px-3 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                        </label>
+                    </div>
+                    <p id="price-filter-status" role="status" class="text-xs text-moss"></p>
+                </fieldset>
             </div>
 
             <!-- Grid Responsivo de Cards de Imóveis -->
             <div id="properties-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 <!-- Cards renderizados dinamicamente -->
             </div>
+            <noscript>
+                <!-- catalog-fallback -->
+                <p><a class="text-moss underline" href="/sitemap.xml">Consultar o índice de imóveis</a></p>
+            </noscript>
+            <!-- catalog-seed -->
 
         </div>
     </section>
@@ -455,7 +457,7 @@
 
                 <!-- Biografia & Diferenciais -->
                 <div class="lg:col-span-7 space-y-6">
-                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-terracotta text-xs font-bold uppercase tracking-wider">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-terracotta-on-dark text-xs font-bold uppercase tracking-wider">
                         Sobre a Corretora
                     </div>
 
@@ -597,7 +599,7 @@
                          class="w-10 h-10 aspect-square rounded-full object-cover object-top border-2 border-terracotta shrink-0">
                     <div>
                         <p class="font-heading font-extrabold text-white text-base">Yolanda Transações Imobiliárias</p>
-                        <p class="text-xs text-terracotta font-semibold">Iêda Holanda • CRECI-RJ 112406</p>
+                        <p class="text-xs text-terracotta-on-dark font-semibold">Iêda Holanda • CRECI-RJ 112406</p>
                     </div>
                 </div>
                 <p class="text-xs text-sand/70 leading-relaxed">
@@ -615,7 +617,7 @@
             <div class="space-y-2.5 text-xs">
                 <p class="font-heading font-bold text-white text-sm mb-2">Contato Direto</p>
                 <a data-contact-origin="footer" href="https://wa.me/5524999040775" target="_blank" rel="noopener noreferrer"
-                   class="inline-flex items-center gap-2 text-white font-bold hover:text-terracotta transition-colors">
+                   class="inline-flex items-center gap-2 text-white font-bold hover:text-terracotta-on-dark transition-colors">
                     <i data-lucide="phone" class="w-4 h-4 text-whatsapp"></i>
                     <span>(24) 99904-0775</span>
                 </a>
@@ -626,9 +628,10 @@
 
         <div class="max-w-7xl mx-auto pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-sand/60">
             <p>© <span id="current-year">2026</span> Yolanda Transações Imobiliárias — Iêda Holanda Ferreira Sousa (CRECI-RJ 112406).</p>
-            <nav aria-label="Documentos legais" class="flex items-center gap-4">
+            <nav aria-label="Links do rodapé" class="flex flex-wrap justify-center items-center gap-4">
                 <a href="/privacidade" class="hover:text-white underline-offset-2 hover:underline transition-colors">Política de Privacidade</a>
                 <a href="/termos" class="hover:text-white underline-offset-2 hover:underline transition-colors">Termos de Serviço</a>
+                <a href="https://crc.yolandaimoveis.com.br" target="_blank" rel="noopener noreferrer" class="hover:text-white hover:underline"><i data-lucide="lock" class="w-3 h-3 inline-block" aria-hidden="true"></i> Área da Corretora</a>
             </nav>
         </div>
     </footer>
@@ -644,7 +647,7 @@
     <!-- ==================== 7. MODAL DETALHES DO IMÓVEL ==================== -->
     <div id="property-modal" class="fixed inset-0 z-50 hidden bg-charcoal/75 backdrop-blur-xs overflow-y-auto p-3 sm:p-6">
         <div class="min-h-full flex items-center justify-center">
-            <div id="property-modal-content" class="bg-white w-full max-w-2xl rounded-3xl overflow-hidden shadow-2xl border border-sand-border">
+            <div id="property-modal-content" role="dialog" aria-modal="true" aria-labelledby="property-modal-title" tabindex="-1" class="bg-white w-full max-w-2xl rounded-3xl overflow-hidden shadow-2xl border border-sand-border">
                 <!-- Preenchido dinamicamente -->
             </div>
         </div>
@@ -660,6 +663,6 @@
     <script src="/js/property-description.js?v=4.8.0" defer></script>
     <script src="/js/crm-input-masks.js?v=4.5.3" defer></script>
     <script src="/js/analytics.js?v=4.7.9" defer></script>
-    <script src="/js/vitrine-app.js?v=4.8.0&amp;rev=7" defer></script>
+    <script src="/js/vitrine-app.js?v=4.9.0&amp;rev=2" defer></script>
 </body>
 </html>

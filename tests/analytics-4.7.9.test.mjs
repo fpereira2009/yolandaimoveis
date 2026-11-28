@@ -25,7 +25,7 @@ const end=app.indexOf('function resetFilters()',start);
 assert.ok(start>=0&&end>start);
 const values={'filter-location':'Todos','filter-type':'Todos','filter-bedrooms':'0','filter-search':''};
 let pending;let rendered;
-Object.assign(context,{document:{getElementById:id=>({value:values[id]}),querySelectorAll:()=>[]},properties:[{codigo:'YTI-001',titulo:'Casa piscina',bairro:'Manejo',cidade:'Resende',tipo:'Casa',quartos:3,finalidade:'Comprar',descricao:''}],activeFinalidade:'Todos',normalizeText:v=>String(v??'').toLowerCase(),renderProperties:v=>{rendered=v},setTimeout:(fn,ms)=>{assert.equal(ms,700);pending=fn;return 1},clearTimeout:()=>{pending=undefined}});
+Object.assign(context,{document:{getElementById:id=>(id in values ? {value:values[id]} : null),querySelectorAll:()=>[]},properties:[{codigo:'YTI-001',titulo:'Casa piscina',bairro:'Manejo',cidade:'Resende',tipo:'Casa',quartos:3,finalidade:'Comprar',descricao:''}],activeFinalidade:'Todos',normalizeText:v=>String(v??'').toLowerCase(),renderProperties:v=>{rendered=v},setTimeout:(fn,ms)=>{assert.equal(ms,700);pending=fn;return 1},clearTimeout:()=>{pending=undefined}});
 vm.runInNewContext(app.slice(start,end),context);
 const apply=()=>vm.runInNewContext("applyFilters('property_filter')",context);
 const search=()=>vm.runInNewContext("applyFilters('property_search')",context);

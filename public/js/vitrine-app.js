@@ -188,7 +188,7 @@
             }
             function syncPropertyModalWithUrl() {
                 if (!catalogLoaded) return;
-                const code = getLinkedPropertyCode();
+                const code = window.history?.state?.yolandaProperty || getLinkedPropertyCode();
                 if (code) {
                     const prop = properties.find(p => p.codigo === code);
                     if (prop) openPropertyModal(code, true);
@@ -519,8 +519,6 @@
             let catalogRequest = 0;
             async function loadCatalog(manualTrigger) {
                 const request = ++catalogRequest;
-                const syncIcon = document.getElementById("sync-icon");
-                if (syncIcon) syncIcon.classList.add("animate-spin");
                 updateSyncStatusUI("loading", "Atualizando catálogo...");
                 let selectedLocation;
                 let timer;
@@ -552,7 +550,6 @@
                     return;
                 } finally {
                     clearTimeout(timer);
-                    if (request === catalogRequest && syncIcon) syncIcon.classList.remove("animate-spin");
                 }
                 const count = lastValidCatalog.length;
                 const nowStr = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -706,25 +703,166 @@
                     }).join('') + '</div>';
             }
 
- function renderProperties(list) {
+            const propertyTypeLabels = new Map([
+                ['casa', 'Casas'], ['apartamento', 'Apartamentos'], ['kitnet', 'Kitnets'],
+                ['comercial', 'Comerciais'], ['chacara/sitio', 'Chácaras/Sítios'],
+                ['terreno', 'Terrenos'], ['cobertura', 'Coberturas']
+            ]);
+
+            function groupPropertiesByType(list) {
+                const groups = new Map();
+                for (const property of list) {
+                    const name = String(property.tipo ?? '').trim();
+                    const key = propertyTypeKey(name);
+                    if (!groups.has(key)) {
+                        const label = propertyTypeLabels.get(key) || (name ? 'Imóveis do tipo ' + name : 'Imóveis sem tipo informado');
+                        groups.set(key, {label, items: []});
+                    }
+                    groups.get(key).items.push(property);
+                }
+                const known = [...propertyTypeLabels.keys()];
+                const order = key => known.includes(key) ? known.indexOf(key) : known.length;
+                return [...groups.keys()].sort((a, b) => order(a) - order(b) || a.localeCompare(b, 'pt-BR'))
+                    .map(key => groups.get(key));
+            }
+
+            function updatePropertyTrack(track) {
+                const controls = track.parentElement.querySelector('[data-property-track-controls]');
+                const [previous, next] = controls.querySelectorAll('button');
+                const end = Math.max(0, track.scrollWidth - track.clientWidth);
+                controls.hidden = end <= 1;
+                // Preserve foco no botão ao alcançar uma ponta. O estado ARIA comunica a indisponibilidade.
+                previous.setAttribute('aria-disabled', String(track.scrollLeft <= 1));
+                next.setAttribute('aria-disabled', String(track.scrollLeft >= end - 1));
+            }
+
+            function refreshPropertyTracks(grid) {
+                grid.querySelectorAll?.('[data-property-track]').forEach(updatePropertyTrack);
+            }
+
+            function renderPropertyRow({label, items}, index, renderCard) {
+                const heading = 'property-type-title-' + index;
+                const track = 'property-type-track-' + index;
+                const title = esc(label);
+                const button = (step, direction, glyph) =>
+                    '<button type="button" data-property-scroll="' + step + '" aria-controls="' + track +
+                    '" aria-label="Rolar ' + title + ' para a ' + direction + '">' + glyph + '</button>';
+                return '<section class="property-type-row col-span-full">' +
+                    '<div class="property-type-header">' +
+                        '<h3 id="' + heading + '" class="font-heading font-bold text-moss">' + title +
+                            ' (Exibindo ' + items.length + (items.length === 1 ? ' Imóvel)' : ' Imóveis)') + '</h3>' +
+                        '<div class="property-type-controls" data-property-track-controls hidden>' +
+                            button(-1, 'esquerda', '&lt;') + button(1, 'direita', '&gt;') +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="property-type-track" id="' + track + '" data-property-track role="region" aria-labelledby="' +
+                        heading + '">' + items.map(renderCard).join('') + '</div>' +
+                '</section>';
+            }
+
+            function renderPropertyCard(prop, priority) {
+                const isRental = prop.finalidade === "Alugar";
+                const badgeClass = isRental ? "bg-terracotta text-white" : "bg-moss text-white";
+                const destaqueHtml = prop.destaque
+                    ? '<span class="px-2.5 py-1 rounded-full bg-white/95 text-moss font-heading font-bold text-[11px] shadow-xs">' + esc(prop.destaque) + '</span>'
+                    : "";
+
+                const resolvedImg = getPropertyCoverUrl(prop);
+                const normalizedRawKey = normalizeImgbbViewerUrl(prop.foto_url) || String(prop.foto_url || "").trim();
+
+                return (
+                    '<article class="bg-white rounded-3xl border border-sand-border shadow-card overflow-hidden flex flex-col justify-between group hover:border-moss/35 transition-all">' +
+                        '<div>' +
+                            '<div class="property-image-frame relative aspect-[16/10] bg-moss-soft overflow-hidden">' +
+                                (resolvedImg ?
+                                    '<img src="' + esc(resolvedImg) + '" ' +
+                                         'data-raw-img="' + esc(normalizedRawKey) + '" ' +
+                                         responsiveCoverAttributes(prop) + ' ' +
+                                         'onerror="handlePropertyImgError(this)" decoding="async" ' +
+                                         (priority ? 'loading="eager" fetchpriority="high" ' : 'loading="lazy" ') +
+                                         'alt="' + esc(prop.titulo) + '" draggable="false" ' +
+                                         'class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">'
+                                    : '') +
+                                unavailablePropertyImageHtml(!resolvedImg) +
+                                '<div class="absolute top-3 left-3 flex flex-wrap gap-1.5">' +
+                                    '<span class="px-3 py-1 rounded-full text-[11px] font-heading font-bold ' + badgeClass + '">' + esc(prop.finalidade) + '</span>' +
+                                    destaqueHtml +
+                                '</div>' +
+                                '<span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-charcoal/80 text-white font-mono text-[11px] font-bold">' + esc(prop.codigo) + '</span>' +
+                            '</div>' +
+
+                            '<div class="p-5 space-y-3">' +
+                                '<div>' +
+                                    '<p class="text-xs font-semibold text-terracotta flex items-center gap-1">' +
+                                        '<i data-lucide="map-pin" class="w-3.5 h-3.5"></i>' +
+                                        '<span>' + esc(prop.bairro) + ' • ' + esc(prop.cidade) + '</span>' +
+                                    '</p>' +
+                                    '<h3 class="font-heading font-bold text-moss text-base sm:text-lg leading-snug mt-1 line-clamp-2">' + esc(prop.titulo) + '</h3>' +
+                                '</div>' +
+
+                                '<p class="font-heading font-extrabold text-charcoal text-xl sm:text-2xl">' +
+                                    formatCurrency(prop.valor, prop.finalidade) +
+                                '</p>' +
+
+                                renderPropertyFeatures(prop) +
+                            '</div>' +
+                        '</div>' +
+
+                        '<div class="px-5 pb-5 pt-1 flex items-center gap-2">' +
+                            '<a data-property-modal-code="' + esc(prop.codigo) + '" href="' + esc(propertyDeepLink(prop)) + '" ' +
+                                'class="inline-flex items-center justify-center py-3 px-4 rounded-xl bg-sand hover:bg-moss hover:text-white text-moss font-heading font-bold text-xs text-center whitespace-nowrap transition-colors">' +
+                                'Ver Detalhes' +
+                            '</a>' +
+                            '<button type="button" onclick="openCardInterestWhatsApp(event, \'' + esc(prop.codigo) + '\')" ' +
+                               'title="Tenho interesse pelo WhatsApp" aria-label="Tenho interesse pelo WhatsApp" ' +
+                               'class="flex-1 py-3 px-3 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors">' +
+                                '<i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>' +
+                                '<span>Tenho Interesse</span>' +
+                            '</button>' +
+                            '<a data-share-code="' + esc(prop.codigo) + '" href="' + esc(getSharePropertyWhatsAppLink(prop)) + '" target="_blank" rel="noopener noreferrer" ' +
+                               'title="Encaminhar anúncio pelo WhatsApp" aria-label="Encaminhar anúncio pelo WhatsApp" ' +
+                               'class="p-3 rounded-xl bg-sand hover:bg-moss-soft text-moss border border-sand-border inline-flex items-center justify-center shrink-0 transition-colors">' +
+                                '<i data-lucide="share-2" class="w-4 h-4"></i>' +
+                            '</a>' +
+                        '</div>' +
+                    '</article>'
+                );
+            }
+
+            function renderProperties(list, type = "Todos") {
                 const grid = document.getElementById("properties-grid");
                 const counter = document.getElementById("results-counter");
                 if (!grid) return;
 
-                // Mantem o modal original 4.5.5 para visitantes na vitrine, sem bloquear SEO.
-                // O href continua sendo a pagina SSR, aberta normalmente sem JavaScript ou em nova aba.
+                // Telas estreitas seguem o href da ficha. Em desktop, o clique normal abre o modal.
                 if (typeof grid.addEventListener === 'function' && grid.dataset?.yolandaModalHandlerInstalled !== '1') {
                     if (grid.dataset) grid.dataset.yolandaModalHandlerInstalled = '1';
+                    grid.addEventListener('scroll', event => {
+                        if (event.target.matches?.('[data-property-track]')) updatePropertyTrack(event.target);
+                    }, true);
+                    if (typeof ResizeObserver === 'function') {
+                        new ResizeObserver(() => refreshPropertyTracks(grid)).observe(grid);
+                    }
                     grid.addEventListener('click', function (event) {
+                        const control = event.target?.closest?.('[data-property-scroll]');
+                        if (control) {
+                            if (control.getAttribute("aria-disabled") === "true") return;
+                            const track = control.closest('.property-type-row').querySelector('[data-property-track]');
+                            const [first, next] = track.children;
+                            if (next) track.scrollBy({left: Number(control.dataset.propertyScroll) * (next.offsetLeft - first.offsetLeft)});
+                            return;
+                        }
                         if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                         const target = event.target;
                         const link = target && typeof target.closest === 'function'
                             ? target.closest('a[data-property-modal-code]') : null;
                         if (!link) return;
                         const code = link.getAttribute('data-property-modal-code');
-                        if (!properties.some(function (p) { return p.codigo === code; })) return;
+                        const property = properties.find(p => p.codigo === code);
+                        if (!property) return;
+                        if (property.url && window.matchMedia?.("(max-width: 767px)").matches) return;
                         event.preventDefault();
-                        openPropertyModal(code);
+                        openPropertyModal(code, false, link);
                     });
                 }
 
@@ -732,6 +870,8 @@
                     counter.textContent = "Exibindo " + list.length + (list.length === 1 ? " imóvel" : " imóveis");
                 }
 
+                const grouped = (!type || type === "Todos") && list.length > 0;
+                grid.classList?.toggle("property-grid-grouped", grouped);
                 if (list.length === 0) {
                     grid.innerHTML =
                         '<div class="col-span-full bg-white rounded-3xl border border-sand-border p-10 text-center space-y-3">' +
@@ -744,74 +884,16 @@
                     return;
                 }
 
-                grid.innerHTML = list.map(function (prop) {
-                    const isRental = prop.finalidade === "Alugar";
-                    const badgeClass = isRental ? "bg-terracotta text-white" : "bg-moss text-white";
-                    const destaqueHtml = prop.destaque
-                        ? '<span class="px-2.5 py-1 rounded-full bg-white/95 text-moss font-heading font-bold text-[11px] shadow-xs">' + esc(prop.destaque) + '</span>'
-                        : "";
-
-                    const resolvedImg = getPropertyCoverUrl(prop);
-                    const normalizedRawKey = normalizeImgbbViewerUrl(prop.foto_url) || String(prop.foto_url || "").trim();
-
-                    return (
-                        '<article class="bg-white rounded-3xl border border-sand-border shadow-card overflow-hidden flex flex-col justify-between group hover:border-moss/35 transition-all">' +
-                            '<div>' +
-                                '<div class="property-image-frame relative aspect-[16/10] bg-moss-soft overflow-hidden">' +
-                                    (resolvedImg ?
-                                        '<img src="' + esc(resolvedImg) + '" ' +
-                                             'data-raw-img="' + esc(normalizedRawKey) + '" ' +
-                                             responsiveCoverAttributes(prop) + ' ' +
-                                             'onerror="handlePropertyImgError(this)" loading="lazy" decoding="async" ' +
-                                             'alt="' + esc(prop.titulo) + '" draggable="false" ' +
-                                             'class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">'
-                                        : '') +
-                                    unavailablePropertyImageHtml(!resolvedImg) +
-                                    '<div class="absolute top-3 left-3 flex flex-wrap gap-1.5">' +
-                                        '<span class="px-3 py-1 rounded-full text-[11px] font-heading font-bold ' + badgeClass + '">' + esc(prop.finalidade) + '</span>' +
-                                        destaqueHtml +
-                                    '</div>' +
-                                    '<span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-charcoal/80 text-white font-mono text-[11px] font-bold">' + esc(prop.codigo) + '</span>' +
-                                '</div>' +
-
-                                '<div class="p-5 space-y-3">' +
-                                    '<div>' +
-                                        '<p class="text-xs font-semibold text-terracotta flex items-center gap-1">' +
-                                            '<i data-lucide="map-pin" class="w-3.5 h-3.5"></i>' +
-                                            '<span>' + esc(prop.bairro) + ' • ' + esc(prop.cidade) + '</span>' +
-                                        '</p>' +
-                                        '<h3 class="font-heading font-bold text-moss text-base sm:text-lg leading-snug mt-1 line-clamp-2">' + esc(prop.titulo) + '</h3>' +
-                                    '</div>' +
-
-                                    '<p class="font-heading font-extrabold text-charcoal text-xl sm:text-2xl">' +
-                                        formatCurrency(prop.valor, prop.finalidade) +
-                                    '</p>' +
-
-                                    renderPropertyFeatures(prop) +
-                                '</div>' +
-                            '</div>' +
-
-                            '<div class="px-5 pb-5 pt-1 flex items-center gap-2">' +
-                                '<a data-property-modal-code="' + esc(prop.codigo) + '" href="' + esc(propertyDeepLink(prop)) + '" ' +
-                                    'class="inline-flex items-center justify-center py-3 px-4 rounded-xl bg-sand hover:bg-moss hover:text-white text-moss font-heading font-bold text-xs text-center whitespace-nowrap transition-colors">' +
-                                    'Ver Detalhes' +
-                                '</a>' +
-                                '<button type="button" onclick="openCardInterestWhatsApp(event, \'' + esc(prop.codigo) + '\')" ' +
-                                   'title="Tenho interesse pelo WhatsApp" aria-label="Tenho interesse pelo WhatsApp" ' +
-                                   'class="flex-1 py-3 px-3 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors">' +
-                                    '<i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>' +
-                                    '<span>Tenho Interesse</span>' +
-                                '</button>' +
-                                '<a data-share-code="' + esc(prop.codigo) + '" href="' + esc(getSharePropertyWhatsAppLink(prop)) + '" target="_blank" rel="noopener noreferrer" ' +
-                                   'title="Encaminhar anúncio pelo WhatsApp" aria-label="Encaminhar anúncio pelo WhatsApp" ' +
-                                   'class="p-3 rounded-xl bg-sand hover:bg-moss-soft text-moss border border-sand-border inline-flex items-center justify-center shrink-0 transition-colors">' +
-                                    '<i data-lucide="share-2" class="w-4 h-4"></i>' +
-                                '</a>' +
-                            '</div>' +
-                        '</article>'
-                    );
-                }).join("");
-
+                let first = true;
+                const renderCard = prop => {
+                    const priority = first;
+                    first = false;
+                    return renderPropertyCard(prop, priority);
+                };
+                grid.innerHTML = grouped
+                    ? groupPropertiesByType(list).map((group, index) => renderPropertyRow(group, index, renderCard)).join('')
+                    : list.map(renderCard).join('');
+                refreshPropertyTracks(grid);
                 safeRefreshIcons();
             }
 
@@ -828,18 +910,51 @@
 
             let discoveryTimer;
             let lastDiscovery = '';
+            function propertyTypeKey(value) {
+                const key = normalizeText(value).trim().replace(/\s*\/\s*/g, '/');
+                return key === 'chacara' || key === 'sitio' ? 'chacara/sitio' : key;
+            }
+
+            function parsePriceBound(raw) {
+                const input = raw.trim();
+                if (!input) return null;
+                if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(input) &&
+                    !/^\d+\.\d{1,2}$/.test(input)) return NaN;
+                const normalized = input.includes(',') || /\.\d{3}$/.test(input)
+                    ? input.replace(/\./g, '').replace(',', '.') : input;
+                const cents = Math.round(Number(normalized) * 100);
+                return Number.isSafeInteger(cents) ? cents : NaN;
+            }
+
             function applyFilters(eventName) {
                 const locVal = document.getElementById("filter-location") ? document.getElementById("filter-location").value : "Todos";
-                const typeVal = document.getElementById("filter-type") ? document.getElementById("filter-type").value : "Todos";
+                const typeVal = document.getElementById("filter-type")?.value || "Todos";
                 const bedsVal = Number(document.getElementById("filter-bedrooms") ? document.getElementById("filter-bedrooms").value : 0);
                 const searchVal = normalizeText(document.getElementById("filter-search") ? document.getElementById("filter-search").value : "");
+
+                const minInput = document.getElementById('filter-price-min');
+                const maxInput = document.getElementById('filter-price-max');
+                const min = parsePriceBound(minInput?.value ?? '');
+                const max = parsePriceBound(maxInput?.value ?? '');
+                const inverted = min !== null && max !== null && min > max;
+                const invalidMin = Number.isNaN(min) || inverted;
+                const invalidMax = Number.isNaN(max) || inverted;
+                minInput?.setAttribute('aria-invalid', String(invalidMin));
+                maxInput?.setAttribute('aria-invalid', String(invalidMax));
+                const priceStatus = document.getElementById('price-filter-status');
+                if (priceStatus) {
+                    priceStatus.textContent = inverted ? 'O preço mínimo deve ser menor ou igual ao máximo.' :
+                        invalidMin || invalidMax ? 'Informe um valor válido em reais.' : '';
+                }
+                const validRange = !invalidMin && !invalidMax;
 
                 const filtered = properties.filter(function (p) {
                     const matchFin = activeFinalidade === "Todos" || p.finalidade === activeFinalidade;
                     const matchLoc = locVal === "Todos" ||
                         normalizeText(p.bairro).includes(normalizeText(locVal)) ||
                         normalizeText(p.cidade).includes(normalizeText(locVal));
-                    const matchType = typeVal === "Todos" || normalizeText(p.tipo).includes(normalizeText(typeVal));
+                    const matchType = !typeVal || typeVal === "Todos" || propertyTypeKey(p.tipo) === propertyTypeKey(typeVal) ||
+                        normalizeText(p.tipo).includes(normalizeText(typeVal));
                     const matchBeds = bedsVal === 0 || Number(p.quartos) >= bedsVal;
                     const matchSearch = !searchVal ||
                         normalizeText(p.codigo).includes(searchVal) ||
@@ -848,18 +963,21 @@
                         normalizeText(p.cidade).includes(searchVal) ||
                         normalizeText(p.descricao).includes(searchVal);
 
-                    return matchFin && matchLoc && matchType && matchBeds && matchSearch;
+                    const cents = p.valor == null || p.valor === '' ? NaN : Math.round(Number(p.valor) * 100);
+                    const matchPrice = !validRange || (min === null && max === null) ||
+                        (Number.isSafeInteger(cents) && (min === null || cents >= min) && (max === null || cents <= max));
+                    return matchFin && matchLoc && matchType && matchBeds && matchSearch && matchPrice;
                 });
 
-                renderProperties(filtered);
-                if (eventName === 'property_filter' || eventName === 'property_search') {
-                    clearTimeout(discoveryTimer);
+                renderProperties(filtered, typeVal);
+                if (eventName) clearTimeout(discoveryTimer);
+                if (validRange && (eventName === 'property_filter' || eventName === 'property_search')) {
                     const snapshot = {
                         purpose: activeFinalidade, type: typeVal,
                         location: locVal === 'Todos' || properties.some(p => String(p.bairro || '').trim() === locVal) ? locVal : null,
                         bedrooms: bedsVal, searchUsed: Boolean(searchVal), count: filtered.length
                     };
-                    const signature = JSON.stringify([eventName, snapshot, searchVal]);
+                    const signature = JSON.stringify([eventName, snapshot, searchVal, min, max]);
                     const emit = () => {
                         if (signature === lastDiscovery) return;
                         lastDiscovery = signature;
@@ -880,6 +998,10 @@
                 if (typeEl) typeEl.value = "Todos";
                 if (bedsEl) bedsEl.value = "0";
                 if (searchEl) searchEl.value = "";
+                for (const id of ['filter-price-min', 'filter-price-max']) {
+                    const input = document.getElementById(id);
+                    if (input) input.value = '';
+                }
                 setFinalidadeFilter("Todos");
             }
 
@@ -984,7 +1106,11 @@
             }
 
             // ==================== MODAL DETALHES DO IMÓVEL ====================
-            function openPropertyModal(codigo, fromUrl = false) {
+            let modalOpener;
+            let previousOverflow;
+            let inertBackground = [];
+
+            function openPropertyModal(codigo, fromUrl = false, opener = document.activeElement) {
                 const prop = properties.find(function (p) { return p.codigo === codigo; });
                 const modal = document.getElementById("property-modal");
                 const content = document.getElementById("property-modal-content");
@@ -1011,7 +1137,7 @@
                     '<header class="property-detail-header property-modal-header">' +
                         '<div>' +
                             '<p class="text-xs font-bold text-terracotta">' + esc(prop.tipo) + ' • ' + esc(prop.bairro) + ', ' + esc(prop.cidade) + '</p>' +
-                            '<h3 class="font-heading font-extrabold text-moss text-xl sm:text-2xl mt-1">' + esc(prop.titulo) + '</h3>' +
+                            '<h3 id="property-modal-title" class="font-heading font-extrabold text-moss text-xl sm:text-2xl mt-1">' + esc(prop.titulo) + '</h3>' +
                         '</div>' +
                         '<p class="property-modal-price font-heading font-extrabold text-charcoal text-2xl sm:text-3xl">' + formatCurrency(prop.valor, prop.finalidade).replace(/\./g, '$&<wbr>') + '</p>' +
                         '<button type="button" onclick="closePropertyModal()" aria-label="Fechar detalhes" ' +
@@ -1060,8 +1186,8 @@
                         '<form id="interest-form" onsubmit="submitInterest(event, \'' + prop.codigo + '\')" class="space-y-2">' +
                             '<h4 class="font-heading font-bold text-moss text-sm">Quero falar sobre este imóvel</h4>' +
                             '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
-                                '<input type="text" id="interest-name" required minlength="2" maxlength="120" autocomplete="name" placeholder="Seu nome *" class="w-full px-4 py-3 rounded-xl bg-sand/70 border border-sand-border text-sm focus:outline-none focus:ring-2 focus:ring-moss/30">' +
-                                '<input type="tel" id="interest-phone" required autocomplete="tel" placeholder="Seu WhatsApp com DDD *" class="w-full px-4 py-3 rounded-xl bg-sand/70 border border-sand-border text-sm focus:outline-none focus:ring-2 focus:ring-moss/30">' +
+                                '<input type="text" id="interest-name" aria-label="Seu nome" required minlength="2" maxlength="120" autocomplete="name" placeholder="Seu nome *" class="w-full px-4 py-3 rounded-xl bg-sand/70 border border-sand-border text-sm focus:outline-none focus:ring-2 focus:ring-moss/30">' +
+                                '<input type="tel" id="interest-phone" aria-label="Seu WhatsApp com DDD" required autocomplete="tel" placeholder="Seu WhatsApp com DDD *" class="w-full px-4 py-3 rounded-xl bg-sand/70 border border-sand-border text-sm focus:outline-none focus:ring-2 focus:ring-moss/30">' +
                             '</div>' +
                             '<input type="text" id="interest-website" tabindex="-1" autocomplete="off" aria-hidden="true" class="hidden">' +
                             '<p class="text-[11px] text-charcoal/60">Seu contato fica registrado para a Iêda retornar, e o WhatsApp abre em seguida.</p>' +
@@ -1071,7 +1197,7 @@
                             '<div class="flex items-center gap-3">' +
                                 '<img src="' + esc(BROKER_AVATAR) + '\" ' +
                                      'onerror="this.onerror=null;this.src=\'https://placehold.co/200x200/2C4A3E/F5F2EB?text=IH\';" ' +
-                                     'alt="Iêda Holanda" ' +
+                                     'alt="Iêda Holanda" width="48" height="48" loading="lazy" decoding="async" ' +
                                      'class="w-12 h-12 aspect-square rounded-full object-cover object-top border-2 border-terracotta shrink-0">' +
                                 '<div>' +
                                     '<p class="font-heading font-bold text-moss text-sm">Iêda Holanda</p>' +
@@ -1087,8 +1213,16 @@
                         '</div>' +
                     '</div>';
 
+                if (previousOverflow === undefined) {
+                    modalOpener = opener;
+                    previousOverflow = document.body.style.overflow ?? '';
+                    inertBackground = Array.from(document.body.children || []).filter(el => el !== modal && !el.inert);
+                    inertBackground.forEach(el => { el.inert = true; });
+                }
                 modal.classList.remove("hidden");
                 document.body.style.overflow = "hidden";
+                modal.scrollTop = 0;
+                (content.querySelector?.('button') || content).focus?.({ preventScroll: true });
 
                 const swipeArea = document.getElementById('property-gallery-swipe');
                 if (swipeArea && activePropertyImages.length) attachPropertyImageGestures(swipeArea);
@@ -1099,7 +1233,19 @@
             function closePropertyModal(fromHistory = false) {
                 const modal = document.getElementById("property-modal");
                 if (modal) modal.classList.add("hidden");
-                document.body.style.overflow = "";
+                if (previousOverflow !== undefined) {
+                    document.body.style.overflow = previousOverflow;
+                    previousOverflow = undefined;
+                    inertBackground.forEach(el => { el.inert = false; });
+                    inertBackground = [];
+                    const fallback = document.getElementById('filter-search');
+                    const code = modalOpener?.dataset?.propertyModalCode;
+                    const replacement = code && Array.from(document.querySelectorAll('a[data-property-modal-code]'))
+                        .find(link => link.dataset.propertyModalCode === code);
+                    const target = modalOpener?.isConnected && modalOpener !== document.body ? modalOpener : replacement || fallback;
+                    target?.focus?.();
+                    modalOpener = undefined;
+                }
                 resetPropertyZoom();
                 if (!fromHistory && typeof history !== 'undefined' && (propertyHistoryEntry || getLinkedPropertyCode())) {
                     if (propertyHistoryEntry) {
@@ -1157,12 +1303,6 @@
             function installPropertyPhotoProtection() {
                 if (propertyPhotoProtectionInstalled) return;
                 propertyPhotoProtectionInstalled = true;
-                document.addEventListener('contextmenu', function (event) {
-                    if (event.target && typeof event.target.closest === 'function' &&
-                        event.target.closest('img, .property-image-frame')) {
-                        event.preventDefault();
-                    }
-                }, true);
                 document.addEventListener('dragstart', function (event) {
                     if (event.target && typeof event.target.closest === 'function' &&
                         event.target.closest('img')) {
@@ -1196,23 +1336,58 @@
             window.handleOwnerSubmit = handleOwnerSubmit;
             window.toggleMobileMenu = toggleMobileMenu;
 
+            function installPropertyModalControls() {
+                const modal = document.getElementById('property-modal');
+                modal?.addEventListener?.('click', event => {
+                    if (!event.target.closest('#property-modal-content')) closePropertyModal();
+                });
+                modal?.addEventListener?.('keydown', event => {
+                    if (event.key === 'Escape') {
+                        event.preventDefault();
+                        closePropertyModal();
+                    } else if (event.key === 'Tab') {
+                        const dialog = document.getElementById('property-modal-content');
+                        const controls = [...dialog.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')]
+                            .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+                        const first = controls[0];
+                        const last = controls.at(-1);
+                        const current = document.activeElement;
+                        if (!controls.includes(current) || current === (event.shiftKey ? first : last)) {
+                            event.preventDefault();
+                            (event.shiftKey ? last || dialog : first || dialog).focus();
+                        }
+                    }
+                });
+            }
+
             // Inicialização Protegida com DOMContentLoaded + try/catch
             function initApp() {
                 try {
                     installPropertyPhotoProtection();
+                    installPropertyModalControls();
                     const yearEl = document.getElementById("current-year");
                     if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
-                    populateLocationDropdown();
-                    renderProperties(properties);
-                    safeRefreshIcons();
-
                     // Carrega o catálogo do banco ao abrir a página
                     window.addEventListener('popstate', function () {
-                        propertyHistoryEntry = false;
+                        propertyHistoryEntry = Boolean(window.history?.state?.yolandaProperty);
                         syncPropertyModalWithUrl();
                     });
-                    loadCatalog(false);
+                    const seed = document.getElementById('catalog-initial-data');
+                    let initialItems;
+                    if (seed?.textContent) {
+                        try { initialItems = prepareCatalog(JSON.parse(seed.textContent)); } catch {}
+                    }
+                    if (initialItems) {
+                        renderCatalog(initialItems, false);
+                        lastValidCatalog = initialItems;
+                        saveCatalogCache(initialItems);
+                    } else {
+                        populateLocationDropdown();
+                        renderProperties(properties);
+                        safeRefreshIcons();
+                        loadCatalog(false);
+                    }
                 } catch (err) {
                     /* mantém a página sem imóveis de exemplo */
                 }

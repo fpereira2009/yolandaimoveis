@@ -20,7 +20,7 @@ window.YTIAnalytics.track('unknown',p,'card'); assert.equal(window.dataLayer.len
 const html=makeHtml({id:20,slug:'casa-yti-0020',title:'Casa <script>',type:'Casa',city:'Resende - RJ',neighborhood:'Manejo',price:555555,purpose:'Comprar',bedrooms:3,bathrooms:2,parking:1,area_m2:100},[],'https://dev.yolanda-site.pages.dev/imoveis/casa-yti-0020');
 assert.equal((html.match(/gtm\.js\?id=/g)||[]).length,1);
 assert.ok(html.includes('GTM-PT6FQG5R') && html.includes('data-contact-origin="seo_sidebar"'));
-assert.ok(html.includes('analytics.js?v=4.7.8') && html.includes('YTIProperty='));
+assert.ok(html.includes('analytics.js?v=4.7.9') && html.includes('YTIProperty='));
 assert.ok(!html.includes('Casa <script>'));
 const home=read('public/index.html'); assert.equal((home.match(/data-contact-origin=/g)||[]).length,6);
 const app=read('public/js/vitrine-app.js'); assert.ok(app.includes("if (res.recorded) window.YTIAnalytics?.track('lead_whatsapp'")); assert.ok(app.includes("track('whatsapp_click', prop, 'card')"));

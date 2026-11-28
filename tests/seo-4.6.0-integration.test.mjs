@@ -67,7 +67,7 @@ ok(published.includes('Disponível')&&published.includes('Reservado'),'status de
 const routes=JSON.parse(read('public/_routes.json'));
 ok(['/imoveis/*','/sitemap.xml','/robots.txt','/api/*','/app/*'].every(x=>routes.include.includes(x)),'rotas originais preservadas e robots SSR');
 ok(read('public/js/vitrine-app.js').includes('if (prop.url) return new URL(prop.url'),'vitrine preserva link do catálogo');
-ok(read('public/js/vitrine-app.js').includes('data-property-modal-code') && read('public/js/vitrine-app.js').includes('openPropertyModal(code)'), 'links amigáveis abrem modal 4.5.5 no clique normal');
+ok(read('public/js/vitrine-app.js').includes('data-property-modal-code') && read('public/js/vitrine-app.js').includes('openPropertyModal(code, false, link)'), 'links amigáveis abrem modal 4.5.5 no clique normal');
 ok(read('public/js/vitrine-app.js').includes('event.metaKey') && read('public/js/vitrine-app.js').includes('event.preventDefault()'), 'atalhos de nova aba preservados e modal intercepta apenas clique normal');
 ok(read('public/js/vitrine-app.js').includes('(propertyHistoryEntry || getLinkedPropertyCode())'), 'fechar modal retorna a vitrine mesmo quando historico mudou para slug');
 ok(read('public/app/index.html').includes('<select id="prop-type"')&&read('public/app/index.html').includes('crm-properties.js?v=4.5.3-hf1'),'hotfix do dropdown preservado');
