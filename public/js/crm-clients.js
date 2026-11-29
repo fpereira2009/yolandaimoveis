@@ -1,4 +1,4 @@
-        // 5. CRC RENDERING & BUCKETS DE ÚLTIMO CONTATO / FOLLOW-UP
+        // 5. CRM RENDERING & BUCKETS DE ÚLTIMO CONTATO / FOLLOW-UP
         function getCrcContactBucket(client) {
             const minus30Iso = addDaysBR(-30);
             const minus365Iso = addDaysBR(-365);
@@ -79,7 +79,7 @@
             if (filtered.length === 0) {
                 grid.innerHTML = `
                     <div class="col-span-full bg-white rounded-3xl border border-sand-border p-10 text-center">
-                        <p class="font-heading font-bold text-moss text-base">Nenhum cliente encontrado neste filtro do CRC</p>
+                        <p class="font-heading font-bold text-moss text-base">Nenhum cliente encontrado neste filtro do CRM</p>
                     </div>
                 `;
                 return;
@@ -92,7 +92,7 @@
                 const fuOverdue = !!nextFu && nextFu < todayBR();
                 const bucket = getCrcContactBucket(c);
                 return `
-                <article id="crc-card-${esc(c.id)}" class="${fuOverdue ? 'bg-red-50/40 border-red-300' : 'bg-white border-sand-border'} rounded-3xl border shadow-card p-5 flex flex-col justify-between space-y-4 transition-all">
+                <article id="crc-card-${esc(c.id)}" class="${fuOverdue ? 'crm-overdue-card bg-red-50/40 border-red-300' : 'bg-white border-sand-border'} rounded-3xl border shadow-card p-5 flex flex-col justify-between space-y-4 transition-all">
                     <div class="space-y-3">
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
@@ -101,8 +101,9 @@
                                     <span class="px-2.5 py-0.5 rounded-md ${bucket.badgeClass} text-[11px] font-bold">${esc(bucket.label)}</span>
                                     ${c.pendingFollowup ? `<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">⏰ Follow-up</span>` : ''}
                                     ${nextFu ? (fuOverdue
-                                        ? `<span class="px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 text-[11px] font-bold">Atrasado • ${dmyBR(nextFu)}</span>`
+                                        ? `<span class="crm-alert-badge px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 text-[11px]">Atrasado · ${dmyBR(nextFu)}</span>`
                                         : `<span class="px-2 py-0.5 rounded-md bg-moss-soft text-moss text-[11px] font-semibold">📅 ${nextFu === todayBR() ? 'Hoje' : dmyBR(nextFu)}</span>`) : ''}
+                                    ${clientLeads.some(lead => lead.stage === 'Visita Agendada' && lead.followupAt) ? '<span class="crm-alert-badge meu-dia-tag">Visita pendente</span>' : ''}
                                     ${c.birthdayMonth ? `<span class="px-2 py-0.5 rounded-md bg-terracotta-soft text-terracotta text-[11px] font-bold">🎂 Aniversariante</span>` : ''}
                                 </div>
                                 <h4 class="font-heading font-bold text-moss text-base">${esc(c.name)}</h4>
@@ -121,27 +122,26 @@
                         </div>
 
                         <div class="space-y-1 text-xs">
-                            <p class="text-charcoal/65"><strong class="text-moss">Último contato:</strong> ${esc(c.lastInteraction)}</p>
+                            <p class="text-charcoal/65"><strong class="text-moss">Último contato:</strong> ${esc(crmDisplayText(c.lastInteraction))}</p>
                             <p class="text-charcoal/85"><strong class="text-terracotta">Próxima ação:</strong> ${esc(c.nextAction)}</p>
                         </div>
                     </div>
 
                     <div class="pt-3 border-t border-sand-border flex items-center gap-2 flex-wrap sm:flex-nowrap">
                         <a href="${esc(getCrcWhatsAppUrl(c))}" target="_blank" rel="noopener noreferrer"
-                           aria-label="Chamar ${esc(c.name)} no WhatsApp" title="Chamar ${esc(c.name)} no WhatsApp"
-                           class="flex-1 min-w-0 py-2.5 px-3 rounded-xl bg-whatsapp hover:brightness-105 text-white font-heading font-bold text-xs inline-flex items-center justify-center gap-1.5">
+                           aria-label="Abrir conversa no WhatsApp" title="Abrir conversa no WhatsApp"
+                           class="crm-contact-button crm-whatsapp-action">
                             <i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>
-                            <span>WhatsApp</span>
                         </a>
-                        <a href="tel:+${esc(normPhone(c.phone))}" aria-label="Ligar para ${esc(c.name)}" title="Ligar para ${esc(c.name)}"
-                           class="sm:hidden shrink-0 p-2.5 rounded-xl bg-sand text-moss inline-flex items-center justify-center">
+                        <a href="tel:+${esc(normPhone(c.phone))}" aria-label="Ligar para o contato" title="Ligar para o contato"
+                           class="crm-contact-button crm-phone-action">
                             <i data-lucide="phone" class="w-4 h-4" aria-hidden="true"></i>
                         </a>
-                        <button onclick="openEditClient('${esc(c.id)}')" title="Editar cliente" class="py-2.5 px-3 rounded-xl bg-sand hover:bg-moss hover:text-white text-moss text-xs transition-colors">✎</button>
-                        <button onclick="markCrcContactDone('${esc(c.id)}')" title="Registrar contato realizado hoje"
-                                class="py-2.5 px-3 rounded-xl bg-sand hover:bg-moss hover:text-white text-moss font-heading font-bold text-xs transition-colors">
-                            ✓ Feito
+                        <button onclick="markCrcContactDone('${esc(c.id)}')" title="Marcar contato como feito"
+                                class="crm-contrast-action crm-nowrap-action crm-contact-done">
+                            <i data-lucide="check" class="w-4 h-4" aria-hidden="true"></i><span>Contato Feito</span>
                         </button>
+                        <button onclick="openEditClient('${esc(c.id)}')" title="Editar dados do cliente" aria-label="Editar cliente" class="crm-contrast-action crm-icon-action ml-auto"><i data-lucide="pencil" class="w-4 h-4" aria-hidden="true"></i></button>
                     </div>
                 </article>
             `}).join('');
@@ -166,7 +166,7 @@
             const f = document.getElementById('crc-name').closest('form');
             f.reset();
             document.getElementById('crc-edit-id').value = '';
-            document.getElementById('crc-modal-title').textContent = 'Novo Contato no CRC';
+            document.getElementById('crc-modal-title').textContent = 'Novo Contato no CRM';
             document.getElementById('crc-delete-btn').classList.add('hidden');
             document.getElementById('new-crc-modal').classList.remove('hidden');
             lucide.createIcons();
@@ -200,13 +200,13 @@
                 }
                 const c = await api('/clients', { method: 'POST', body: crcBody() });
                 closeModal('new-crc-modal'); event.target.reset(); await loadAll();
-                showToast(`${c.name} cadastrado no CRC` + (c.leadCreated ? ' e adicionado ao funil como lead!' : '!'));
+                showToast(`${c.name} cadastrado no CRM` + (c.leadCreated ? ' e adicionado ao funil como lead!' : '!'));
             } catch (e) { showToast(e.message); }
         }
 
         async function deleteClient() {
             const id = document.getElementById('crc-edit-id').value;
-            if (!id || !confirm('Excluir este cliente do CRC? Os leads dele continuam no funil.')) return;
+            if (!id || !confirm('Excluir este cliente do CRM? Os leads dele continuam no funil.')) return;
             try { await api('/clients/' + id, { method: 'DELETE' }); closeModal('new-crc-modal'); await loadAll(); showToast('Cliente excluído.'); }
             catch (e) { showToast(e.message); }
         }

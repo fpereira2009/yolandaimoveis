@@ -153,8 +153,8 @@ check(prodPublic.items[0].foto_url==='', 'produção também oculta URLs antigas
 check(prodPublic.items[0].images.length===0, 'produção sem R2 não inventa foto');
 await call(main,'PATCH',`properties/${legacy.code}`,{photo_url:'https://x.example.org/alterada.jpg'},400,{env:{...env,MEDIA_ENV:'production'}});
 await call(main,'PATCH',`properties/${legacy.code}`,{photo_url:'https://x.example.org/alterada.jpg'},400);
-const imported = await call(main,'POST','properties/import',{rows:[{title:'CSV com URL de foto',purpose:'Comprar',neighborhood:'Centro',photo_url:'https://x.example.org/a.jpg'}]});
-check(imported.skipped.length===1, 'importação de URL também bloqueada no preview');
+await call(main,'POST','properties/import',{rows:[]},404);
+await call(main,'GET','export/leads',null,404);
 check(legacy.code==='YTI-0002','sequência códigos');
 // Falha temporária R2: exclusão marca imóvel removido, preserva dados para retry e limpa depois.
 const tmp = await call(main,'POST','properties',{title:'Imóvel falha transitória',purpose:'Comprar',neighborhood:'Centro'},201);
