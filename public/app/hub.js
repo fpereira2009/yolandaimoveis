@@ -1,25 +1,4 @@
 (() => {
-    const install = document.getElementById('crm-install');
-    const standalone = matchMedia('(display-mode: standalone)');
-    let installPrompt;
-    const updateInstall = () => { install.hidden = standalone.matches || !installPrompt; };
-    window.addEventListener('beforeinstallprompt', event => {
-        event.preventDefault();
-        installPrompt = event;
-        updateInstall();
-    });
-    window.addEventListener('appinstalled', () => { installPrompt = null; updateInstall(); });
-    standalone.addEventListener('change',updateInstall);
-    install.addEventListener('click', async () => {
-        const prompt = installPrompt;
-        installPrompt = null;
-        updateInstall();
-        await prompt?.prompt();
-    });
-    if ('serviceWorker' in navigator && window.isSecureContext) {
-        navigator.serviceWorker.register('/app/sw.js',{scope:'/app/'}).catch(()=>{});
-    }
-
     const period = document.getElementById('crm-report-period');
     const status = document.getElementById('crm-report-status');
     const data = document.getElementById('crm-report-data');

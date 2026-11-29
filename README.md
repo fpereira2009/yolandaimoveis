@@ -66,7 +66,7 @@ python -B -m unittest discover -s tests -p "test_*.py"
 
 O primeiro comando instala as dependências do lockfile. Os demais executam a suíte Node e os testes Python disponíveis no diretório de testes.
 
-### Homologação local do CRM 4.11.9
+### Homologação local do CRM 4.11.10
 
 Após `npm ci`, execute `node tools/exp-410.mjs` em EXP e abra `http://localhost:8788/app/`. O comando usa o Wrangler em loopback, aplica as migrations até 0013 e semeia dados fictícios em `.wrangler/exp-410`. Reexecute o comando após editar a aplicação. A autenticação simulada existe somente nessa cópia local e a configuração versionada de Access permanece a mesma.
 
@@ -97,6 +97,8 @@ Na 4.11.7, os botões de ação usam fundo claro em repouso e Musgo ao interagir
 Na 4.11.8, os atalhos de contato do CRM usam ícones com nomes acessíveis. Os controles têm títulos explicativos, e as ações Mover Etapa e Contato Feito permanecem em linha única.
 
 Na 4.11.9, Contato Feito ocupa o espaço livre no rodapé dos cartões de cliente. Os cartões de imóvel usam edição por ícone e controle de status com a mesma borda dos botões. A Jornada do Cliente mostra a variação em uma linha separada do subtítulo.
+
+Na 4.11.10, o CRM solicita o manifesto PWA com as credenciais da sessão e captura a oferta de instalação desde o cabeçalho. O botão Instalar App em Meu dia aparece quando o navegador oferece a instalação.
 
 ## Governança e segurança
 
