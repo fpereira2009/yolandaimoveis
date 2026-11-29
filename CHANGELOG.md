@@ -7,6 +7,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 Nenhuma alteração pendente registrada.
 
+## [4.11.10]
+
+- Carrega o manifesto do CRM com credenciais e captura cedo a oferta de instalação do PWA.
+
 ## [4.11.9]
 
 - Ajusta a proporção de Contato Feito, compacta Editar nos cartões de imóveis, padroniza o seletor de status e separa a variação do subtítulo na Jornada do Cliente.

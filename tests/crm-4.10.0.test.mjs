@@ -23,7 +23,6 @@ test('PDF executivo segue a jornada, tem gráficos e tabelas e mantém a instala
     });
     return elements.get(id);
   }
-  const mode=element('standalone');
   const app = read('public/app/index.html');
   assert.equal([...app.matchAll(/id="crm-install"/g)].length,1);
   assert.match(app,/<main id="view-dia"[\s\S]*?crm-today-data[\s\S]*?<footer[^>]*>\s*<button[^>]*id="crm-install"[^>]*hidden[^>]*>Instalar App<\/button>\s*<\/footer>/);
@@ -46,16 +45,9 @@ test('PDF executivo segue a jornada, tem gráficos e tabelas e mantém a instala
   const window=element('window');
   window.location={hostname:'localhost'};
   vm.runInNewContext(read('public/app/hub.js'),{
-    document:{getElementById:element,querySelectorAll:()=>[]},window,navigator:{},matchMedia:()=>mode,
+    document:{getElementById:element,querySelectorAll:()=>[]},window,navigator:{},
     switchMainTab(){}, currentMainTab:'inteligencia',api:async()=>sample
   });
-  const install=element('crm-install');
-  assert.equal(install.hidden,true);
-  window.events.beforeinstallprompt({preventDefault(){}});
-  assert.equal(install.hidden,false);
-  mode.matches=true;
-  mode.events.change();
-  assert.equal(install.hidden,true);
   await window.loadCrmReport();
   const dashboard=element('crm-report-data').innerHTML;
   assert.match(dashboard,/Resumo da Semana · Leitura em 10s<\/h2>.*?id="crm-web-general".*?<\/header><ul>(?:<li>[^<]+<\/li>){3}<\/ul>/);
@@ -178,17 +170,64 @@ test('Meu dia, barra rolável e PWA preservam as rotas operacionais',()=>{
   assert.match(read('public/app/hub.css'),/@page \{ size:A4 portrait/);
   assert.doesNotMatch(app,/\bCRC\b/);
   assert.doesNotMatch(home,/href="\/app\/manifest\.webmanifest"/);
-  assert.match(app,/href="\/app\/manifest\.webmanifest"/);
+  assert.match(app,/<link rel="manifest" href="\/app\/manifest\.webmanifest" crossorigin="use-credentials">/);
   const manifest=JSON.parse(read('public/app/manifest.webmanifest'));
   assert.equal(manifest.display,'standalone');
   assert.equal(manifest.scope,'/app/');
+  assert.equal(manifest.start_url,'/app/');
+  assert.equal(manifest.name,'Yolanda CRM');
+  assert.equal(manifest.short_name,'Yolanda CRM');
+  assert.equal(manifest.theme_color,'#2C4A3E');
+  assert.equal(manifest.background_color,'#F5F2EB');
+  assert.deepEqual(manifest.icons.filter(icon=>icon.purpose==='any').map(icon=>icon.sizes),['192x192','512x512']);
   for(const icon of manifest.icons){
     const file=readFileSync(new URL('public'+icon.src,root));
+    assert.equal(icon.type,'image/png');
+    assert.equal(file.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
     const [w,h]=icon.sizes.split('x').map(Number);
     assert.deepEqual([file.readUInt32BE(16),file.readUInt32BE(20)],[w,h]);
   }
   assert.doesNotMatch(read('public/app/sw.js'),/addEventListener\(['"]fetch|\bcaches\./);
-  assert.match(read('public/app/hub.js'),/beforeinstallprompt/);
+});
+
+test('Instalar App preserva a oferta recebida antes de Meu dia e a consome uma vez',async()=>{
+  const app=read('public/app/index.html');
+  const head=app.split('</head>')[0];
+  assert.match(head,/<script src="\/app\/install\.js\?v=[^"]+"><\/script>\s*<link rel="manifest"/);
+  assert.match(app,/<button title="[^"]+"[^>]*id="crm-install"[^>]*hidden>Instalar App<\/button>/);
+  const target=()=>({
+    events:{},addEventListener(name,listener){this.events[name]=listener;}
+  });
+  const button={...target(),hidden:true};
+  const standalone={...target(),matches:false};
+  const window={...target(),isSecureContext:true};
+  const document={...target(),readyState:'loading',getElementById:()=>button};
+  const calls=[];
+  vm.runInNewContext(read('public/app/install.js'),{
+    window,document,matchMedia:()=>standalone,navigator:{serviceWorker:{async register(url,options){
+      calls.push([url,options.scope]);
+    }}}
+  });
+  let shown=0, prevented=false;
+  const prompt={preventDefault(){prevented=true;},async prompt(){shown++;}};
+  window.events.beforeinstallprompt(prompt);
+  assert.equal(prevented,true);
+  assert.equal(button.hidden,true);
+  document.events.DOMContentLoaded();
+  assert.equal(button.hidden,false);
+  standalone.matches=true;
+  standalone.events.change();
+  assert.equal(button.hidden,true);
+  standalone.matches=false;
+  standalone.events.change();
+  await button.events.click();
+  await button.events.click();
+  assert.equal(shown,1);
+  assert.equal(button.hidden,true);
+  window.events.beforeinstallprompt(prompt);
+  window.events.appinstalled();
+  assert.equal(button.hidden,true);
+  assert.deepEqual(calls,[['/app/sw.js','/app/']]);
 });
 
 test('Meu dia apresenta saudação, ações de retorno e status do funil com layout responsivo',()=>{
