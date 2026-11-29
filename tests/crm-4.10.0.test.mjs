@@ -9,7 +9,7 @@ import { getMeuDia } from '../functions/_shared/api/meu-dia.js';
 import { onRequest } from '../functions/_shared/api/router.js';
 
 const root = new URL('../',import.meta.url);
-const read = file => readFileSync(new URL(file,root),'utf8');
+const read = file => readFileSync(new URL(file,root),'utf8').replace(/\r\n/g,'\n');
 const request = suffix => new Request('https://example.test/api/crm/analytics/overview'+suffix);
 
 test('PDF executivo segue a jornada, tem gráficos e tabelas e mantém a instalação em Meu dia', async ()=>{
