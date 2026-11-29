@@ -13,6 +13,8 @@
             });
 
             const headerCta = document.getElementById('header-primary-cta');
+            headerCta.title = tab === 'imoveis' ? 'Cadastrar novo imóvel' :
+                tab === 'crc' ? 'Cadastrar novo cliente' : 'Criar novo lead';
             if (tab === 'imoveis') {
                 headerCta.onclick = openNewPropertyModal;
                 headerCta.innerHTML = `<i data-lucide="building-2" class="w-4 h-4"></i><span>Novo Imóvel</span>`;
@@ -106,3 +108,5 @@
                 showToast(`Comissão ponderada: ${formatBRL(comm.salesWeighted)} (vendas 5%) + ${formatBRL(comm.rentalWeighted)} (1º aluguel).`);
             }
         }
+        const crmGreeting = 'Olá, ' + crmFirstName(document.getElementById('crm-profile-name').textContent);
+        document.getElementById('crm-greeting').textContent = crmGreeting;

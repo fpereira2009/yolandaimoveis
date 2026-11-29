@@ -117,6 +117,10 @@
         const todayBR = () => addDaysBR(0);
         const tomorrowBR = () => addDaysBR(1);
 
+        function crmFirstName(name) {
+            return String(name ?? '').trim().split(/\s+/)[0];
+        }
+
         function normPhone(p) {
             const digits = String(p || '').replace(/\D/g, '');
             if (!digits) return '';

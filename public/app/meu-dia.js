@@ -3,6 +3,10 @@
     const view=byId('view-dia'), data=byId('crm-today-data'), status=byId('crm-today-status');
     const sheet=byId('meu-dia-sheet'), form=byId('meu-dia-sheet-form'), fields=byId('meu-dia-sheet-fields');
     const error=byId('meu-dia-sheet-error');
+    const contactActions=byId('meu-dia-contact-actions');
+    const [call,whatsapp]=contactActions.querySelectorAll('a');
+    const submit=form.querySelector('[type=submit]');
+    const smartphone=matchMedia('(max-width:767px)');
     const mobile=matchMedia('(max-width:1023px)');
     const compact=matchMedia('(max-width:599px)');
     const cacheKey='yolanda-meu-dia-v2';
@@ -14,6 +18,7 @@
     const weekday=new Intl.DateTimeFormat('pt-BR',{weekday:'long',timeZone:'America/Sao_Paulo'});
     const countLabel=(count,singular,plural)=>count+' '+(count===1?singular:plural);
     const statusBadge=row=>row.daysLate?'Atrasado':row.level===2?'Novo':row.followupAt===panel.today?'Hoje':'Em aberto';
+    const badge=row=>'<small class="meu-dia-tag'+(row.daysLate?' crm-alert-badge':'')+'">'+statusBadge(row)+'</small>';
     const agendaEmpty='Sem visitas marcadas. Use o dia para os retornos acima e deixe uma visita agendada para amanhã.';
     let panel, selected, action, offline=false, loading, saving=false, gestureStart;
 
@@ -27,8 +32,13 @@
         catch {return null;}
     }
     function button(label,kind,id='',primary=false,link=false) {
-        return '<button type="button" class="crm-action'+(primary?' crm-action-primary':'')+(link?' meu-dia-link':'')+'" data-dia-action="'+kind+
-            '" data-dia-id="'+escape(id)+'"'+(offline?' disabled':'')+'>'+label+'</button>';
+        const whatsapp=kind==='whatsapp';
+        const title=whatsapp?'Abrir conversa no WhatsApp':label;
+        return '<button type="button" title="'+escape(title)+'"'+(whatsapp?' aria-label="'+title+'"':'')+
+            ' class="crm-action'+(primary?' crm-action-primary':'')+(link?' meu-dia-link':'')+
+            (whatsapp?' crm-contact-button crm-whatsapp-action':'')+'" data-dia-action="'+kind+
+            '" data-dia-id="'+escape(id)+'"'+(offline?' disabled':'')+'>'+
+            (whatsapp?'<i data-lucide="message-circle" aria-hidden="true"></i>':label)+'</button>';
     }
     function queueItem(row,mode) {
         const type=row.level===1?'Visita':row.level===2?'Novo lead':'Follow-up';
@@ -36,12 +46,21 @@
             ' · '+escape(row.reason)+'</span></div>';
         const kind=row.level===1?'registrar-visita':'registrar-retorno';
         const label=row.level===1?'Registrar visita':'Retornar';
-        return '<li class="meu-dia-row" data-dia-id="'+escape(row.id)+'">'+content+
-            '<div class="meu-dia-row-actions"><small class="meu-dia-tag">'+statusBadge(row)+'</small>'+
+        return '<li class="meu-dia-row'+(row.daysLate?' crm-overdue-card':'')+'" data-dia-id="'+escape(row.id)+'">'+content+
+            '<div class="meu-dia-row-actions">'+badge(row)+
             (mode?button(label,kind,row.id):'')+'</div></li>';
     }
     function list(rows,empty,mode) {
         return rows.length?'<ol class="meu-dia-list">'+rows.map(row=>queueItem(row,mode)).join('')+'</ol>':'<p>'+empty+'</p>';
+    }
+    function funnelStatus(commercial) {
+        const counts=[['Novo','newCount'],['Retornado','returned'],['Visita','visits'],['Proposta','proposals']];
+        const time=Number.isFinite(commercial?.responseMinutes)?Math.round(commercial.responseMinutes)+' min':'—';
+        return '<section class="meu-dia-card meu-dia-funnel-status"><h2>Status no Funil / CRM</h2>'+
+            '<p>Leads do site · últimos 7 dias</p><dl class="crm-mini-grid">'+counts.map(([label,key])=>
+                '<div><dt>'+label+'</dt><dd><strong>'+escape(commercial?.[key]??'—')+'</strong></dd></div>').join('')+'</dl>'+
+            '<p>Tempo médio até a primeira nota: <strong>'+time+'</strong> · '+escape(commercial?.responseSample??'—')+
+            ' registro(s)</p><p class="crm-note">Retornado inclui Qualificação ou primeira nota registrada.</p></section>';
     }
     function render() {
         if(!panel)return;
@@ -49,7 +68,7 @@
         const day=weekday.format(date);
         byId('crm-today-date').textContent=day[0].toUpperCase()+day.slice(1)+', '+panel.today.slice(8)+'/'+panel.today.slice(5,7)+' · Resende e Região';
         const {atrasados,novos,visitas}=panel.resumo;
-        byId('meu-dia-focus').textContent='Olá, Iêda. '+(atrasados?'Hoje o foco é recuperar '+countLabel(atrasados,'retorno','retornos')+'.':
+        byId('meu-dia-focus').textContent=crmGreeting+'. '+(atrasados?'Hoje o foco é recuperar '+countLabel(atrasados,'retorno','retornos')+'.':
             visitas?'Hoje o foco é acompanhar '+countLabel(visitas,'visita','visitas')+'.':'Tudo em dia. Vamos organizar os próximos contatos?');
         byId('meu-dia-summary').textContent=countLabel(atrasados,'follow-up atrasado','follow-ups atrasados')+', '+
             countLabel(novos,'novo lead','novos leads')+' desde ontem. '+
@@ -65,28 +84,29 @@
         }
         const time=new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}).format(new Date(panel.geradoEm));
         status.textContent=offline?'Modo offline · atualizado às '+time+'. Gravações indisponíveis.':'';
-        data.innerHTML='<section class="meu-dia-card meu-dia-start"><h2>Comece por aqui</h2>'+
+        data.innerHTML='<section class="meu-dia-card meu-dia-start'+(first?.daysLate?' crm-overdue-card':'')+'"><h2>Comece por aqui</h2>'+
             (first?'<h3>'+rowLabel(first)+property(first)+'</h3><p>'+escape(first.reason)+
                 (first.propertyTitle?' · '+escape(first.propertyTitle):'')+'</p><div class="meu-dia-badges">'+
-                '<small class="meu-dia-tag">'+statusBadge(first)+'</small>'+
-                (first.level===1?'<small class="meu-dia-tag meu-dia-context">Visita pendente</small>':'')+
+                badge(first)+
+                (first.level===1?'<small class="meu-dia-tag meu-dia-context crm-alert-badge">Visita pendente</small>':'')+
                 '</div><div class="meu-dia-actions">'+
                 (first.level===1?button('Registrar resultado da visita','registrar-visita',first.id,true):
                     first.phone?button('Chamar no WhatsApp','whatsapp',first.id,true):button('Registrar retorno','registrar-retorno',first.id,true))+
                 (first.level===1||first.phone?button('Registrar retorno','registrar-retorno',first.id):'')+
                 button('Reagendar','reagendar',first.id)+
                 '</div>':'<p>Tudo em dia na fila de prioridades.</p>')+'</section>'+
-            '<div class="meu-dia-indicators">'+Object.entries(labels).map(([key,label])=>'<button type="button" data-dia-action="indicator" data-dia-id="'+
+            '<div class="meu-dia-indicators">'+Object.entries(labels).map(([key,label])=>'<button type="button" title="Abrir Funil de Vendas · '+label+'" data-dia-action="indicator" data-dia-id="'+
             key+'"'+(offline?' disabled':'')+'><span>'+label+'</span><strong'+(key==='atrasados'&&atrasados?' class="meu-dia-alert"':'')+
             '>'+panel.resumo[key]+'</strong></button>').join('')+'</div>'+
-            '<div class="meu-dia-work"><section class="meu-dia-card"><header class="meu-dia-section-head"><h2>Fila de prioridades</h2>'+
+            '<div class="meu-dia-work">'+funnelStatus(panel.commercial)+'<section class="meu-dia-card"><header class="meu-dia-section-head"><h2>Fila de prioridades</h2>'+
             button('Ver todos','indicator','abertos',false,true)+'</header>'+
-            list(panel.fila.slice(0,mobile.matches?panel.limits.mobile:panel.limits.desktop),'Tudo em dia.','queue')+'</section>'+
+            list(panel.fila.slice(0,mobile.matches?panel.limits.mobile:panel.limits.desktop),'Tudo em dia.','queue')+'</section></div>'+
             (panel.insights.length?'<section class="meu-dia-card meu-dia-insights"><h2>Insights do dia</h2>'+insight(panel.insights[0])+
-                (panel.insights.length>1?(compact.matches?'<details><summary>Mais insights</summary>':'<div>')+
+                (panel.insights.length>1?(compact.matches?'<details><summary title="Exibir os demais insights do dia">Mais insights</summary>':'<div>')+
                     panel.insights.slice(1).map(insight).join('')+(compact.matches?'</details>':'</div>'):'')+
-                '</section>':'')+'</div><section class="meu-dia-card"><h2>Agenda de hoje</h2>'+
+                '</section>':'')+'<section class="meu-dia-card"><h2>Agenda de hoje</h2>'+
             list(panel.agenda,agendaEmpty)+'</section>';
+        window.lucide?.createIcons();
     }
     async function load() {
         if(loading||saving)return loading;
@@ -116,25 +136,49 @@
         date.setUTCDate(date.getUTCDate()+Number(n));
         return date.toISOString().slice(0,10);
     };
+    function updateCall() {
+        const enabled=smartphone.matches && !contactActions.hidden;
+        call.setAttribute('aria-disabled',String(!enabled));
+        if(enabled)call.href='tel:+'+normPhone(selected.phone);
+        else call.removeAttribute('href');
+    }
+    smartphone.addEventListener('change',updateCall);
     function openSheet(kind,row) {
         if(!row||offline||!navigator.onLine)return;
         action=kind;
         selected=row;
+        sheet.classList.toggle('crm-overdue-card',Boolean(row.daysLate));
         error.textContent='';
-        form.querySelector('[type=submit]').hidden=false;
+        submit.hidden=false;
+        submit.disabled=kind==='registrar-retorno';
+        const phone=kind==='registrar-retorno'?normPhone(row.phone):'';
+        contactActions.hidden=!/^55\d{10,11}$/.test(phone);
+        updateCall();
+        whatsapp.removeAttribute('href');
+        if(!contactActions.hidden){
+            const name=crmFirstName(row.name);
+            const subject=row.propertyCode?'sobre o imóvel '+row.propertyCode+'...':'para...';
+            const message='Olá '+name+', aqui é a Iêda, gostaria de retomar o contato '+subject;
+            whatsapp.href='https://wa.me/'+phone+'?text='+encodeURIComponent(message);
+        }
         const title={'registrar-retorno':'Registrar retorno','registrar-visita':'Registrar resultado da visita',
             reagendar:'Reagendar',whatsapp:'Mensagem para WhatsApp'}[kind];
         byId('meu-dia-sheet-title').textContent=title;
         const options=kind==='registrar-retorno'?['falou com o cliente','sem resposta','agendou visita','desistiu']:
             kind==='registrar-visita'?['concluida','desistiu']:[];
-        const results=options.length?'<fieldset><legend>Resultado</legend>'+options.map(value=>
-            '<label class="meu-dia-radio"><input required type="radio" name="result" value="'+value+'"'+
-            (kind==='registrar-visita'&&value==='concluida'?' checked':'')+'> '+(value==='concluida'?'Concluída':value)+'</label>').join('')+'</fieldset>':'';
-        const dates='<div id="meu-dia-date-fields"><label>Próximo follow-up<select name="shortcut">'+
+        const resultLabel=value=>value==='concluida'?'Concluída':value==='desistiu'?'Desistiu':value;
+        const results=kind==='registrar-retorno'
+            ?'<label>Resultado<select name="result" required title="Selecionar resultado do retorno"><option value="" selected></option>'+
+                options.map(value=>'<option value="'+value+'">'+resultLabel(value)+'</option>').join('')+'</select></label>'
+            :options.length?'<fieldset><legend>Resultado</legend>'+options.map(value=>
+            '<label class="meu-dia-radio"><input required type="radio" name="result" title="'+escape(resultLabel(value))+'" value="'+value+'"'+
+            (kind==='registrar-visita'&&value==='concluida'?' checked':'')+'> '+
+            resultLabel(value)+'</label>').join('')+'</fieldset>':'';
+        const dates='<div id="meu-dia-date-fields"><label>Próximo follow-up<select name="shortcut" title="Selecionar prazo para o próximo retorno">'+
             '<option value="1">Amanhã</option><option value="3">Em 3 dias</option><option value="7">Em 1 semana</option>'+
-            '<option value="custom">Escolher data</option></select></label><label>Data<input type="date" name="date" min="'+panel.today+'"></label></div>';
-        fields.innerHTML=kind==='whatsapp'?'<label>Mensagem<textarea name="message" rows="4"></textarea></label>':
-            results+(options.length?'<label>Observação<textarea name="note" maxlength="800" rows="2"></textarea></label>':'')+
+            '<option value="custom">Escolher data</option></select></label><label>Data<input type="date" name="date" title="Escolher data do próximo retorno" min="'+panel.today+'"></label></div>';
+        fields.innerHTML=kind==='whatsapp'?'<label>Mensagem<textarea name="message" title="Editar mensagem para WhatsApp" rows="4"></textarea></label>':
+            results+(options.length?'<label>Observação<textarea name="note" title="Escrever observação do atendimento" maxlength="800" rows="2"></textarea></label>':'')+
             (kind==='registrar-visita'?'':dates);
         const values=form.elements;
         if(kind==='whatsapp'){
@@ -143,6 +187,9 @@
         sheet.showModal();
     }
     function showCaptureMessage() {
+        sheet.classList.remove('crm-overdue-card');
+        contactActions.hidden=true;
+        updateCall();
         byId('meu-dia-sheet-title').textContent='Mensagem de captação';
         error.textContent='';
         fields.innerHTML='<p>Olá! Aqui é a Iêda, da Yolanda Imobiliária. Estamos buscando imóveis para clientes da região. Se você pensa em vender ou alugar seu imóvel, podemos conversar?</p>';
@@ -152,13 +199,14 @@
     form.addEventListener('change',event=>{
         const values=form.elements;
         if(event.target.name==='result'){
+            if(action==='registrar-retorno')submit.disabled=!event.target.value;
             const lost=event.target.value==='desistiu';
             values.note.required=lost;
             values.note.minLength=lost?3:0;
             if(values.date){
                 byId('meu-dia-date-fields').hidden=lost;
                 values.date.disabled=lost;
-                if(!lost){
+                if(!lost&&event.target.value){
                     const offset=panel.followupDays[event.target.value];
                     values.shortcut.value=values.shortcut.querySelector('option[value="'+offset+'"]')?String(offset):'custom';
                     values.date.value=dayOffset(offset);
@@ -183,12 +231,12 @@
         event.preventDefault();
         if(saving||offline||!navigator.onLine){error.textContent='Reconecte-se antes de confirmar.';return;}
         const values=Object.fromEntries(new FormData(form));
+        if(action==='registrar-retorno'&&!values.result)return;
         if(action==='whatsapp'){
             window.open('https://wa.me/'+encodeURIComponent(selected.phone)+'?text='+encodeURIComponent(values.message),'_blank','noopener,noreferrer');
             closeSheet();
             return;
         }
-        const submit=form.querySelector('[type=submit]');
         const previous=panel;
         saving=true;
         submit.disabled=true;

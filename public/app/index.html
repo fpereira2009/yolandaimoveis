@@ -97,7 +97,7 @@
         .property-description li + li { margin-top: .25em; }
         .property-rich-editor:empty:before { content: 'Descreva o imóvel ou cole um texto formatado...'; color: #8b948d; }
     </style>
-    <link rel="stylesheet" href="/app/hub.css?v=4.11.4">
+    <link rel="stylesheet" href="/app/hub.css?v=4.11.9-create">
 </head>
 <body data-crm-tab="dia" class="antialiased selection:bg-moss selection:text-white">
 
@@ -112,21 +112,21 @@
                 <p class="font-heading font-bold text-white text-base">Yolanda Imobiliária</p>
             </div>
             <div class="hidden lg:block p-4 mx-4 mt-4 rounded-2xl bg-moss-dark/70 border border-white/10">
-                <p class="font-heading font-bold text-white text-sm">Iêda Holanda F. Sousa</p>
+                <p id="crm-profile-name" class="font-heading font-bold text-white text-sm">Iêda Holanda F. Sousa</p>
                 <p class="text-xs text-sand font-semibold mt-0.5">CRECI-RJ 112406</p>
                 <p class="text-[11px] text-sand/80 mt-1 flex items-center gap-1">
                     <i data-lucide="map-pin" aria-hidden="true" class="w-3 h-3"></i> Resende e Região
                 </p>
             </div>
             <nav class="crm-menu" aria-label="Navegação do CRM">
-                <button type="button" data-crm-module="dia" aria-current="page"><i data-lucide="calendar" aria-hidden="true" class="crm-menu-icon"></i><span>Meu dia</span></button>
-                <button type="button" data-crm-module="funil"><i data-lucide="kanban" aria-hidden="true" class="crm-menu-icon"></i><span>Funil de Vendas</span><span id="sidebar-leads-badge" class="crm-menu-count" aria-hidden="true">0</span></button>
-                <button type="button" data-crm-module="crc"><i data-lucide="users" aria-hidden="true" class="crm-menu-icon"></i><span>Clientes / CRM</span><span id="sidebar-crc-badge" class="crm-menu-count" aria-hidden="true">0</span></button>
-                <button type="button" data-crm-module="imoveis"><i data-lucide="building-2" aria-hidden="true" class="crm-menu-icon"></i><span>Imóveis</span></button>
-                <button type="button" data-crm-module="inteligencia"><i data-lucide="bar-chart-3" aria-hidden="true" class="crm-menu-icon"></i><span>Inteligência Web</span></button>
+                <button title="Abrir Meu dia" type="button" data-crm-module="dia" aria-current="page"><i data-lucide="calendar" aria-hidden="true" class="crm-menu-icon"></i><span>Meu dia</span></button>
+                <button title="Abrir Funil de Vendas" type="button" data-crm-module="funil"><i data-lucide="kanban" aria-hidden="true" class="crm-menu-icon"></i><span>Funil de Vendas</span><span id="sidebar-leads-badge" class="crm-menu-count" aria-hidden="true">0</span></button>
+                <button title="Abrir Clientes / CRM" type="button" data-crm-module="crc"><i data-lucide="users" aria-hidden="true" class="crm-menu-icon"></i><span>Clientes / CRM</span><span id="sidebar-crc-badge" class="crm-menu-count" aria-hidden="true">0</span></button>
+                <button title="Abrir Imóveis" type="button" data-crm-module="imoveis"><i data-lucide="building-2" aria-hidden="true" class="crm-menu-icon"></i><span>Imóveis</span></button>
+                <button title="Abrir Inteligência Web" type="button" data-crm-module="inteligencia"><i data-lucide="bar-chart-3" aria-hidden="true" class="crm-menu-icon"></i><span>Inteligência Web</span></button>
             </nav>
             <div class="hidden lg:block p-4 border-t border-white/10">
-                <button type="button" onclick="logoutApp()" class="w-full min-h-11 flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-sand text-xs font-semibold">
+                <button title="Sair da sessão do CRM" type="button" onclick="logoutApp()" class="w-full min-h-11 flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-sand text-xs font-semibold">
                     <i data-lucide="lock" aria-hidden="true" class="w-4 h-4"></i> Sair
                 </button>
             </div>
@@ -144,7 +144,7 @@
                         </div>
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
-                                <h2 class="font-heading font-extrabold text-moss text-base sm:text-lg truncate">Olá, Iêda Holanda</h2>
+                                <h2 id="crm-greeting" class="font-heading font-extrabold text-moss text-base sm:text-lg truncate">Olá, Iêda</h2>
                                 <span id="crm-top-creci" class="hidden sm:inline-block px-2 py-0.5 rounded-md bg-moss-soft text-moss text-[11px] font-bold">CRECI-RJ 112406</span>
                             </div>
                             <p id="current-date-label" class="text-xs text-charcoal/70 truncate">Gestão Comercial • Resende e Região</p>
@@ -153,7 +153,7 @@
 
                     <!-- Quick Action Buttons -->
                     <div class="flex items-center gap-2 shrink-0">
-                        <button onclick="openNewLeadModal()" id="header-primary-cta" class="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2.5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-xs sm:text-sm shadow-sm transition-all">
+                        <button title="Criar novo lead" onclick="openNewLeadModal()" id="header-primary-cta" class="crm-create-action">
                             <i data-lucide="plus" class="w-4 h-4"></i>
                             <span>Novo Lead</span>
                         </button>
@@ -168,7 +168,7 @@
             <section id="crm-kpis" class="px-4 sm:px-6 lg:px-8 pt-4 pb-2 max-w-7xl w-full mx-auto">
                 <div class="flex md:grid md:grid-cols-5 gap-3 overflow-x-auto no-scrollbar pb-1 snap-x">
 
-                    <button type="button" onclick="handleKpiClick('active')" class="snap-start text-left min-w-[148px] sm:min-w-[165px] md:min-w-0 bg-white p-3.5 rounded-2xl border border-sand-border hover:border-moss/40 active:scale-[0.99] shadow-card shrink-0 transition-all">
+                    <button title="Filtrar leads ativos" type="button" onclick="handleKpiClick('active')" class="snap-start text-left min-w-[148px] sm:min-w-[165px] md:min-w-0 bg-white p-3.5 rounded-2xl border border-sand-border hover:border-moss/40 active:scale-[0.99] shadow-card shrink-0 transition-all">
                         <div class="flex items-center justify-between text-moss/70 mb-1">
                             <span class="text-[11px] font-semibold">Leads Ativos</span>
                             <i data-lucide="flame" class="w-4 h-4 text-terracotta"></i>
@@ -177,7 +177,7 @@
                         <p class="text-[11px] text-charcoal/60 mt-0.5">Toque para filtrar</p>
                     </button>
 
-                    <button type="button" onclick="handleKpiClick('followups')" id="kpi-card-followups" class="snap-start text-left min-w-[148px] sm:min-w-[165px] md:min-w-0 bg-white p-3.5 rounded-2xl border border-sand-border hover:border-terracotta/50 active:scale-[0.99] shadow-card shrink-0 transition-all">
+                    <button title="Filtrar follow-ups de hoje e atrasados" type="button" onclick="handleKpiClick('followups')" id="kpi-card-followups" class="snap-start text-left min-w-[148px] sm:min-w-[165px] md:min-w-0 bg-white p-3.5 rounded-2xl border border-sand-border hover:border-terracotta/50 active:scale-[0.99] shadow-card shrink-0 transition-all">
                         <div class="flex items-center justify-between text-moss/70 mb-1">
                             <span class="text-[11px] font-semibold">Follow-ups Hoje</span>
                             <i data-lucide="bell-ring" class="w-4 h-4 text-amber-600"></i>
@@ -186,7 +186,7 @@
                         <p class="text-[11px] text-charcoal/60 mt-0.5">Hoje e atrasados</p>
                     </button>
 
-                    <button type="button" onclick="handleKpiClick('visits')" class="snap-start text-left min-w-[148px] sm:min-w-[165px] md:min-w-0 bg-white p-3.5 rounded-2xl border border-sand-border hover:border-moss/40 active:scale-[0.99] shadow-card shrink-0 transition-all">
+                    <button title="Ver visitas da semana" type="button" onclick="handleKpiClick('visits')" class="snap-start text-left min-w-[148px] sm:min-w-[165px] md:min-w-0 bg-white p-3.5 rounded-2xl border border-sand-border hover:border-moss/40 active:scale-[0.99] shadow-card shrink-0 transition-all">
                         <div class="flex items-center justify-between text-moss/70 mb-1">
                             <span class="text-[11px] font-semibold">Visitas Semana</span>
                             <i data-lucide="calendar-check" class="w-4 h-4 text-moss"></i>
@@ -195,7 +195,7 @@
                         <p class="text-[11px] text-charcoal/60 mt-0.5">Ver etapa visitas</p>
                     </button>
 
-                    <button type="button" onclick="handleKpiClick('proposals')" class="snap-start text-left min-w-[148px] sm:min-w-[165px] md:min-w-0 bg-white p-3.5 rounded-2xl border border-sand-border hover:border-moss/40 active:scale-[0.99] shadow-card shrink-0 transition-all">
+                    <button title="Ver propostas e crédito" type="button" onclick="handleKpiClick('proposals')" class="snap-start text-left min-w-[148px] sm:min-w-[165px] md:min-w-0 bg-white p-3.5 rounded-2xl border border-sand-border hover:border-moss/40 active:scale-[0.99] shadow-card shrink-0 transition-all">
                         <div class="flex items-center justify-between text-moss/70 mb-1">
                             <span class="text-[11px] font-semibold">Propostas</span>
                             <i data-lucide="file-signature" class="w-4 h-4 text-moss"></i>
@@ -204,7 +204,7 @@
                         <p class="text-[11px] text-charcoal/60 mt-0.5">Proposta e crédito</p>
                     </button>
 
-                    <button type="button" onclick="handleKpiClick('commission')" class="snap-start text-left min-w-[185px] sm:min-w-[195px] md:min-w-0 bg-moss hover:bg-moss-light active:scale-[0.99] text-white p-3.5 rounded-2xl shadow-card shrink-0 transition-all">
+                    <button title="Ver comissão prevista" type="button" onclick="handleKpiClick('commission')" class="snap-start text-left min-w-[185px] sm:min-w-[195px] md:min-w-0 bg-moss hover:bg-moss-light active:scale-[0.99] text-white p-3.5 rounded-2xl shadow-card shrink-0 transition-all">
                         <div class="flex items-center justify-between text-sand/80 mb-1">
                             <span class="text-[11px] font-semibold">Comissão Prevista</span>
                             <i data-lucide="wallet" class="w-4 h-4 text-terracotta"></i>
@@ -225,12 +225,12 @@
                         <h1 id="meu-dia-focus" tabindex="-1">Olá, Iêda.</h1>
                         <p id="meu-dia-summary" class="meu-dia-summary"></p>
                     </div>
-                    <button type="button" class="crm-action meu-dia-lock" onclick="logoutApp()">Sair</button>
+                    <button title="Sair da sessão do CRM" type="button" class="crm-action meu-dia-lock" onclick="logoutApp()">Sair</button>
                 </header>
                 <p id="crm-today-status" role="status"></p>
                 <div id="crm-today-data" class="meu-dia-content"></div>
                 <footer class="text-right">
-                    <button type="button" id="crm-install" class="crm-install-link" hidden>Instalar App</button>
+                    <button title="Instalar o aplicativo do CRM" type="button" id="crm-install" class="crm-install-link" hidden>Instalar App</button>
                 </footer>
             </main>
             <main id="view-analytics" class="crm-workspace hidden px-4 sm:px-6 lg:px-8 pt-3 pb-safe-nav max-w-7xl w-full mx-auto space-y-4">
@@ -244,18 +244,18 @@
                     </div>
                     <div class="crm-report-toolbar">
                         <label for="crm-report-period">Período</label>
-                        <select id="crm-report-period" class="crm-action"><option value="7">7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option></select>
-                        <button type="button" id="crm-report-refresh" class="crm-action">Atualizar</button>
+                        <select title="Selecionar período dos indicadores" id="crm-report-period" class="crm-action"><option value="7">7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option></select>
+                        <button title="Atualizar indicadores do painel" type="button" id="crm-report-refresh" class="crm-action">Atualizar</button>
                     </div>
                     <div class="crm-report-toolbar crm-export-actions">
-                        <button type="button" id="crm-report-pdf" class="crm-action crm-action-primary" disabled>Exportar PDF</button>
+                        <button title="Exportar relatório em PDF" type="button" id="crm-report-pdf" class="crm-action crm-action-primary" disabled>Exportar PDF</button>
                     </div>
                     <p id="crm-report-status" class="crm-note" role="status"></p>
                 </header>
                 <div id="crm-report-data" class="crm-analytics-grid"></div>
                 <footer class="bg-white border border-sand-border rounded-2xl p-3.5">
                     <details>
-                        <summary class="font-semibold text-moss cursor-pointer">Glossário dos indicadores</summary>
+                        <summary title="Abrir ou fechar glossário dos indicadores" class="font-semibold text-moss cursor-pointer">Glossário dos indicadores</summary>
                         <dl id="crm-glossary" class="crm-glossary">
                             <div><dt>Usuários</dt><dd>Pessoas distintas consideradas ativas pelo GA4 no período.</dd></div>
                             <div><dt>Sessões</dt><dd>Visitas contabilizadas pelo GA4, inclusive as repetidas pela mesma pessoa.</dd></div>
@@ -275,17 +275,17 @@
                         <!-- Search Lead -->
                         <div class="relative flex-1">
                             <i data-lucide="search" class="w-4 h-4 text-moss/50 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                            <input type="text" id="funnel-search" oninput="renderFunnel()" placeholder="Buscar lead, imóvel (YTI-001) ou bairro..."
+                            <input title="Buscar leads no funil" type="text" id="funnel-search" oninput="renderFunnel()" placeholder="Buscar lead, imóvel (YTI-001) ou bairro..."
                                    class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-xs sm:text-sm focus:outline-none focus:border-moss">
                         </div>
 
                         <!-- View Mode Switcher (Mobile Tabs vs Kanban Board) -->
                         <div class="flex items-center gap-1.5 bg-sand p-1 rounded-xl border border-sand-border self-start sm:self-auto">
-                            <button onclick="setFunnelMode('tabs')" id="mode-tabs-btn" class="px-3 py-2 rounded-lg text-xs font-bold bg-moss text-white flex items-center gap-1.5 transition-all">
+                            <button title="Exibir leads por etapa" onclick="setFunnelMode('tabs')" id="mode-tabs-btn" class="px-3 py-2 rounded-lg text-xs font-bold bg-moss text-white flex items-center gap-1.5 transition-all">
                                 <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
                                 <span>Por Etapa</span>
                             </button>
-                            <button onclick="setFunnelMode('kanban')" id="mode-kanban-btn" class="px-3 py-2 rounded-lg text-xs font-semibold text-charcoal/75 hover:text-moss flex items-center gap-1.5 transition-all">
+                            <button title="Exibir leads no quadro Kanban" onclick="setFunnelMode('kanban')" id="mode-kanban-btn" class="px-3 py-2 rounded-lg text-xs font-semibold text-charcoal/75 hover:text-moss flex items-center gap-1.5 transition-all">
                                 <i data-lucide="columns-3" class="w-3.5 h-3.5"></i>
                                 <span>Quadro Kanban</span>
                             </button>
@@ -295,7 +295,7 @@
                     <!-- Banner de filtro ativo por KPI (Follow-ups Hoje/Atrasados) -->
                     <div id="funnel-kpi-banner" class="hidden flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
                         <span id="funnel-kpi-banner-text" class="font-semibold">Exibindo apenas leads com follow-up para hoje ou atrasados.</span>
-                        <button type="button" onclick="clearFunnelSpecialFilter()" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 font-bold text-[11px] hover:bg-amber-100 shrink-0">
+                        <button title="Limpar filtro do funil" type="button" onclick="clearFunnelSpecialFilter()" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 font-bold text-[11px] hover:bg-amber-100 shrink-0">
                             Limpar filtro ✕
                         </button>
                     </div>
@@ -303,15 +303,15 @@
                     <!-- Categoria do lead: Interessado (comprador/locatário) x Captação (proprietário) -->
                     <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1 border-t border-sand-border">
                         <span class="text-[11px] font-bold uppercase tracking-wider text-moss/65 shrink-0 mr-1">Categoria:</span>
-                        <button onclick="setFunnelCategory('Todas')" data-cat="Todas" class="funnel-cat-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-moss hover:bg-moss/10 shrink-0 flex items-center gap-1.5 transition-colors">
+                        <button title="Mostrar todas as categorias" onclick="setFunnelCategory('Todas')" data-cat="Todas" class="funnel-cat-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-moss hover:bg-moss/10 shrink-0 flex items-center gap-1.5 transition-colors">
                             <span>Todas</span>
                             <span id="count-cat-todas" class="px-1.5 py-0.5 rounded-full bg-white text-moss text-[10px] font-bold">0</span>
                         </button>
-                        <button onclick="setFunnelCategory('Interessado')" data-cat="Interessado" class="funnel-cat-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-moss hover:bg-moss/10 shrink-0 flex items-center gap-1.5 transition-colors">
+                        <button title="Filtrar leads interessados" onclick="setFunnelCategory('Interessado')" data-cat="Interessado" class="funnel-cat-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-moss hover:bg-moss/10 shrink-0 flex items-center gap-1.5 transition-colors">
                             <span>Interessados</span>
                             <span id="count-cat-interessado" class="px-1.5 py-0.5 rounded-full bg-white text-moss text-[10px] font-bold">0</span>
                         </button>
-                        <button onclick="setFunnelCategory('Captação')" data-cat="Captação" class="funnel-cat-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-moss hover:bg-moss/10 shrink-0 flex items-center gap-1.5 transition-colors">
+                        <button title="Filtrar leads de captação" onclick="setFunnelCategory('Captação')" data-cat="Captação" class="funnel-cat-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-moss hover:bg-moss/10 shrink-0 flex items-center gap-1.5 transition-colors">
                             <span>Captação (proprietários)</span>
                             <span id="count-cat-captacao" class="px-1.5 py-0.5 rounded-full bg-white text-moss text-[10px] font-bold">0</span>
                         </button>
@@ -320,21 +320,21 @@
                     <!-- Modality Filter Pills (Compra, Venda vs Aluguel with Live Counters) -->
                     <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1 border-t border-sand-border">
                         <span class="text-[11px] font-bold uppercase tracking-wider text-moss/65 shrink-0 mr-1">Modalidade:</span>
-                        <button onclick="setFunnelModality('Todos')" data-mod="Todos" class="funnel-mod-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-moss text-white shrink-0 flex items-center gap-1.5 transition-all">
+                        <button title="Mostrar todas as modalidades" onclick="setFunnelModality('Todos')" data-mod="Todos" class="funnel-mod-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-moss text-white shrink-0 flex items-center gap-1.5 transition-all">
                             <span>Todos</span>
                             <span id="count-funnel-todos" class="px-1.5 py-0.5 rounded-full bg-white/20 text-[10px]">0</span>
                         </button>
-                        <button onclick="setFunnelModality('Compra')" data-mod="Compra" class="funnel-mod-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-moss hover:bg-moss/10 shrink-0 flex items-center gap-1.5 transition-all">
+                        <button title="Filtrar leads de compra" onclick="setFunnelModality('Compra')" data-mod="Compra" class="funnel-mod-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-moss hover:bg-moss/10 shrink-0 flex items-center gap-1.5 transition-all">
                             <span class="w-2 h-2 rounded-full bg-moss"></span>
                             <span>Compra</span>
                             <span id="count-funnel-compra" class="px-1.5 py-0.5 rounded-full bg-white text-moss text-[10px] font-bold">0</span>
                         </button>
-                        <button onclick="setFunnelModality('Venda')" data-mod="Venda" class="funnel-mod-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-moss hover:bg-moss/10 shrink-0 flex items-center gap-1.5 transition-all">
+                        <button title="Filtrar leads de venda" onclick="setFunnelModality('Venda')" data-mod="Venda" class="funnel-mod-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-moss hover:bg-moss/10 shrink-0 flex items-center gap-1.5 transition-all">
                             <span class="w-2 h-2 rounded-full bg-moss"></span>
                             <span>Venda</span>
                             <span id="count-funnel-venda" class="px-1.5 py-0.5 rounded-full bg-white text-moss text-[10px] font-bold">0</span>
                         </button>
-                        <button onclick="setFunnelModality('Aluguel')" data-mod="Aluguel" class="funnel-mod-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-terracotta hover:bg-terracotta/10 shrink-0 flex items-center gap-1.5 transition-all">
+                        <button title="Filtrar leads de aluguel" onclick="setFunnelModality('Aluguel')" data-mod="Aluguel" class="funnel-mod-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-terracotta hover:bg-terracotta/10 shrink-0 flex items-center gap-1.5 transition-all">
                             <span class="w-2 h-2 rounded-full bg-terracotta"></span>
                             <span>Aluguel</span>
                             <span id="count-funnel-aluguel" class="px-1.5 py-0.5 rounded-full bg-white text-terracotta text-[10px] font-bold">0</span>
@@ -364,8 +364,8 @@
                             <h3 class="font-heading font-bold text-moss text-lg">Central de Relacionamento (CRM)</h3>
                             <p class="text-xs text-charcoal/70">Carteira de compradores, proprietários, investidores e pós-venda em Resende e Região.</p>
                         </div>
-                        <button onclick="openNewCrcModal()" class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-xs sm:text-sm transition-colors">
-                            <i data-lucide="user-plus" class="w-4 h-4 text-terracotta"></i>
+                        <button title="Cadastrar cliente no CRM" onclick="openNewCrcModal()" class="crm-create-action">
+                            <i data-lucide="user-plus" class="w-4 h-4" aria-hidden="true"></i>
                             <span>Cadastrar no CRM</span>
                         </button>
                     </div>
@@ -374,23 +374,23 @@
                     <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3 items-center">
                         <div class="relative min-w-0">
                             <i data-lucide="search" class="w-4 h-4 text-moss/50 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                            <input type="text" id="crc-search" oninput="renderCrc()" placeholder="Buscar por nome, bairro ou preferência (ex: 3 quartos, Manejo)..."
+                            <input title="Buscar clientes no CRM" type="text" id="crc-search" oninput="renderCrc()" placeholder="Buscar por nome, bairro ou preferência (ex: 3 quartos, Manejo)..."
                                    class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-xs sm:text-sm focus:outline-none focus:border-moss">
                         </div>
                         <div class="flex min-w-0 gap-1.5 overflow-x-auto no-scrollbar items-center min-h-[42px]">
-                            <button onclick="setCrcFilter('Todos')" data-crc="Todos" aria-pressed="true" class="crc-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-moss text-white shrink-0">Todos</button>
-                            <button onclick="setCrcFilter('Compra')" data-crc="Compra" aria-pressed="false" class="crc-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-moss shrink-0">Compra</button>
-                            <button onclick="setCrcFilter('Venda')" data-crc="Venda" aria-pressed="false" class="crc-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-moss shrink-0">Venda</button>
-                            <button onclick="setCrcFilter('Aluguel')" data-crc="Aluguel" aria-pressed="false" class="crc-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-terracotta shrink-0">Aluguel</button>
-                            <button onclick="setCrcFilter('Follow-up')" data-crc="Follow-up" aria-pressed="false" class="crc-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-charcoal/80 shrink-0">Follow-ups</button>
+                            <button title="Mostrar todos os clientes" onclick="setCrcFilter('Todos')" data-crc="Todos" aria-pressed="true" class="crc-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-moss text-white shrink-0">Todos</button>
+                            <button title="Filtrar clientes de compra" onclick="setCrcFilter('Compra')" data-crc="Compra" aria-pressed="false" class="crc-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-moss shrink-0">Compra</button>
+                            <button title="Filtrar clientes de venda" onclick="setCrcFilter('Venda')" data-crc="Venda" aria-pressed="false" class="crc-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-moss shrink-0">Venda</button>
+                            <button title="Filtrar clientes de aluguel" onclick="setCrcFilter('Aluguel')" data-crc="Aluguel" aria-pressed="false" class="crc-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-terracotta shrink-0">Aluguel</button>
+                            <button title="Filtrar clientes com follow-up" onclick="setCrcFilter('Follow-up')" data-crc="Follow-up" aria-pressed="false" class="crc-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sand text-charcoal/80 shrink-0">Follow-ups</button>
                         </div>
                     </div>
                     <!-- Linha 2: grupos de relacionamento por recência e aniversariantes. -->
                     <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 items-stretch border-t border-sand-border pt-3">
-                        <button onclick="setCrcFilter('recent')" data-crc="recent" aria-pressed="false" class="crc-filter-btn w-full min-w-0 min-h-[46px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs leading-tight text-center font-semibold bg-sand text-charcoal/80">Recentes / Ativos</button>
-                        <button onclick="setCrcFilter('inactive_recent')" data-crc="inactive_recent" aria-pressed="false" class="crc-filter-btn w-full min-w-0 min-h-[46px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs leading-tight text-center font-semibold bg-sand text-charcoal/80">Inativos Recentes (+30d)</button>
-                        <button onclick="setCrcFilter('inactive_old')" data-crc="inactive_old" aria-pressed="false" class="crc-filter-btn w-full min-w-0 min-h-[46px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs leading-tight text-center font-semibold bg-sand text-charcoal/80">Inativos Antigos (+1 ano)</button>
-                        <button onclick="setCrcFilter('Aniversariante')" data-crc="Aniversariante" aria-pressed="false" class="crc-filter-btn w-full min-w-0 min-h-[46px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs leading-tight text-center font-semibold bg-sand text-charcoal/80">Aniversariantes</button>
+                        <button title="Filtrar clientes recentes ou ativos" onclick="setCrcFilter('recent')" data-crc="recent" aria-pressed="false" class="crc-filter-btn w-full min-w-0 min-h-[46px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs leading-tight text-center font-semibold bg-sand text-charcoal/80">Recentes / Ativos</button>
+                        <button title="Filtrar clientes inativos há mais de 30 dias" onclick="setCrcFilter('inactive_recent')" data-crc="inactive_recent" aria-pressed="false" class="crc-filter-btn w-full min-w-0 min-h-[46px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs leading-tight text-center font-semibold bg-sand text-charcoal/80">Inativos Recentes (+30d)</button>
+                        <button title="Filtrar clientes inativos há mais de um ano" onclick="setCrcFilter('inactive_old')" data-crc="inactive_old" aria-pressed="false" class="crc-filter-btn w-full min-w-0 min-h-[46px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs leading-tight text-center font-semibold bg-sand text-charcoal/80">Inativos Antigos (+1 ano)</button>
+                        <button title="Filtrar aniversariantes" onclick="setCrcFilter('Aniversariante')" data-crc="Aniversariante" aria-pressed="false" class="crc-filter-btn w-full min-w-0 min-h-[46px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs leading-tight text-center font-semibold bg-sand text-charcoal/80">Aniversariantes</button>
                     </div>
                 </div>
 
@@ -401,8 +401,8 @@
             <!-- ==================== TAB 3: IMÓVEIS ==================== -->
             <main id="view-imoveis" class="hidden px-4 sm:px-6 lg:px-8 pt-3 pb-safe-nav md:pb-10 max-w-7xl w-full mx-auto space-y-4">
                 <div class="bg-white p-4 rounded-3xl border border-sand-border shadow-card flex flex-col lg:flex-row gap-3 lg:items-center">
-                    <input type="text" id="prop-search" oninput="renderProps()" placeholder="Buscar por código, título, bairro ou tipo" class="flex-1 w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
-                    <select id="prop-status-filter" onchange="renderProps()" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm lg:w-48">
+                    <input title="Buscar imóveis" type="text" id="prop-search" oninput="renderProps()" placeholder="Buscar por código, título, bairro ou tipo" class="flex-1 w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                    <select title="Filtrar imóveis por status" id="prop-status-filter" onchange="renderProps()" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm lg:w-48">
                         <option value="">Todos os status</option>
                         <option>Disponível</option><option>Reservado</option><option>Vendido</option><option>Alugado</option><option>Inativo</option>
                     </select>
@@ -430,29 +430,29 @@
             <div class="bg-white w-full max-w-2xl rounded-3xl border border-sand-border shadow-2xl p-5 sm:p-7">
                 <div class="flex items-center justify-between pb-3 border-b border-sand-border">
                     <h3 id="prop-modal-title" class="font-heading font-extrabold text-moss text-lg">Novo Imóvel</h3>
-                    <button onclick="closeModal('property-modal')" class="p-2 rounded-xl bg-sand text-charcoal"><i data-lucide="x" class="w-5 h-5"></i></button>
+                    <button title="Fechar formulário do imóvel" onclick="closeModal('property-modal')" class="p-2 rounded-xl bg-sand text-charcoal"><i data-lucide="x" class="w-5 h-5"></i></button>
                 </div>
                 <form onsubmit="handleSaveProperty(event)" class="mt-4 space-y-3.5">
                     <input type="hidden" id="prop-edit-id">
                     <p id="prop-code-note" class="text-xs text-charcoal/60">O código (YTI-0001, YTI-0002…) é gerado automaticamente ao salvar.</p>
-                    <div><label class="block text-xs font-bold text-moss mb-1">Título *</label><input type="text" id="prop-title" required maxlength="150" placeholder="Ex: Casa 3 quartos com piscina no Manejo" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
+                    <div><label class="block text-xs font-bold text-moss mb-1">Título *</label><input title="Informar título do imóvel" type="text" id="prop-title" required maxlength="150" placeholder="Ex: Casa 3 quartos com piscina no Manejo" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div><label class="block text-xs font-bold text-moss mb-1">Finalidade *</label><select id="prop-purpose" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"><option value="Comprar">Venda</option><option value="Alugar">Aluguel</option></select></div>
-                        <div><label for="prop-type" class="block text-xs font-bold text-moss mb-1">Tipo</label><select id="prop-type" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"><option value="Casa">Casa</option><option value="Apartamento">Apartamento</option><option value="Kitnet">Kitnet</option><option value="Terreno">Terreno</option><option value="Comercial">Comercial</option><option value="Chácara/Sítio">Chácara/Sítio</option><option value="Cobertura">Cobertura</option></select></div>
-                        <div><label class="block text-xs font-bold text-moss mb-1">Valor (R$) *</label><input type="text" id="prop-price" required inputmode="numeric" pattern="[0-9]{1,3}(\.[0-9]{3})*" maxlength="13" placeholder="650.000" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
-                        <div><label class="block text-xs font-bold text-moss mb-1">Status</label><select id="prop-status" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"><option>Disponível</option><option>Reservado</option><option>Vendido</option><option>Alugado</option><option>Inativo</option></select></div>
+                        <div><label class="block text-xs font-bold text-moss mb-1">Finalidade *</label><select title="Selecionar finalidade do imóvel" id="prop-purpose" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"><option value="Comprar">Venda</option><option value="Alugar">Aluguel</option></select></div>
+                        <div><label for="prop-type" class="block text-xs font-bold text-moss mb-1">Tipo</label><select title="Selecionar tipo do imóvel" id="prop-type" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"><option value="Casa">Casa</option><option value="Apartamento">Apartamento</option><option value="Kitnet">Kitnet</option><option value="Terreno">Terreno</option><option value="Comercial">Comercial</option><option value="Chácara/Sítio">Chácara/Sítio</option><option value="Cobertura">Cobertura</option></select></div>
+                        <div><label class="block text-xs font-bold text-moss mb-1">Valor (R$) *</label><input title="Informar preço do imóvel" type="text" id="prop-price" required inputmode="numeric" pattern="[0-9]{1,3}(\.[0-9]{3})*" maxlength="13" placeholder="650.000" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
+                        <div><label class="block text-xs font-bold text-moss mb-1">Status</label><select title="Selecionar status do imóvel" id="prop-status" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"><option>Disponível</option><option>Reservado</option><option>Vendido</option><option>Alugado</option><option>Inativo</option></select></div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div><label class="block text-xs font-bold text-moss mb-1">Bairro *</label><input type="text" id="prop-neighborhood" required maxlength="80" placeholder="Ex: Manejo" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
-                        <div><label class="block text-xs font-bold text-moss mb-1">Cidade</label><input type="text" id="prop-city" maxlength="80" value="Resende - RJ" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
+                        <div><label class="block text-xs font-bold text-moss mb-1">Bairro *</label><input title="Informar bairro do imóvel" type="text" id="prop-neighborhood" required maxlength="80" placeholder="Ex: Manejo" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
+                        <div><label class="block text-xs font-bold text-moss mb-1">Cidade</label><input title="Informar cidade do imóvel" type="text" id="prop-city" maxlength="80" value="Resende - RJ" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div><label class="block text-xs font-bold text-moss mb-1">Área (m²)</label><input type="number" id="prop-area" min="0" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
-                        <div><label class="block text-xs font-bold text-moss mb-1">Quartos</label><input type="number" id="prop-bedrooms" min="0" max="99" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
-                        <div><label class="block text-xs font-bold text-moss mb-1">Banheiros</label><input type="number" id="prop-bathrooms" min="0" max="99" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
-                        <div><label class="block text-xs font-bold text-moss mb-1">Vagas</label><input type="number" id="prop-parking" min="0" max="99" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
+                        <div><label class="block text-xs font-bold text-moss mb-1">Área (m²)</label><input title="Informar área do imóvel" type="number" id="prop-area" min="0" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
+                        <div><label class="block text-xs font-bold text-moss mb-1">Quartos</label><input title="Informar quantidade de dormitórios" type="number" id="prop-bedrooms" min="0" max="99" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
+                        <div><label class="block text-xs font-bold text-moss mb-1">Banheiros</label><input title="Informar quantidade de banheiros" type="number" id="prop-bathrooms" min="0" max="99" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
+                        <div><label class="block text-xs font-bold text-moss mb-1">Vagas</label><input title="Informar vagas de estacionamento" type="number" id="prop-parking" min="0" max="99" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
                     </div>
-                    <div><label class="block text-xs font-bold text-moss mb-1">Destaque (selo no card)</label><input type="text" id="prop-badge" maxlength="40" placeholder="Ex: Oportunidade, Novo, Exclusivo" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
+                    <div><label class="block text-xs font-bold text-moss mb-1">Destaque (selo no card)</label><input title="Informar destaque do imóvel" type="text" id="prop-badge" maxlength="40" placeholder="Ex: Oportunidade, Novo, Exclusivo" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></div>
                     <div class="space-y-1.5">
                         <label for="prop-description-editor" class="block text-xs font-bold text-moss">Descrição</label>
                         <div class="flex flex-wrap gap-1.5" role="toolbar" aria-label="Formatação da descrição">
@@ -464,12 +464,12 @@
                         <div id="prop-description-editor" contenteditable="true" role="textbox" aria-label="Descrição do imóvel" aria-multiline="true"
                             oninput="syncPropertyDescription()" onpaste="pastePropertyDescription(event)"
                             class="property-description property-rich-editor w-full min-h-[136px] px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm focus:outline-none focus:ring-2 focus:ring-moss/30"></div>
-                        <textarea id="prop-description" class="hidden" tabindex="-1" aria-hidden="true"></textarea>
+                        <textarea title="Editar descrição do imóvel" id="prop-description" class="hidden" tabindex="-1" aria-hidden="true"></textarea>
                         <div class="flex justify-between gap-2 text-[11px] text-charcoal/65"><span>Você pode colar textos formatados da IA (títulos, negrito e listas).</span><span id="prop-description-count" aria-live="polite">0 / 2000</span></div>
                     </div>
                     <div class="space-y-2.5" id="prop-r2-gallery">
                         <label for="prop-files" class="block text-xs font-bold text-moss">Fotos do imóvel (até 10 imagens)</label>
-                        <input type="file" id="prop-files" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" multiple
+                        <input title="Selecionar fotos do imóvel" type="file" id="prop-files" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" multiple
                             onchange="selectPropertyPhotos(event)"
                             class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                         <p id="prop-gallery-count" class="text-xs text-charcoal/65" aria-live="polite">0 de 10 fotos</p>
@@ -477,9 +477,9 @@
                         <p class="text-[11px] text-charcoal/65">Toque em “Definir capa” na foto desejada. Fotos novas serão otimizadas antes do envio.</p>
                     </div>
                     <div class="flex flex-wrap gap-2.5 pt-2">
-                        <button id="prop-save-btn" type="submit" class="flex-1 py-3.5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-sm">Salvar Imóvel</button>
-                        <button type="button" id="prop-delete-btn" onclick="deleteProperty()" class="hidden px-4 py-3.5 rounded-xl bg-red-50 text-red-700 font-semibold text-sm">Excluir</button>
-                        <button type="button" onclick="closeModal('property-modal')" class="px-4 py-3.5 rounded-xl bg-sand text-moss font-semibold text-sm">Cancelar</button>
+                        <button title="Salvar dados do imóvel" id="prop-save-btn" type="submit" class="crm-contrast-action flex-1">Salvar Imóvel</button>
+                        <button title="Excluir imóvel" type="button" id="prop-delete-btn" onclick="deleteProperty()" class="hidden px-4 py-3.5 rounded-xl bg-red-50 text-red-700 font-semibold text-sm">Excluir</button>
+                        <button title="Cancelar edição do imóvel" type="button" onclick="closeModal('property-modal')" class="crm-contrast-action">Cancelar</button>
                     </div>
                 </form>
             </div>
@@ -492,7 +492,7 @@
             <div class="bg-white w-full max-w-lg rounded-3xl border border-sand-border shadow-2xl p-5 sm:p-7">
                 <div class="flex items-center justify-between pb-3 border-b border-sand-border">
                     <h3 id="lead-modal-title" class="font-heading font-extrabold text-moss text-lg">Cadastrar Novo Lead</h3>
-                    <button onclick="closeModal('new-lead-modal')" class="p-2 rounded-xl bg-sand text-charcoal">
+                    <button title="Fechar formulário do lead" onclick="closeModal('new-lead-modal')" class="p-2 rounded-xl bg-sand text-charcoal">
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </div>
@@ -502,17 +502,17 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-bold text-moss mb-1">Nome do Cliente *</label>
-                            <input type="text" id="lead-name" required placeholder="Ex: Fernanda Oliveira" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                            <input title="Informar nome do lead" type="text" id="lead-name" required placeholder="Ex: Fernanda Oliveira" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-moss mb-1">WhatsApp / Telefone *</label>
-                            <input type="tel" id="lead-phone" required maxlength="16" inputmode="tel" placeholder="(24) 99999-9999" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                            <input title="Informar telefone do lead" type="tel" id="lead-phone" required maxlength="16" inputmode="tel" placeholder="(24) 99999-9999" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                         </div>
                     </div>
 
                     <div>
                         <label class="block text-xs font-bold text-moss mb-1">Categoria *</label>
-                        <select id="lead-category" onchange="syncLeadModalityOptions(); syncLeadPropertyBox()" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                        <select title="Selecionar categoria do lead" id="lead-category" onchange="syncLeadModalityOptions(); syncLeadPropertyBox()" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                             <option value="Interessado">Interessado (comprador / locatário)</option>
                             <option value="Captação">Captação (proprietário que quer anunciar)</option>
                         </select>
@@ -520,14 +520,14 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-bold text-moss mb-1">Modalidade *</label>
-                            <select id="lead-modality" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm font-semibold text-moss">
+                            <select title="Selecionar modalidade do lead" id="lead-modality" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm font-semibold text-moss">
                                 <option value="Compra">🏡 Compra</option>
                                 <option value="Aluguel">🔑 Aluguel</option>
                             </select>
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-moss mb-1">Etapa Inicial *</label>
-                            <select id="lead-stage" onchange="syncLeadPropertyBox()" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                            <select title="Selecionar etapa do lead" id="lead-stage" onchange="syncLeadPropertyBox()" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                                 <option value="Novo Lead">Novo Lead</option>
                                 <option value="Qualificação">Qualificação</option>
                                 <option value="Visita Agendada">Visita Agendada</option>
@@ -541,7 +541,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-bold text-moss mb-1">Temperatura *</label>
-                            <select id="lead-temp" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                            <select title="Selecionar temperatura do lead" id="lead-temp" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                                 <option value="Quente">🔥 Quente (Urgente)</option>
                                 <option value="Morno">☀️ Morno (Em pesquisa)</option>
                                 <option value="Frio">❄️ Frio (Longo prazo)</option>
@@ -549,14 +549,14 @@
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-moss mb-1">Valor Estimado (R$) *</label>
-                            <input type="text" id="lead-value" required inputmode="numeric" autocomplete="off" maxlength="13" placeholder="Ex: 650.000" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                            <input title="Informar valor de interesse" type="text" id="lead-value" required inputmode="numeric" autocomplete="off" maxlength="13" placeholder="Ex: 650.000" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                         </div>
                     </div>
 
                     <!-- Imóvel associado: qualquer etapa aberta (somente categoria Interessado) -->
                     <div id="lead-prop-box" class="hidden space-y-2.5 bg-sand/60 p-3.5 rounded-2xl border border-sand-border">
                         <label class="block text-xs font-bold text-moss">Imóvel associado ao atendimento</label>
-                        <select id="lead-prop-mode" onchange="syncLeadPropertyBox()" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sand-border text-sm">
+                        <select title="Selecionar tipo de vínculo com imóvel" id="lead-prop-mode" onchange="syncLeadPropertyBox()" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sand-border text-sm">
                             <option value="none">Nenhum imóvel associado</option>
                             <option value="internal">Imóvel do nosso portfólio (disponíveis ou em negociação)</option>
                             <option value="external">Imóvel de outra imobiliária (parceria)</option>
@@ -567,31 +567,31 @@
                             <p id="lead-prop-hint" class="hidden text-[11px] font-semibold text-amber-800">Em “Proposta Enviada” ou “Documentação/Crédito” o imóvel é reservado automaticamente.</p>
                         </div>
                         <div id="lead-prop-external" class="hidden">
-                            <input type="text" id="lead-prop-ext" maxlength="300" placeholder="Nome da imobiliária, código ou link do anúncio" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sand-border text-sm">
+                            <input title="Informar referência externa do imóvel" type="text" id="lead-prop-ext" maxlength="300" placeholder="Nome da imobiliária, código ou link do anúncio" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sand-border text-sm">
                         </div>
                     </div>
 
                     <div id="lead-property-field-wrapper">
                         <label class="block text-xs font-bold text-moss mb-1">Imóvel / Região de Interesse *</label>
-                        <input type="text" id="lead-property" list="property-options" onpointerdown="openFullDatalist(event)" onfocus="openFullDatalist(event)" oninput="commitDatalistEdit(event); onLeadPropertyInput()" onchange="onLeadPropertyInput()" onblur="restoreDatalistOnBlur(event)" maxlength="200" required placeholder="Selecione um imóvel disponível, reservado ou digite..." class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                        <input title="Buscar imóvel para vincular ao lead" type="text" id="lead-property" list="property-options" onpointerdown="openFullDatalist(event)" onfocus="openFullDatalist(event)" oninput="commitDatalistEdit(event); onLeadPropertyInput()" onchange="onLeadPropertyInput()" onblur="restoreDatalistOnBlur(event)" maxlength="200" required placeholder="Selecione um imóvel disponível, reservado ou digite..." class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                     </div>
 
                     <div>
                         <label class="block text-xs font-bold text-moss mb-1">Próximo follow-up (deixe vazio para não agendar)</label>
-                        <input type="date" id="lead-followup-date" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                        <input title="Escolher data do próximo retorno" type="date" id="lead-followup-date" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                     </div>
 
                     <div>
                         <label class="block text-xs font-bold text-moss mb-1">Nota Inicial do Atendimento</label>
-                        <textarea id="lead-note" rows="2" placeholder="Ex: Cliente possui entrada de R$ 200k e busca financiamento Caixa." class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></textarea>
+                        <textarea title="Escrever nota do lead" id="lead-note" rows="2" placeholder="Ex: Cliente possui entrada de R$ 200k e busca financiamento Caixa." class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></textarea>
                     </div>
 
                     <div class="flex gap-2.5 pt-2">
-                        <button type="submit" id="lead-submit-btn" class="flex-1 py-3.5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-sm">
+                        <button title="Salvar lead no funil" type="submit" id="lead-submit-btn" class="flex-1 py-3.5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-sm">
                             Salvar no Funil
                         </button>
-                        <button type="button" id="lead-delete-btn" onclick="deleteLead()" class="hidden px-4 py-3.5 rounded-xl bg-red-50 text-red-700 font-semibold text-sm">Excluir</button>
-                        <button type="button" onclick="closeModal('new-lead-modal')" class="px-4 py-3.5 rounded-xl bg-sand text-moss font-semibold text-sm">
+                        <button title="Excluir lead" type="button" id="lead-delete-btn" onclick="deleteLead()" class="hidden px-4 py-3.5 rounded-xl bg-red-50 text-red-700 font-semibold text-sm">Excluir</button>
+                        <button title="Cancelar edição do lead" type="button" onclick="closeModal('new-lead-modal')" class="px-4 py-3.5 rounded-xl bg-sand text-moss font-semibold text-sm">
                             Cancelar
                         </button>
                     </div>
@@ -609,7 +609,7 @@
                         <h3 class="font-heading font-extrabold text-moss text-lg">Fechar Lead</h3>
                         <p id="close-lead-title" class="text-xs text-charcoal/65 truncate"></p>
                     </div>
-                    <button type="button" onclick="closeModal('lead-close-modal')" class="p-2 rounded-xl bg-sand text-charcoal shrink-0">
+                    <button title="Fechar formulário de encerramento" type="button" onclick="closeModal('lead-close-modal')" class="p-2 rounded-xl bg-sand text-charcoal shrink-0">
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </div>
@@ -620,11 +620,11 @@
                         <label class="block text-xs font-bold text-moss mb-1">Resultado do Lead *</label>
                         <div class="grid grid-cols-2 gap-2">
                             <label class="cursor-pointer">
-                                <input type="radio" name="close-result" value="Ganho" required onchange="updateCloseHint()" class="peer sr-only">
+                                <input title="Marcar lead como ganho" type="radio" name="close-result" value="Ganho" required onchange="updateCloseHint()" class="peer sr-only">
                                 <span class="block text-center py-3 px-2 rounded-xl border border-sand-border bg-white text-moss text-sm font-bold transition-all peer-checked:bg-moss peer-checked:text-white peer-checked:border-moss">✅ Ganho<span class="block text-[11px] font-semibold opacity-80">Convertido</span></span>
                             </label>
                             <label class="cursor-pointer">
-                                <input type="radio" name="close-result" value="Perdido" onchange="updateCloseHint()" class="peer sr-only">
+                                <input title="Marcar lead como perdido" type="radio" name="close-result" value="Perdido" onchange="updateCloseHint()" class="peer sr-only">
                                 <span class="block text-center py-3 px-2 rounded-xl border border-sand-border bg-white text-terracotta text-sm font-bold transition-all peer-checked:bg-terracotta peer-checked:text-white peer-checked:border-terracotta">✖ Perdido<span class="block text-[11px] font-semibold opacity-80">Não convertido</span></span>
                             </label>
                         </div>
@@ -634,14 +634,14 @@
 
                     <div>
                         <label class="block text-xs font-bold text-moss mb-1">Observação sobre o Resultado *</label>
-                        <textarea id="close-note" rows="3" required minlength="3" maxlength="800" placeholder="Ex: Venda fechada por R$ 480 mil com financiamento Caixa. / Motivo da perda: cliente desistiu do financiamento." class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></textarea>
+                        <textarea title="Escrever observação de fechamento" id="close-note" rows="3" required minlength="3" maxlength="800" placeholder="Ex: Venda fechada por R$ 480 mil com financiamento Caixa. / Motivo da perda: cliente desistiu do financiamento." class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></textarea>
                     </div>
 
                     <div class="flex gap-2.5 pt-2">
-                        <button type="submit" id="close-submit-btn" class="flex-1 py-3.5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-sm disabled:opacity-60">
+                        <button title="Confirmar fechamento do lead" type="submit" id="close-submit-btn" class="flex-1 py-3.5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-sm disabled:opacity-60">
                             Confirmar Fechamento
                         </button>
-                        <button type="button" onclick="closeModal('lead-close-modal')" class="px-4 py-3.5 rounded-xl bg-sand text-moss font-semibold text-sm">
+                        <button title="Cancelar fechamento do lead" type="button" onclick="closeModal('lead-close-modal')" class="px-4 py-3.5 rounded-xl bg-sand text-moss font-semibold text-sm">
                             Cancelar
                         </button>
                     </div>
@@ -656,7 +656,7 @@
             <div class="bg-white w-full max-w-lg rounded-3xl border border-sand-border shadow-2xl p-5 sm:p-7">
                 <div class="flex items-center justify-between pb-3 border-b border-sand-border">
                     <h3 id="crc-modal-title" class="font-heading font-extrabold text-moss text-lg">Novo Contato no CRM</h3>
-                    <button onclick="closeModal('new-crc-modal')" class="p-2 rounded-xl bg-sand text-charcoal">
+                    <button title="Fechar formulário do cliente" onclick="closeModal('new-crc-modal')" class="p-2 rounded-xl bg-sand text-charcoal">
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </div>
@@ -665,17 +665,17 @@
                     <input type="hidden" id="crc-edit-id">
                     <div>
                         <label class="block text-xs font-bold text-moss mb-1">Nome Completo *</label>
-                        <input type="text" id="crc-name" required placeholder="Ex: Roberto Almeida" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                        <input title="Informar nome do cliente" type="text" id="crc-name" required placeholder="Ex: Roberto Almeida" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-bold text-moss mb-1">WhatsApp *</label>
-                            <input type="tel" id="crc-phone" required maxlength="16" inputmode="tel" placeholder="(24) 99999-9999" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                            <input title="Informar telefone do cliente" type="tel" id="crc-phone" required maxlength="16" inputmode="tel" placeholder="(24) 99999-9999" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-moss mb-1">Modalidade *</label>
-                            <select id="crc-modality" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm font-semibold text-moss">
+                            <select title="Selecionar modalidade do cliente" id="crc-modality" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm font-semibold text-moss">
                                 <option value="Compra">🏡 Compra</option>
                                 <option value="Venda">🏷️ Venda</option>
                                 <option value="Aluguel">🔑 Aluguel</option>
@@ -685,17 +685,17 @@
 
                     <div>
                         <label class="block text-xs font-bold text-moss mb-1">Bairros / Cidades de Interesse *</label>
-                        <input type="text" id="crc-regions" required placeholder="Ex: Campos Elíseos, Manejo" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                        <input title="Informar regiões de interesse" type="text" id="crc-regions" required placeholder="Ex: Campos Elíseos, Manejo" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-bold text-moss mb-1">Faixa de Orçamento / Valor</label>
-                            <input type="text" id="crc-budget" placeholder="Ex: Até R$ 750.000" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                            <input title="Informar orçamento do cliente" type="text" id="crc-budget" placeholder="Ex: Até R$ 750.000" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-moss mb-1">Aniversariante deste mês?</label>
-                            <select id="crc-birthday" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                            <select title="Selecionar mês de aniversário" id="crc-birthday" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                                 <option value="false">Não</option>
                                 <option value="true">Sim (Destacar no CRM)</option>
                             </select>
@@ -704,20 +704,20 @@
 
                     <div>
                         <label class="block text-xs font-bold text-moss mb-1">Preferências Detalhadas *</label>
-                        <textarea id="crc-preferences" rows="2" required placeholder="Ex: Busca apartamento 3 quartos com varanda gourmet e 2 vagas cobertas, sol da manhã." class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></textarea>
+                        <textarea title="Informar preferências do cliente" id="crc-preferences" rows="2" required placeholder="Ex: Busca apartamento 3 quartos com varanda gourmet e 2 vagas cobertas, sol da manhã." class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm"></textarea>
                     </div>
 
                     <div>
                         <label class="block text-xs font-bold text-moss mb-1">Próxima Ação Agendada *</label>
-                        <input type="text" id="crc-next-action" required placeholder="Ex: Enviar novas captações do Manejo na sexta-feira" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                        <input title="Informar próxima ação agendada" type="text" id="crc-next-action" required placeholder="Ex: Enviar novas captações do Manejo na sexta-feira" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                     </div>
 
                     <div class="flex gap-2.5 pt-2">
-                        <button type="submit" class="flex-1 py-3.5 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-sm">
+                        <button title="Salvar cliente no CRM" type="submit" class="flex-1 py-3.5 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-sm">
                             Salvar no CRM
                         </button>
-                        <button type="button" id="crc-delete-btn" onclick="deleteClient()" class="hidden px-4 py-3.5 rounded-xl bg-red-50 text-red-700 font-semibold text-sm">Excluir</button>
-                        <button type="button" onclick="closeModal('new-crc-modal')" class="px-4 py-3.5 rounded-xl bg-sand text-moss font-semibold text-sm">
+                        <button title="Excluir cliente" type="button" id="crc-delete-btn" onclick="deleteClient()" class="hidden px-4 py-3.5 rounded-xl bg-red-50 text-red-700 font-semibold text-sm">Excluir</button>
+                        <button title="Cancelar edição do cliente" type="button" onclick="closeModal('new-crc-modal')" class="px-4 py-3.5 rounded-xl bg-sand text-moss font-semibold text-sm">
                             Cancelar
                         </button>
                     </div>
@@ -730,31 +730,37 @@
     <div id="toast" class="fixed top-20 right-4 z-50 hidden max-w-xs sm:max-w-sm bg-moss text-white px-4 py-3 rounded-2xl shadow-xl border border-white/15 flex items-center gap-2.5">
         <i id="toast-icon" data-lucide="check-circle-2" class="w-5 h-5 text-whatsapp shrink-0"></i>
         <p id="toast-msg" class="text-xs font-medium flex-1"></p>
-        <button id="toast-action" type="button" class="hidden shrink-0 px-2.5 py-1.5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-[11px]"></button>
+        <button title="Executar ação da notificação" id="toast-action" type="button" class="hidden shrink-0 px-2.5 py-1.5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-[11px]"></button>
     </div>
 
     <!-- ==================== JAVASCRIPT LOGIC ==================== -->
     <script src="/js/property-description.js?v=4.3.1"></script>
     <script src="/js/crm-input-masks.js?v=4.5.3"></script>
-    <script src="/js/crm-core.js?v=4.11.4"></script>
-    <script src="/js/crm-navigation.js?v=4.11.4"></script>
-    <script src="/js/crm-funnel.js?v=4.11.4"></script>
-    <script src="/js/crm-lead-detail.js?v=4.11.4"></script>
-    <script src="/js/crm-lead-actions.js?v=4.11.4"></script>
-    <script src="/js/crm-clients.js?v=4.11.4"></script>
-    <script src="/js/crm-properties.js?v=4.5.3-hf1"></script>
+    <script src="/js/crm-core.js?v=4.11.9"></script>
+    <script src="/js/crm-navigation.js?v=4.11.9"></script>
+    <script src="/js/crm-funnel.js?v=4.11.9"></script>
+    <script src="/js/crm-lead-detail.js?v=4.11.9"></script>
+    <script src="/js/crm-lead-actions.js?v=4.11.9"></script>
+    <script src="/js/crm-clients.js?v=4.11.9"></script>
+    <script src="/js/crm-properties.js?v=4.11.9-footer"></script>
     <script src="/js/crm-social-card.js?v=4.5.3"></script>
-    <script src="/js/crm-lifecycle.js?v=4.11.4"></script>
+    <script src="/js/crm-lifecycle.js?v=4.11.9"></script>
     <section id="crm-print" hidden></section>
     <dialog id="meu-dia-sheet" aria-labelledby="meu-dia-sheet-title">
         <form id="meu-dia-sheet-form">
-            <header><h2 id="meu-dia-sheet-title"></h2><button type="button" class="crm-action" data-meu-dia-close>Fechar</button></header>
+            <header><h2 id="meu-dia-sheet-title"></h2><button title="Fechar registro de atividade" type="button" class="crm-action" data-meu-dia-close>Fechar</button></header>
             <div id="meu-dia-sheet-fields"></div>
             <p id="meu-dia-sheet-error" role="alert"></p>
-            <button class="crm-action crm-action-primary" type="submit">Confirmar</button>
+            <footer class="meu-dia-sheet-actions">
+                <button title="Confirmar registro de atividade" class="crm-action crm-action-primary" type="submit">Confirmar</button>
+                <div id="meu-dia-contact-actions" hidden>
+                    <a class="crm-contact-button crm-phone-action" aria-label="Ligar para o contato" title="Ligar para o contato" aria-disabled="true"><i data-lucide="phone" aria-hidden="true"></i></a>
+                    <a class="crm-contact-button crm-whatsapp-action" aria-label="Abrir conversa no WhatsApp" title="Abrir conversa no WhatsApp" target="_blank" rel="noopener noreferrer"><i data-lucide="message-circle" aria-hidden="true"></i></a>
+                </div>
+            </footer>
         </form>
     </dialog>
-    <script src="/app/meu-dia.js?v=4.11.4"></script>
-    <script src="/app/hub.js?v=4.11.4"></script>
+    <script src="/app/meu-dia.js?v=4.11.9"></script>
+    <script src="/app/hub.js?v=4.11.9"></script>
 </body>
 </html>

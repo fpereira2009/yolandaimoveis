@@ -29,15 +29,15 @@
                         <p class="font-heading font-extrabold text-terracotta">${formatBRL(p.price)}${p.purpose === 'Alugar' ? '/mês' : ''}</p>
                         <p class="text-[11px] text-charcoal/60">${p.bedrooms} qts • ${p.bathrooms} banh. • ${p.parking} vagas • ${p.area_m2} m²</p>
                     </div>
-                    <div class="p-3 border-t border-sand-border flex items-center gap-2">
-                        <select onchange="changePropStatus('${esc(p.code)}', this.value)" class="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-sand/70 border border-sand-border text-xs font-semibold text-moss">
+                    <div class="crm-property-actions p-3 border-t border-sand-border">
+                        <select title="Alterar status do imóvel" onchange="changePropStatus('${esc(p.code)}', this.value)" class="crm-contrast-action crm-property-status">
                             ${PROP_STATUS.map(o => `<option${o === p.status ? ' selected' : ''}>${o}</option>`).join('')}
                         </select>
-                        <button type="button" onclick="downloadPropertySocialCard('${esc(p.code)}', this)" title="Baixar card para Instagram / Facebook" class="px-3 py-2 rounded-xl bg-terracotta-soft hover:bg-terracotta text-terracotta hover:text-white font-heading font-bold text-xs inline-flex items-center gap-1.5 shrink-0 transition-colors">
+                        <button type="button" onclick="downloadPropertySocialCard('${esc(p.code)}', this)" title="Baixar card para Instagram / Facebook" class="crm-contrast-action crm-property-save-card">
                             <i data-lucide="image-down" class="w-3.5 h-3.5"></i>
                             <span>Salvar Card</span>
                         </button>
-                        <button type="button" onclick="openEditProperty('${esc(p.code)}')" class="px-3.5 py-2 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-xs shrink-0 transition-colors">Editar</button>
+                        <button type="button" title="Editar imóvel" aria-label="Editar imóvel" onclick="openEditProperty('${esc(p.code)}')" class="crm-contrast-action crm-icon-action"><i data-lucide="pencil" aria-hidden="true" class="w-4 h-4"></i></button>
                     </div>
                 </article>`;
             }).join('')
@@ -94,10 +94,10 @@
                 return `<div class="rounded-xl border ${selected ? 'border-terracotta ring-2 ring-terracotta/40' : 'border-sand-border'} overflow-hidden bg-sand/60">
                   <img src="${esc(item.url)}" class="w-full aspect-[4/3] object-cover" alt="Foto do imóvel">
                   <div class="p-2 space-y-1.5">
-                    <button type="button" onclick="setPropertyCover('${item.type}', ${item.id})"
+                    <button type="button" title="Definir foto como capa do imóvel" onclick="setPropertyCover('${item.type}', ${item.id})"
                        class="w-full text-[11px] font-bold px-2 py-1.5 rounded-lg ${selected ? 'bg-terracotta text-white' : 'bg-white text-moss border border-sand-border'}">
                        ${selected ? '★ Capa selecionada' : 'Definir capa'}</button>
-                    <button type="button" onclick="${action}" class="w-full text-[11px] text-red-700 font-semibold py-1">Remover foto</button>
+                    <button type="button" onclick="${action}" title="Remover foto do imóvel" class="w-full text-[11px] text-red-700 font-semibold py-1">Remover foto</button>
                   </div>
                 </div>`;
             }).join('');

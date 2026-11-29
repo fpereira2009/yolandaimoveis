@@ -52,9 +52,6 @@
     const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const num = value => Number.isFinite(value) ? format.format(value) : '—';
     const metric = (source,key) => source ? (source[key] ?? 0) : null;
-    const mini = (rows, firstOverdue=false) => '<div class="crm-mini-grid">'+rows.map(([name,value,detail],i)=>
-        '<div'+(i===0&&firstOverdue?' class="crm-overdue"':'')+'><span>'+escape(name)+'</span><strong>'+num(value)+'</strong>'+
-        (detail?'<small>'+escape(detail)+'</small>':'')+'</div>').join('')+'</div>';
     const list = items => items?.length ? '<ul>'+items.map(html=>'<li>'+html+'</li>').join('')+'</ul>' : '<p>'+ (items?'Sem registros.':'Indicador indisponível.')+'</p>';
     function rank(rows, key) {
         if (!rows) return null;
@@ -94,7 +91,6 @@
         const ga = report.ga4 && (report.ga4Status!=='demo' && report.crm.propertyContacts
             ? {...report.ga4,propertyContacts:report.crm.propertyContacts} : report.ga4);
         const pending = report.crm.pending ?? [];
-        const commercial = report.crm.commercial ?? {};
         const listings = listingRows(ga);
         const reviews = positive(listings).filter(row=>row.review);
         const gaps = positive(ga?.noResults).map(row=>({...row,small:row.count<10}));
@@ -102,7 +98,7 @@
         const contacts = metric(ga?.events,'lead_whatsapp');
         const previous = metric(ga?.previous,'lead_whatsapp');
         const change = contacts!=null && previous!=null ? contacts-previous : null;
-        return {ga,pending,commercial,listings,reviews,gaps,recurrent,summary:[
+        return {ga,pending,listings,reviews,gaps,recurrent,summary:[
             contacts===null ? 'Contatos registrados indisponíveis para o período.' :
                 num(contacts)+' contatos registrados'+(change===null?'': ' ('+(change>0?'+':'')+num(change)+' vs. período anterior)')+'.',
             listings===null || ga?.propertyContacts==null ? 'Dados de revisão de anúncios indisponíveis.' : num(reviews.length)+' anúncio(s) com muitas visualizações e baixa taxa de contato.',
@@ -115,7 +111,7 @@
     const badge = (state,general=false) => '<span class="crm-signal crm-signal-'+state+'">'+
         (general?colors[state]+' · ':'')+signals[state]+'</span>';
     function blockStates(model, split='') {
-        const {ga,pending,commercial,listings,reviews,gaps,recurrent}=model;
+        const {ga,pending,listings,reviews,gaps,recurrent}=model;
         const contacts=metric(ga?.events,'lead_whatsapp'), previous=metric(ga?.previous,'lead_whatsapp');
         const errors=metric(ga?.events,'lead_error');
         const actionableGaps=recurrent.filter(row=>!row.small).length;
@@ -123,7 +119,6 @@
             today:signal(pending.length>=3,pending.length>0||reviews.length>0||gaps.length>0),
             journey:signal(contacts===0&&previous>0,contacts===null||previous===null||contacts<previous),
             funnel:signal(errors>=3,errors>0||!(split?ga?.segmented?.[split]:ga?.events)),
-            commercial:signal(commercial.newCount>=3,commercial.newCount>0||!commercial.responseSample),
             demand:signal(actionableGaps>=3,!ga?.demand?.length||recurrent.length>0),
             listings:signal(reviews.length>=3,reviews.length>0||!listings||!ga?.propertyContacts),
             capture:signal(actionableGaps>=3,recurrent.length>0||ga?.noResults==null)
@@ -193,12 +188,15 @@
         const errors=metric(ga?.events,'lead_error');
         return '<p'+(errors>0?' class="crm-funnel-error"':'')+'>Erros de contato: '+num(errors)+'</p>';
     };
-    const journeyCards = (ga, withDelta=false) => journey(ga).map(([label,value,caption,prior])=>
-        '<div><span>'+label+'</span><strong>'+num(value)+'</strong><small>'+caption+
-        (withDelta?' · Δ '+delta(value,prior):'')+'</small></div>').join('');
+    const journeyCards = ga => journey(ga).map(([label,value,caption,prior])=>{
+        const change=delta(value,prior);
+        return '<div><span>'+label+'</span><strong>'+num(value)+'</strong><small>'+caption+'</small>'+
+            '<small class="crm-journey-delta">Δ '+change+(change==='—'?'':' que o período anterior')+'</small></div>';
+    }).join('');
 ﻿    const detailPercent = (value,base) => base>0 && Number.isFinite(value)
         ? new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1}).format(value/base) : '—';
-    const todayButton = (kind,id,content) => '<button type="button" class="crm-today-card crm-today-link" data-web-action="'+kind+
+    const todayButton = (kind,id,content) => '<button type="button" title="'+
+        (kind==='lead'?'Abrir detalhes do lead':'Abrir anúncio para revisão')+'" class="crm-today-card crm-today-link" data-web-action="'+kind+
         '" data-web-value="'+escape(id)+'">'+content+'</button>';
     function todayList(model, printing=false) {
         const group = (label,rows,render,fallback) => {
@@ -243,7 +241,7 @@
     }
     function renderReport() {
         const model = dashboard(report);
-        const {ga,commercial,listings,gaps,summary} = model;
+        const {ga,listings,gaps,summary} = model;
         const blocks = blockStates(model);
         const demand = demandRows(ga);
         const totals = new Map(rank(demand,'purpose'));
@@ -252,21 +250,17 @@
             '<p>Semáforo geral definido pelo pior estado entre os blocos abaixo</p></div>'+
             '<p id="crm-web-general" aria-live="polite"></p></header>'+list(summary.map(escape))+'</section>'+
             panel('Para hoje',blocks.today,todayList(model),true)+
-            panel('Jornada do Cliente',blocks.journey,'<div class="crm-print-kpis crm-web-kpis">'+journeyCards(ga,true)+'</div>'+
+            panel('Jornada do Cliente',blocks.journey,'<div class="crm-print-kpis crm-web-kpis">'+journeyCards(ga)+'</div>'+
                 '<p class="crm-note">Δ compara períodos consecutivos de mesma duração. Sem base de comparação, aparece “—”.</p>',true)+
             '<div class="crm-conversion-grid">'+
             panel('Funil de Conversão &amp; Perdas',null,'<span id="crm-web-funnel-status"></span><div class="crm-report-toolbar">'+
-                '<label for="crm-web-purpose">Finalidade</label><select class="crm-action" id="crm-web-purpose"><option value="">Todos</option>'+
+                '<label for="crm-web-purpose">Finalidade</label><select class="crm-action" id="crm-web-purpose" title="Filtrar o funil por finalidade"><option value="">Todos</option>'+
                 '<option value="Comprar">Venda</option><option value="Alugar">Locação</option></select></div>'+
                 '<div id="crm-web-funnel-data" class="crm-funnel-data"></div>')+
             '<div class="crm-conversion-side"><aside class="crm-share-panel bg-white p-3.5 rounded-2xl border border-sand-border shadow-card">'+
                 '<h2>'+shareTitle+'</h2><p class="crm-note">Fora do funil linear</p>'+
                 '<div><small>Evento property_share</small><strong class="crm-share-count">'+
-                num(metric(ga?.events,'property_share'))+'</strong></div><p class="crm-note">'+shareDescription+'</p></aside>'+
-            panel('Status no Funil / CRM',blocks.commercial,'<div class="crm-status-grid">'+
-                mini([['Novo',commercial.newCount],['Retornado',commercial.returned],['Visita',commercial.visits],['Proposta',commercial.proposals]])+'</div>'+
-                '<p>Tempo médio até a primeira nota: <strong>'+minutes(commercial.responseMinutes)+'</strong> · '+num(commercial.responseSample)+' registro(s)</p>'+
-                '<p class="crm-note">Cartões de origem Site, pelo status atual. Retornado inclui Qualificação ou primeira nota registrada.</p>')+'</div></div>'+
+                num(metric(ga?.events,'property_share'))+'</strong></div><p class="crm-note">'+shareDescription+'</p></aside></div></div>'+
             '<div class="crm-insights-grid">'+
             panel('Demanda Imobiliária',blocks.demand,purposeLegend+
                 chart(rank(demand,'location')?.slice(0,5))+'<p>Tipo '+escape(demandTop(demand,'type'))+' · Quartos '+
@@ -340,7 +334,7 @@
     }
     function executiveReport(report) {
         const model=dashboard(report);
-        const {ga,listings,gaps,summary,commercial}=model;
+        const {ga,listings,gaps,summary}=model;
         const demand=demandRows(ga);
         const purposes=new Map(rank(demand,'purpose'));
         const sale=purposes.get('Comprar')??0, rent=purposes.get('Alugar')??0;
@@ -353,7 +347,7 @@
             '<h1 id="crm-print-title">Relatório de Inteligência Imobiliária</h1><p>'+date(report.start)+' a '+date(report.end)+' · '+source+'</p></header>'+
             section('Resumo da Semana',list(summary.map(escape))+'<p>Semáforo Geral '+badge(generalState(blockStates(model)),true)+'</p>')+
             section('Para hoje',todayList(model,true))+
-            section('Jornada do Cliente','<div class="crm-print-kpis">'+journeyCards(ga,true)+'</div>')+
+            section('Jornada do Cliente','<div class="crm-print-kpis">'+journeyCards(ga)+'</div>')+
             section('Funil de Conversão &amp; Perdas',chart(funnelRows(ga?.events),true)+
                 '<p class="crm-print-profile">'+escape(funnelLoss(ga?.events))+'</p>'+
                 '<p><strong>'+escape(endToEnd(ga?.events))+'</strong></p>'+
@@ -361,20 +355,16 @@
                 '<p class="crm-note">Cliques em telefone e origem de tráfego: coleta futura.</p>')+
             section(shareTitle,'<p class="crm-note">Fora do funil linear</p><p>Evento property_share · '+
                 num(metric(ga?.events,'property_share'))+'</p><p>'+shareDescription+'</p>')+
-            section('Status no Funil / CRM',mini([['Novo',commercial.newCount],['Retornado',commercial.returned],
-                ['Visita',commercial.visits],['Proposta',commercial.proposals]])+
-                '<p>Tempo médio até a primeira nota: '+minutes(commercial.responseMinutes)+' · '+num(commercial.responseSample)+' registro(s)</p>'+
-                '<p class="crm-note">Cartões de origem Site, pelo status atual. Retornado inclui Qualificação ou primeira nota registrada.</p>')+
             section('Demanda Imobiliária',chart(rank(demand,'location'))+
                 '<p class="crm-print-profile">Tipo '+escape(demandTop(demand,'type'))+' · Quartos '+escape(demandTop(demand,'bedrooms'))+
                 ' · Venda '+percent(sale,sale+rent)+' · Locação '+percent(rent,sale+rent)+'</p>'+purposeLegend)+
             section('Eficiência da Vitrine',purposeLegend+responsiveTable(listingColumns,listingTableRows(listings),'Anúncios da vitrine',true))+
             section('Oportunidades de Captação',purposeLegend+responsiveTable(captureColumns,
                 captureTableRows(ga?.noResults==null?null:gaps),'Perfis de captação'))+
-            '<section><details open><summary><strong>Glossário dos Indicadores</strong></summary><dl class="crm-glossary">'+
+            '<section><details open><summary title="Abrir ou fechar glossário dos indicadores"><strong>Glossário dos Indicadores</strong></summary><dl class="crm-glossary">'+
             document.getElementById('crm-glossary').innerHTML+'</dl></details></section>'+
-            '<div class="crm-print-actions no-print"><button type="button" class="crm-action" id="crm-print-confirm">Imprimir / Salvar PDF</button> '+
-            '<button type="button" class="crm-action" id="crm-print-close">Voltar</button></div></article>';
+            '<div class="crm-print-actions no-print"><button type="button" class="crm-action" id="crm-print-confirm" title="Imprimir ou salvar relatório em PDF">Imprimir / Salvar PDF</button> '+
+            '<button type="button" class="crm-action" id="crm-print-close" title="Voltar à Inteligência Web">Voltar</button></div></article>';
     }
     pdf.addEventListener('click',()=>{
         if(!report)return;

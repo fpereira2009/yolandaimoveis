@@ -26,8 +26,8 @@
                                 <span class="hidden sm:inline">Ver no CRM</span>
                             </button>
                         ` : ''}
-                        <button onclick="openEditLead('${esc(lead.id)}')" title="Editar lead" class="p-2 rounded-xl bg-sand text-moss"><i data-lucide="pencil" class="w-5 h-5"></i></button>
-                        <button onclick="closeModal('lead-detail-modal')" class="p-2 rounded-xl bg-sand text-charcoal">
+                        <button onclick="openEditLead('${esc(lead.id)}')" title="Editar lead" aria-label="Editar lead" class="crm-contrast-action"><i data-lucide="pencil" class="w-5 h-5" aria-hidden="true"></i></button>
+                        <button title="Fechar detalhes do lead" onclick="closeModal('lead-detail-modal')" class="p-2 rounded-xl bg-sand text-charcoal">
                             <i data-lucide="x" class="w-5 h-5"></i>
                         </button>
                     </div>
@@ -51,7 +51,7 @@
                     </div>` : `
                     <div class="space-y-2">
                         <label for="detail-prop-mode" class="block text-xs font-heading font-bold text-moss">Imóvel associado ao atendimento</label>
-                        <select id="detail-prop-mode" onchange="syncDetailPropertyBox()" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sand-border text-xs sm:text-sm">
+                        <select title="Selecionar tipo de vínculo com imóvel" id="detail-prop-mode" onchange="syncDetailPropertyBox()" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sand-border text-xs sm:text-sm">
                             <option value="none" ${!lead.propertyId && !lead.externalProperty ? 'selected' : ''}>Nenhum imóvel associado</option>
                             <option value="internal" ${lead.propertyId ? 'selected' : ''}>Imóvel do nosso portfólio (disponíveis ou em negociação)</option>
                             <option value="external" ${lead.externalProperty ? 'selected' : ''}>Imóvel de outra imobiliária (parceria)</option>
@@ -62,22 +62,22 @@
                             <p class="text-[11px] font-semibold text-amber-800">Em “Proposta Enviada” ou “Documentação/Crédito” o imóvel é reservado automaticamente.</p>
                         </div>
                         <div id="detail-prop-external" class="${lead.externalProperty ? '' : 'hidden'}">
-                            <input type="text" id="detail-prop-ext" maxlength="300" value="${esc(lead.externalPropertyRef || '')}" placeholder="Nome da imobiliária, código ou link do anúncio" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sand-border text-xs sm:text-sm">
+                            <input type="text" id="detail-prop-ext" title="Informar referência externa do imóvel" maxlength="300" value="${esc(lead.externalPropertyRef || '')}" placeholder="Nome da imobiliária, código ou link do anúncio" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sand-border text-xs sm:text-sm">
                         </div>
                     </div>`}
                     <div class="space-y-1.5">
                         <label for="detail-property" class="block text-xs font-heading font-bold text-moss">Imóvel / Região de Interesse *</label>
                         <div class="flex flex-col sm:flex-row gap-2">
-                            <input type="text" id="detail-property" list="detail-property-options" onpointerdown="openFullDatalist(event)" onfocus="openFullDatalist(event)" oninput="commitDatalistEdit(event); onDetailPropertyInput('${esc(lead.id)}')" onchange="onDetailPropertyInput('${esc(lead.id)}')" onblur="restoreDatalistOnBlur(event)" required maxlength="200" value="${esc(lead.property || '')}" placeholder="Selecione um imóvel disponível, reservado ou digite..."
+                            <input type="text" id="detail-property" title="Buscar imóvel para vincular ao lead" list="detail-property-options" onpointerdown="openFullDatalist(event)" onfocus="openFullDatalist(event)" oninput="commitDatalistEdit(event); onDetailPropertyInput('${esc(lead.id)}')" onchange="onDetailPropertyInput('${esc(lead.id)}')" onblur="restoreDatalistOnBlur(event)" required maxlength="200" value="${esc(lead.property || '')}" placeholder="Selecione um imóvel disponível, reservado ou digite..."
                                    class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-white border border-sand-border text-xs sm:text-sm focus:outline-none focus:border-moss">
-                            <button type="submit" class="px-4 py-2.5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-xs shrink-0">Associar imóvel</button>
+                            <button type="submit" title="Associar imóvel ao lead" class="px-4 py-2.5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-xs shrink-0">Associar imóvel</button>
                         </div>
                         <datalist id="detail-property-options">
                             ${lead.category === 'Captação' ? '' : crmProps.filter(p => isLinkableProperty(p, lead.propertyId)).map(p => `<option value="${esc(p.code + ' - ' + p.title)}"></option>`).join('')}
                         </datalist>
                         ${lead.category !== 'Captação' ? `
                         <div class="flex justify-end">
-                            <button id="detail-clear-association" type="button" onclick="clearLeadAssociation('${esc(lead.id)}')" class="px-3.5 py-2 rounded-xl bg-white border border-sand-border text-terracotta hover:bg-sand font-heading font-bold text-xs inline-flex items-center justify-center gap-2 transition-colors">
+                            <button id="detail-clear-association" title="Remover vínculo com imóvel" type="button" onclick="clearLeadAssociation('${esc(lead.id)}')" class="px-3.5 py-2 rounded-xl bg-white border border-sand-border text-terracotta hover:bg-sand font-heading font-bold text-xs inline-flex items-center justify-center gap-2 transition-colors">
                                 <i data-lucide="unlink" class="w-4 h-4" aria-hidden="true"></i>
                                 <span>Limpar associação</span>
                             </button>
@@ -90,7 +90,7 @@
                     <label class="block text-xs font-heading font-bold text-moss">Mover Etapa no Funil (Toque para alterar):</label>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                         ${STAGES.map(st => `
-                            <button onclick="moveLeadStage('${esc(lead.id)}', '${st}')"
+                            <button title="Mover lead para ${esc(st)}" onclick="moveLeadStage('${esc(lead.id)}', '${st}')"
                                     class="py-2.5 px-3 rounded-xl text-xs font-bold border text-left transition-all ${lead.stage === st ? 'bg-moss text-white border-moss' : 'bg-white text-charcoal/80 border-sand-border hover:border-moss'}">
                                 ${lead.stage === st ? '✓ ' : ''}${st}
                             </button>
@@ -101,13 +101,12 @@
                 <!-- Ações de contato rápido -->
                 <div class="flex items-center gap-2.5">
                     <a href="${esc(getLeadWhatsAppUrl(lead))}" target="_blank" rel="noopener noreferrer"
-                       aria-label="Chamar no WhatsApp" title="Chamar ${esc(lead.name)} no WhatsApp"
-                       class="flex-1 min-w-0 py-3.5 rounded-xl bg-whatsapp text-white font-heading font-bold text-sm flex items-center justify-center gap-2">
+                       aria-label="Abrir conversa no WhatsApp" title="Abrir conversa no WhatsApp"
+                       class="crm-contact-button crm-whatsapp-action">
                         <i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>
-                        <span>Chamar no WhatsApp</span>
                     </a>
-                    <a href="tel:+${esc(normPhone(lead.phone))}" aria-label="Ligar para ${esc(lead.name)}" title="Ligar para ${esc(lead.name)}"
-                       class="sm:hidden shrink-0 w-12 py-3.5 rounded-xl bg-sand text-moss inline-flex items-center justify-center">
+                    <a href="tel:+${esc(normPhone(lead.phone))}" aria-label="Ligar para o contato" title="Ligar para o contato"
+                       class="crm-contact-button crm-phone-action">
                         <i data-lucide="phone" class="w-5 h-5" aria-hidden="true"></i>
                     </a>
                 </div>
@@ -119,17 +118,17 @@
                             <span class="text-xs font-heading font-bold text-moss">Próximo follow-up:</span>
                             <p class="text-[11px] text-charcoal/60">${lead.stage === 'Fechado' ? 'Lead fechado: sem follow-up.' : 'Muda para amanhã a cada nota ou etapa; altere abaixo.'}</p>
                         </div>
-                        <input type="date" id="detail-followup" value="${esc(lead.followupAt || '')}" ${lead.stage === 'Fechado' ? 'disabled' : ''}
+                        <input type="date" id="detail-followup" title="Escolher data do próximo retorno" value="${esc(lead.followupAt || '')}" ${lead.stage === 'Fechado' ? 'disabled' : ''}
                                onchange="saveLeadFollowup('${esc(lead.id)}', this.value)"
                                class="shrink-0 px-3 py-2 rounded-xl bg-white border ${lead.followupStatus === 'Atrasado' ? 'border-red-400 text-red-700' : 'border-sand-border text-moss'} text-xs font-semibold focus:outline-none focus:border-moss disabled:opacity-50">
                     </div>
                     ${lead.stage !== 'Fechado' ? `
                     <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-sand-border/80">
-                        <button type="button" onclick="saveLeadFollowup('${esc(lead.id)}', '${todayBR()}')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-moss hover:text-white border border-sand-border text-moss text-[11px] font-bold transition-colors">Hoje</button>
-                        <button type="button" onclick="saveLeadFollowup('${esc(lead.id)}', '${tomorrowBR()}')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-moss hover:text-white border border-sand-border text-moss text-[11px] font-bold transition-colors">Amanhã</button>
-                        <button type="button" onclick="saveLeadFollowup('${esc(lead.id)}', '${addDaysBR(3)}')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-moss hover:text-white border border-sand-border text-moss text-[11px] font-bold transition-colors">+3 dias</button>
-                        <button type="button" onclick="saveLeadFollowup('${esc(lead.id)}', '${addDaysBR(7)}')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-moss hover:text-white border border-sand-border text-moss text-[11px] font-bold transition-colors">+7 dias</button>
-                        <button type="button" onclick="saveLeadFollowup('${esc(lead.id)}', '')" class="ml-auto px-2.5 py-1.5 rounded-lg bg-white hover:bg-red-50 border border-sand-border text-charcoal/65 hover:text-red-700 text-[11px] font-semibold transition-colors">Limpar</button>
+                        <button type="button" onclick="saveLeadFollowup('${esc(lead.id)}', '${todayBR()}')" title="Reagendar contato para hoje" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-moss hover:text-white border border-sand-border text-moss text-[11px] font-bold transition-colors">Hoje</button>
+                        <button type="button" onclick="saveLeadFollowup('${esc(lead.id)}', '${tomorrowBR()}')" title="Reagendar contato para amanhã" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-moss hover:text-white border border-sand-border text-moss text-[11px] font-bold transition-colors">Amanhã</button>
+                        <button type="button" onclick="saveLeadFollowup('${esc(lead.id)}', '${addDaysBR(3)}')" title="Reagendar contato em três dias" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-moss hover:text-white border border-sand-border text-moss text-[11px] font-bold transition-colors">+3 dias</button>
+                        <button type="button" onclick="saveLeadFollowup('${esc(lead.id)}', '${addDaysBR(7)}')" title="Reagendar contato em sete dias" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-moss hover:text-white border border-sand-border text-moss text-[11px] font-bold transition-colors">+7 dias</button>
+                        <button type="button" onclick="saveLeadFollowup('${esc(lead.id)}', '')" title="Limpar data do próximo retorno" class="ml-auto px-2.5 py-1.5 rounded-lg bg-white hover:bg-red-50 border border-sand-border text-charcoal/65 hover:text-red-700 text-[11px] font-semibold transition-colors">Limpar</button>
                     </div>` : ''}
                 </div>
 
@@ -137,9 +136,9 @@
                 <form onsubmit="addLeadNote(event, '${esc(lead.id)}')" class="space-y-2">
                     <label class="block text-xs font-heading font-bold text-moss">Registrar Nova Interação / Follow-up:</label>
                     <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="text" id="new-note-text" required placeholder="Ex: Cliente retornou ligação, visita confirmada..."
+                        <input type="text" id="new-note-text" title="Escrever nota de atendimento" required placeholder="Ex: Cliente retornou ligação, visita confirmada..."
                                class="flex-1 px-3.5 py-2.5 rounded-xl bg-sand/60 border border-sand-border text-xs sm:text-sm focus:outline-none focus:border-moss">
-                        <button type="submit" class="px-4 py-2.5 rounded-xl bg-terracotta text-white font-heading font-bold text-xs shrink-0">
+                        <button type="submit" title="Salvar nota de atendimento" class="crm-contrast-action shrink-0">
                             Salvar Nota
                         </button>
                     </div>
@@ -169,7 +168,7 @@
                 <!-- Ação final do atendimento: o X no cabeçalho fecha a janela -->
                 ${lead.stage !== 'Fechado' ? `
                 <div class="pt-2">
-                    <button type="button"
+                    <button type="button" title="Encerrar lead como ganho ou perdido"
                         onclick="openCloseLead('${esc(lead.id)}')"
                         class="w-full py-3 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors">
 
