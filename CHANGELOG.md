@@ -7,6 +7,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 Nenhuma alteração pendente registrada.
 
+## [4.11.3]
+
+- Padroniza a troca JWT por token OAuth2 do GA4 e distingue recusas HTTP de falhas de rede com diagnóstico sanitizado.
+
 ## [4.11.2]
 
 - Normaliza as credenciais do GA4, isola falhas de dimensões opcionais e exibe diagnóstico sanitizado de OAuth2 e dos relatórios nativos.
