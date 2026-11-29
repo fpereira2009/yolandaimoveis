@@ -136,6 +136,15 @@ test('PDF executivo segue a jornada, tem gráficos e tabelas e mantém a instala
   sample.ga4.noResults=[];
   await window.loadCrmReport();
   assert.match(element('crm-web-general').innerHTML,/Verde · Saudável/);
+  sample.ga4Status='unavailable';
+  sample.ga4=null;
+  sample.ga4Diagnostic={stage:'runReport',httpStatus:403,code:'PERMISSION_DENIED'};
+  await window.loadCrmReport();
+  assert.match(element('crm-report-status').textContent,/GA4 indisponível \(HTTP 403 · PERMISSION_DENIED\)/);
+  assert.match(element('crm-report-data').innerHTML,/Status no Funil \/ CRM/);
+  sample.ga4Diagnostic={stage:'oauth',httpStatus:null,code:'JWT_KEY_INVALID'};
+  await window.loadCrmReport();
+  assert.match(element('crm-report-status').textContent,/GA4 indisponível \(JWT_KEY_INVALID\)/);
 });
 
 test('Meu dia, barra rolável e PWA preservam as rotas operacionais',()=>{
@@ -251,23 +260,30 @@ test('0013 é incremental e o painel preserva D1, isolamento e cache de GA4',asy
   const pem=key.privateKey.export({type:'pkcs8',format:'pem'}).toString();
   const urls=[];
   let rejectStatus=0;
+  let rejectOAuth=0;
+  let optionalInvalid=false;
   let signatures=0;
   const log=t.mock.method(console,'warn',()=>{});
   const row=(values,value)=>({dimensionValues:values.map(value=>({value})),metricValues:[{value:String(value)}]});
   t.mock.method(globalThis,'fetch',async (url,options)=>{
     urls.push(url);
     if(url==='https://oauth2.googleapis.com/token'){
+      if(rejectOAuth)return Response.json({error_description:'conteúdo sensível de teste'},{status:rejectOAuth});
       const [header,payload,signature]=options.body.get('assertion').split('.');
       signatures++;
       assert.equal(JSON.parse(Buffer.from(header,'base64url')).alg,'RS256');
       assert.equal(JSON.parse(Buffer.from(payload,'base64url')).scope,'https://www.googleapis.com/auth/analytics.readonly');
       assert.equal(JSON.parse(Buffer.from(payload,'base64url')).aud,'https://oauth2.googleapis.com/token');
+      assert.equal(JSON.parse(Buffer.from(payload,'base64url')).iss,'demo@example.invalid');
       assert.ok(verify('RSA-SHA256',Buffer.from(header+'.'+payload),key.publicKey,Buffer.from(signature,'base64url')));
       return Response.json({access_token:'token-sintetico'});
     }
     assert.match(url,/^https:\/\/analyticsdata\.googleapis\.com\/v1beta\/properties\/\d+:runReport$/);
     if(rejectStatus)return Response.json({message:'conteúdo sensível de teste'},{status:rejectStatus});
     const query=JSON.parse(options.body);
+    if(optionalInvalid&&['customEvent:filter_purpose','customEvent:property_code'].includes(query.dimensions[0]?.name)){
+      return Response.json({error:{status:'INVALID_ARGUMENT',message:'conteúdo sensível de teste'}},{status:400});
+    }
     if(!query.dimensions.length)return Response.json({rows:[{metricValues:[{value:'12'},{value:'34'}]}]});
     if(query.dimensions[0].name==='customEvent:property_code'&&JSON.stringify(query.dimensionFilter).includes('property_view')){
       if(url.includes('/456:'))return Response.json({}, {status:400});
@@ -301,8 +317,9 @@ test('0013 é incremental e o painel preserva D1, isolamento e cache de GA4',asy
   assert.equal(urls.length,12);
   await crmAnalytics(ga,request('?period=7'));
   assert.equal(urls.length,12);
-  const escapedKey=pem.replace(/\n/g,'\\n');
-  await crmAnalytics({...ga,GA4_PRIVATE_KEY:escapedKey},request('?period=7&refresh=1'));
+  const escapedKey=pem.replace(/\n/g,'\\r\\n');
+  await crmAnalytics({...ga,GA4_PRIVATE_KEY:' "'+escapedKey+'" ',GA4_PROPERTY_ID:" 'properties/123' ",
+    GA4_CLIENT_EMAIL:' "demo@example.invalid" '},request('?period=7&refresh=1'));
   assert.equal(urls.length,24);
   assert.equal(signatures,2);
   sqlite.exec(read('migrations/0014_meu_dia_v2.sql'));
@@ -314,10 +331,29 @@ test('0013 é incremental e o painel preserva D1, isolamento e cache de GA4',asy
   assert.equal(sqlite.prepare('SELECT count(*) AS n FROM analytics_cache').get().n,2);
   const cachedBefore=sqlite.prepare("SELECT payload,fetched_at FROM analytics_cache WHERE property_id='123'").get();
   assert.doesNotMatch(cachedBefore.payload,/dado-nao-permitido|demo@example\.invalid|token-sintetico/);
+  optionalInvalid=true;
+  const optional=await(await crmAnalytics({...ga,GA4_PRIVATE_KEY:" '"+pem.replace(/\n/g,'\r\n')+"' "},
+    request('?period=7&refresh=1'))).json();
+  assert.equal(optional.ga4Status,'partial');
+  assert.equal(optional.ga4Diagnostic,undefined);
+  assert.deepEqual(optional.ga4.audience,first.ga4.audience);
+  assert.deepEqual(optional.ga4.events,first.ga4.events);
+  assert.equal(optional.ga4.noResults,null);
+  assert.deepEqual(optional.ga4.properties.map(row=>row.code),['YTI-9001']);
+  optionalInvalid=false;
+  rejectOAuth=401;
+  const unauthorized=await(await crmAnalytics(ga,request('?period=7&refresh=1'))).json();
+  assert.deepEqual(unauthorized.ga4Diagnostic,{stage:'oauth',httpStatus:401,code:'UNAUTHENTICATED'});
+  assert.equal(unauthorized.ga4Status,'stale');
+  rejectOAuth=0;
+  const keyInvalid=await(await crmAnalytics({...ga,GA4_PRIVATE_KEY:'PEM INVÁLIDO'},request('?period=7&refresh=1'))).json();
+  assert.deepEqual(keyInvalid.ga4Diagnostic,{stage:'oauth',httpStatus:null,code:'JWT_KEY_INVALID'});
   for(const code of [400,401,403,429]){
     rejectStatus=code;
     const degraded=await(await crmAnalytics(ga,request('?period=7&refresh=1'))).json();
     assert.equal(degraded.ga4Status,'stale');
+    assert.equal(degraded.ga4Diagnostic.stage,'runReport');
+    assert.equal(degraded.ga4Diagnostic.httpStatus,code);
     assert.equal(degraded.ga4.events.property_share,6);
     assert.equal(degraded.crm.leads,first.crm.leads);
     assert.ok(log.mock.calls.some(call=>call.arguments.includes(code)));
@@ -326,6 +362,8 @@ test('0013 é incremental e o painel preserva D1, isolamento e cache de GA4',asy
   assert.deepEqual(sqlite.prepare("SELECT payload,fetched_at FROM analytics_cache WHERE property_id='123'").get(),cachedBefore);
   const noFallback=await(await crmAnalytics({...ga,GA4_PROPERTY_ID:'789'},request('?period=30'))).json();
   assert.equal(noFallback.ga4Status,'unavailable');
+  assert.deepEqual(noFallback.ga4Diagnostic,{stage:'runReport',httpStatus:429,code:'RESOURCE_EXHAUSTED'});
+  assert.doesNotMatch(JSON.stringify(noFallback.ga4Diagnostic),/conteúdo sensível/);
   assert.equal(noFallback.ga4,null);
   assert.ok(noFallback.crm.leads>0);
   const callsBeforeMiss=urls.length;

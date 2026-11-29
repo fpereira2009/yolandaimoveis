@@ -6,11 +6,24 @@ const tokenUrl = 'https://oauth2.googleapis.com/token';
 const encoder = new TextEncoder();
 const pending = new Map();
 const configuration = ['GA4_PROPERTY_ID','GA4_CLIENT_EMAIL','GA4_PRIVATE_KEY'];
-function googleError(operation, status) {
-  return Object.assign(new Error('Consulta GA4 indisponível'),{operation,status});
+const httpCodes = new Map([[400,'INVALID_ARGUMENT'],[401,'UNAUTHENTICATED'],[403,'PERMISSION_DENIED'],
+  [404,'NOT_FOUND'],[429,'RESOURCE_EXHAUSTED'],[500,'INTERNAL'],[503,'UNAVAILABLE']]);
+class GoogleRequestError extends Error {}
+function googleError(operation, status=null, code=httpCodes.get(status) ?? 'GA4_REQUEST_FAILED') {
+  return Object.assign(new GoogleRequestError('Consulta GA4 indisponível'),{operation,status,code});
+}
+function diagnostic(error) {
+  return error instanceof GoogleRequestError
+    ? {stage:error.operation,httpStatus:error.status,code:error.code}
+    : {stage:'connector',httpStatus:null,code:'GA4_REQUEST_FAILED'};
 }
 function logGoogleError(error) {
-  console.warn('[GA4]',error.operation ?? 'connector',Number.isInteger(error.status)?error.status:'invalid_or_unavailable');
+  const {stage,httpStatus,code}=diagnostic(error);
+  console.warn('[GA4]',stage,httpStatus,code);
+}
+function unquote(value='') {
+  const text=value.trim();
+  return /^(["'])[\s\S]*\1$/.test(text)?text.slice(1,-1).trim():text;
 }
 const demo = {
   audience: {visitors: 82, sessions: 104},
@@ -34,21 +47,26 @@ function base64url(bytes) {
   return btoa(String.fromCharCode(...bytes)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
 }
 
-async function accessToken(env) {
-  const pem = env.GA4_PRIVATE_KEY.replace(/\\r\\n|\\n/g,'\n').replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');
-  const key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(pem), c=>c.charCodeAt(0)),
-    {name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'}, false, ['sign']);
+async function accessToken(credentials) {
+  const pem=credentials.GA4_PRIVATE_KEY.replace(/\\r\\n|\\n|\\r/g,'\n')
+    .replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');
   const iat = Math.floor(Date.now()/1000);
   const encode = obj => base64url(encoder.encode(JSON.stringify(obj)));
   const claim = encode({alg:'RS256',typ:'JWT'})+'.'+encode({
-    iss:env.GA4_CLIENT_EMAIL, aud:tokenUrl, scope:'https://www.googleapis.com/auth/analytics.readonly',iat,exp:iat+300
+    iss:credentials.GA4_CLIENT_EMAIL, aud:tokenUrl, scope:'https://www.googleapis.com/auth/analytics.readonly',iat,exp:iat+300
   });
-  const signed = await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,encoder.encode(claim));
+  let signed;
+  try {
+    const key=await crypto.subtle.importKey('pkcs8',Uint8Array.from(atob(pem),c=>c.charCodeAt(0)),
+      {name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
+    signed=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,encoder.encode(claim));
+  } catch { throw googleError('oauth',null,'JWT_KEY_INVALID'); }
   const response = await fetch(tokenUrl,{method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),
-    body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:claim+'.'+base64url(new Uint8Array(signed))})});
+    body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:claim+'.'+base64url(new Uint8Array(signed))})
+  }).catch(()=>{throw googleError('oauth',null,'OAUTH_REQUEST_FAILED');});
   if (!response.ok) throw googleError('oauth',response.status);
-  const data = await response.json();
-  if (typeof data.access_token !== 'string' || !data.access_token) throw new Error('OAuth indisponível');
+  const data = await response.json().catch(()=>null);
+  if (typeof data?.access_token !== 'string' || !data.access_token) throw googleError('oauth',null,'OAUTH_TOKEN_INVALID');
   return data.access_token;
 }
 
@@ -71,12 +89,13 @@ const dateKey = () => new Intl.DateTimeFormat('en-CA',{
 }).format(new Date());
 const shiftDate = (date, days) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0,10);
 
-async function fetchReports(env, start, end, previousStart, previousEnd) {
+async function fetchReports(env, credentials, start, end, previousStart, previousEnd) {
   const catalog=(await env.DB.prepare('SELECT id,code,slug,public_url_terms,neighborhood FROM properties WHERE '+published).all()).results;
   const locations = new Set(catalog.map(row=>row.neighborhood));
   const codesByPath = new Map(catalog.map(row=>[propertyPath(row),row.code]));
-  const token = await accessToken(env);
-  const url = `https://analyticsdata.googleapis.com/v1beta/properties/${env.GA4_PROPERTY_ID.trim()}:runReport`;
+  const knownCodes=new Set(catalog.map(row=>row.code));
+  const token = await accessToken(credentials);
+  const url = `https://analyticsdata.googleapis.com/v1beta/properties/${credentials.GA4_PROPERTY_ID}:runReport`;
   async function report(dimensions, metrics, dimensionFilter, from=start, to=end) {
     const body = {dateRanges:[{startDate:from,endDate:to}], dimensions:dimensions.map(name=>({name})),
       metrics:metrics.map(name=>({name})), ...(dimensionFilter ? {dimensionFilter} : {})};
@@ -88,7 +107,8 @@ async function fetchReports(env, start, end, previousStart, previousEnd) {
     const rows=[];
     for (;;) {
       const response = await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
-        headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+        headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)
+      }).catch(()=>{throw googleError('runReport',null,'GA4_REQUEST_FAILED');});
       if (!response.ok) throw googleError('runReport',response.status);
       const {rows:page=[],rowCount=page.length}=await response.json();
       rows.push(...page);
@@ -121,7 +141,11 @@ async function fetchReports(env, start, end, previousStart, previousEnd) {
     let codeFor=row=>dimension(row,0);
     if(pathFallback&&!fields.some(row=>/^YTI-\d{4,}$/.test(codeFor(row)))){
       fields=await report(['pagePath','eventName'],eventCount,eventFilter(events));
-      codeFor=row=>codesByPath.get(dimension(row,0));
+      codeFor=row=>{
+        const path=dimension(row,0);
+        const code=/^\/imoveis\/[a-z0-9-]*?(yti-\d{4,})\/?$/i.exec(path??'')?.[1].toUpperCase();
+        return codesByPath.get(path) ?? (knownCodes.has(code)?code:undefined);
+      };
     }
     const primary=fields.some(row=>dimension(row,1)===events[0]&&/^YTI-\d{4,}$/.test(codeFor(row)));
     const totals=new Map();
@@ -148,7 +172,10 @@ async function fetchReports(env, start, end, previousStart, previousEnd) {
     report([],['activeUsers','sessions'],undefined,previousStart,previousEnd)
   ]);
   for(const item of result)if(item.status==='rejected')logGoogleError(item.reason);
-  if (result.every(item=>item.status==='rejected')) return {status:'unavailable',data:null};
+  const core=[result[0],result[3]];
+  const failedCore=core.find(item=>item.status==='rejected');
+  const coreDiagnostic=failedCore?diagnostic(failedCore.reason):undefined;
+  if (core.every(item=>item.status==='rejected')) return {status:'unavailable',data:null,diagnostic:coreDiagnostic};
   const rows = index => result[index].status === 'fulfilled' ? result[index].value : null;
   const [audience] = rows(0) ?? [];
   const [previousAudience] = rows(9) ?? [];
@@ -164,6 +191,7 @@ async function fetchReports(env, start, end, previousStart, previousEnd) {
   }
   return {
     status:result.some(item=>item.status==='rejected')?'partial':'ok',
+    diagnostic:coreDiagnostic,
     data:{
       audience:rows(0) ? {visitors:metric(audience ?? {}),sessions:metric(audience ?? {},1)} : null,
       previousAudience:rows(9) ? {visitors:metric(previousAudience ?? {}),sessions:metric(previousAudience ?? {},1)} : null,
@@ -178,8 +206,10 @@ export async function analyticsData(env, request, start, end, {cacheOnly=false}=
   if (env.EXP_GA4_DEMO === '1' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname)) {
     return {status:'demo',data:demo};
   }
-  const missing=configuration.filter(name=>!env[name]?.trim());
-  const id=env.GA4_PROPERTY_ID?.trim();
+  const credentials=Object.fromEntries(configuration.map(name=>[name,unquote(env[name]??'')]));
+  credentials.GA4_PROPERTY_ID=credentials.GA4_PROPERTY_ID.replace(/^properties\//,'').trim();
+  const missing=configuration.filter(name=>!credentials[name]);
+  const id=credentials.GA4_PROPERTY_ID;
   const invalid=id && !/^\d{1,20}$/.test(id)?['GA4_PROPERTY_ID']:[];
   if (missing.length || invalid.length) {
     return {status:'not_configured',data:null,missing,invalid};
@@ -208,13 +238,13 @@ export async function analyticsData(env, request, start, end, {cacheOnly=false}=
       let report;
       const previousEnd = shiftDate(start,-1);
       const days = (Date.parse(end)-Date.parse(start))/86400000;
-      try { report = await fetchReports(env,start,end,shiftDate(previousEnd,-days),previousEnd); }
+      try { report = await fetchReports(env,credentials,start,end,shiftDate(previousEnd,-days),previousEnd); }
       catch(error) {
         logGoogleError(error);
-        report={status:'unavailable',data:null};
+        report={status:'unavailable',data:null,diagnostic:diagnostic(error)};
       }
-      if(report.status!=='ok'&&cached)return {status:'stale',data:cached.data};
-      if(!report.data)return report;
+      if(report.diagnostic&&cached)return {status:'stale',data:cached.data,diagnostic:report.diagnostic};
+      if(!report.data || report.diagnostic || (report.status==='partial'&&cached?.status==='ok'))return report;
       try {
         await env.DB.prepare(`INSERT INTO analytics_cache(property_id,period_key,payload,fetched_at) VALUES(?,?,?,?)
           ON CONFLICT(property_id,period_key) DO UPDATE SET payload=excluded.payload,fetched_at=excluded.fetched_at`)
@@ -285,7 +315,8 @@ export async function crmAnalytics(env, request) {
   };
   return json({period,start,end,crm:{leads:leads.count,properties:properties.results,funnel:funnel.results,
     commercial,propertyContacts:propertyLeads.results,pending:pendingLeads.results.map(({id,...row})=>({...row,id:leadCode(id)}))},
-    ga4Status:ga4.status,ga4Configuration:ga4.status==='not_configured'?{missing:ga4.missing,invalid:ga4.invalid}:undefined,
+    ga4Status:ga4.status,ga4Diagnostic:ga4.diagnostic,
+    ga4Configuration:ga4.status==='not_configured'?{missing:ga4.missing,invalid:ga4.invalid}:undefined,
     ga4:report},200,{'Cache-Control':'no-store'});
 }
 
