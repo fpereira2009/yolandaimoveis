@@ -292,6 +292,12 @@
             if(ownId!==requestId||currentMainTab!=='inteligencia')return;
             report=result;
             status.textContent=['demo','ok'].includes(report.ga4Status)?'':states[report.ga4Status]??states.unavailable;
+            if(report.ga4Diagnostic){
+                const {httpStatus,code}=report.ga4Diagnostic;
+                const label=[Number.isInteger(httpStatus)?'HTTP '+httpStatus:null,code].filter(Boolean).join(' · ');
+                status.textContent='GA4 indisponível ('+label+'). '+
+                    (report.ga4Status==='stale'?states.stale:'Os dados disponíveis do CRM foram mantidos.');
+            }
             if(report.ga4Status==='not_configured'){
                 const missing=report.ga4Configuration?.missing??[];
                 const invalid=report.ga4Configuration?.invalid??[];

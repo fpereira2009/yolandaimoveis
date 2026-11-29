@@ -7,6 +7,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 Nenhuma alteração pendente registrada.
 
+## [4.11.2]
+
+- Normaliza as credenciais do GA4, isola falhas de dimensões opcionais e exibe diagnóstico sanitizado de OAuth2 e dos relatórios nativos.
+
 ## [4.11.1]
 
 - Ajusta a integração da Inteligência Web com OAuth2 e GA4 Data API v1beta, com aliases de eventos, cache D1, atualização forçada e fallback com diagnóstico sanitizado.
