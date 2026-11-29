@@ -149,6 +149,12 @@ test('PDF executivo segue a jornada, tem gráficos e tabelas e mantém a instala
     summary:'Invalid JWT Signature.'};
   await window.loadCrmReport();
   assert.match(element('crm-report-status').textContent,/GA4 indisponível \(OAUTH HTTP 400 · invalid_grant\)/);
+  sample.ga4Diagnostic={stage:'oauth',httpStatus:null,code:'OAUTH_NETWORK_ERROR',exceptionName:'TypeError',
+    exceptionMessage:'AbortSignal.timeout is not a function'};
+  await window.loadCrmReport();
+  assert.match(element('crm-report-status').textContent,
+    /OAUTH_NETWORK_ERROR · TypeError: AbortSignal\.timeout is not a function/);
+  assert.doesNotMatch(element('crm-report-status').textContent,/example\.invalid|Bearer|PRIVATE KEY|assertion=/);
 });
 
 test('Meu dia, barra rolável e PWA preservam as rotas operacionais',()=>{
@@ -266,14 +272,22 @@ test('0013 é incremental e o painel preserva D1, isolamento e cache de GA4',asy
   let rejectStatus=0;
   let rejectOAuth=0;
   let failNetwork=false;
+  let failReportNetwork=false;
   let optionalInvalid=false;
   let signatures=0;
   const log=t.mock.method(console,'warn',()=>{});
   const row=(values,value)=>({dimensionValues:values.map(value=>({value})),metricValues:[{value:String(value)}]});
+  const timeoutDescriptor=Object.getOwnPropertyDescriptor(AbortSignal,'timeout');
+  Object.defineProperty(AbortSignal,'timeout',{value:undefined});
+  t.after(()=>Object.defineProperty(AbortSignal,'timeout',timeoutDescriptor));
   t.mock.method(globalThis,'fetch',async (url,options)=>{
     urls.push(url);
+    assert.equal(options.redirect,'manual');
+    assert.equal(options.method,'POST');
+    assert.ok(options.signal instanceof AbortSignal);
+    assert.equal(typeof options.body,'string');
     if(url==='https://oauth2.googleapis.com/token'){
-      if(failNetwork)throw new TypeError('token-sintetico e demo@example.invalid');
+      if(failNetwork)throw new TypeError('AbortSignal.timeout is not a function: demo@example.invalid Bearer token-sintetico https://example.invalid/?assertion=jwt '+pem);
       if(rejectOAuth)return Response.json({error:'invalid_grant',
         error_description:'Invalid JWT Signature. demo@example.invalid token-sintetico '+pem},{status:rejectOAuth});
       assert.equal(options.method,'POST');
@@ -297,6 +311,8 @@ test('0013 é incremental e o painel preserva D1, isolamento e cache de GA4',asy
       return Response.json({access_token:'token-sintetico'});
     }
     assert.match(url,/^https:\/\/analyticsdata\.googleapis\.com\/v1beta\/properties\/\d+:runReport$/);
+    assert.equal(new Headers(options.headers).get('authorization'),'Bearer token-sintetico');
+    if(failReportNetwork)throw new TypeError('Failed to fetch https://example.invalid/?key=hidden demo@example.invalid');
     if(rejectStatus)return Response.json({message:'conteúdo sensível de teste'},{status:rejectStatus});
     const query=JSON.parse(options.body);
     if(optionalInvalid&&['customEvent:filter_purpose','customEvent:property_code'].includes(query.dimensions[0]?.name)){
@@ -369,9 +385,15 @@ test('0013 é incremental e o painel preserva D1, isolamento e cache de GA4',asy
   failNetwork=true;
   const networkFailure=await(await crmAnalytics(ga,request('?period=7&refresh=1'))).json();
   assert.deepEqual(networkFailure.ga4Diagnostic,{stage:'oauth',httpStatus:null,code:'OAUTH_NETWORK_ERROR',
-    exceptionName:'TypeError'});
+    exceptionName:'TypeError',exceptionMessage:'AbortSignal.timeout is not a function'});
   assert.equal(networkFailure.ga4Status,'stale');
   failNetwork=false;
+  failReportNetwork=true;
+  const reportNetworkFailure=await(await crmAnalytics(ga,request('?period=7&refresh=1'))).json();
+  assert.deepEqual(reportNetworkFailure.ga4Diagnostic,{stage:'runReport',httpStatus:null,code:'GA4_NETWORK_ERROR',
+    exceptionName:'TypeError',exceptionMessage:'Fetch failed'});
+  assert.equal(reportNetworkFailure.ga4Status,'stale');
+  failReportNetwork=false;
   const keyInvalid=await(await crmAnalytics({...ga,GA4_PRIVATE_KEY:'PEM INVÁLIDO'},request('?period=7&refresh=1'))).json();
   assert.deepEqual(keyInvalid.ga4Diagnostic,{stage:'oauth',httpStatus:null,code:'JWT_KEY_INVALID'});
   for(const code of [400,401,403,429]){
