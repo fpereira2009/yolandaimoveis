@@ -4,9 +4,10 @@ import {verifyWriteOrigin,readJson} from '../request-guards.js';
 import {clientOut,CLIENTS_SQL,propOut} from './serialization.js';
 import {listLeads,createLead,patchLead,deleteLead,addNote,closeLead,softDelete} from './leads.js';
 import {createClient,patchClient} from './clients.js';
-import {propValues,insertProperty,patchProperty,deletePropertyWithMedia,importProperties} from './properties.js';
+import {propValues,insertProperty,patchProperty,deletePropertyWithMedia} from './properties.js';
 import {publicProperties,publicContact} from './public.js';
-import {exportCsv} from './csv.js';
+import {crmAnalytics,crmToday} from './analytics.js';
+import {respondMeuDia} from './meu-dia.js';
 import {mediaEnabled,propertyImageMap} from '../property-media.js';
 // ---------- Roteador ----------
 export async function onRequest({ request, env, params }) {
@@ -24,12 +25,20 @@ export async function onRequest({ request, env, params }) {
     }
 
     await authenticate(request, env);
+    if(parts[0]==='crm' && parts[1]==='meu-dia'){
+      if(method==='GET'&&parts.length===2) return await respondMeuDia(env,request);
+      if(method==='POST'&&parts.length===4) return await respondMeuDia(env,request,parts[3],parseId(parts[2],100,'LD'),body);
+    }
+    if (method === 'GET' && parts.length === 3 && parts[0] === 'crm' && parts[1] === 'analytics') {
+      if (parts[2] === 'today') return await crmToday(env);
+      if (['overview','funnel','demand','showcase'].includes(parts[2])) return await crmAnalytics(env,request);
+    }
     const [res, id, sub] = parts;
     // Diagnóstico autenticado: mesma regra de disputa para ambos os ambientes;
     // MEDIA_ENV controla apenas a disponibilidade da integração R2.
     if (res === 'diagnostics' && id === 'disputes' && !sub && method === 'GET') {
       return json({
-        apiVersion: '4.9.0',
+        apiVersion: '4.11.0',
         mediaEnv: env.MEDIA_ENV || null,
         disputeRulesEnabled: true,
         mediaEnabled: mediaEnabled(env),
@@ -37,7 +46,6 @@ export async function onRequest({ request, env, params }) {
         mediaBucketBindingAvailable: Boolean(env.MEDIA_BUCKET),
       });
     }
-    if (res === 'export' && method === 'GET' && id) return await exportCsv(env, id.replace(/\.csv$/, ''));
     if (res === 'leads') {
       if (!id) { if (method === 'GET') return json(await listLeads(env)); if (method === 'POST') return json(await createLead(env, body), 201); }
       else if (!sub) {
@@ -63,8 +71,7 @@ export async function onRequest({ request, env, params }) {
           return json({ items: rows.map(r => propOut(r, galleries.get(r.id) || [], env)) });
         }
         if (method === 'POST') return json(await insertProperty(env, await propValues(body, { defaults: true })), 201);
-      } else if (id === 'import' && method === 'POST') return json(await importProperties(env, body));
-      else if (!sub) {
+      } else if (!sub) {
         if (method === 'PATCH') return json(await patchProperty(env, parseId(id, 0, 'YTI'), body));
         if (method === 'DELETE') return json(await deletePropertyWithMedia(env, parseId(id, 0, 'YTI')));
       }

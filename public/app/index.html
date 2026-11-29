@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#2C4A3E">
-    <meta name="application-name" content="Yolanda Funil & CRC">
+    <meta name="application-name" content="Yolanda CRM">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Yolanda CRM">
-    <link rel="manifest" href="/app/manifest.json">
+    <link rel="manifest" href="/app/manifest.webmanifest">
     <link rel="icon" type="image/png" href="/img/logo.png">
-    <link rel="apple-touch-icon" href="/img/logo.png">    <title>Área Restrita | Yolanda Transações Imobiliárias - Funil & CRC</title>
+    <link rel="apple-touch-icon" href="/img/logo.png">    <title>Área Restrita | Yolanda Transações Imobiliárias - Funil & CRM</title>
 
     <!-- Google Fonts: Plus Jakarta Sans & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,7 +23,7 @@
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 
     <!-- Lucide Icons (pinned version; adicione integrity="sha384-..." após gerar o hash do bundle) -->
-    <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="/js/lucide-crm-469.min.js"></script>
 
     <!-- Custom Tailwind Palette Configuration ("Moderno & Acolhedor") -->
     <script>
@@ -97,83 +97,55 @@
         .property-description li + li { margin-top: .25em; }
         .property-rich-editor:empty:before { content: 'Descreva o imóvel ou cole um texto formatado...'; color: #8b948d; }
     </style>
+    <link rel="stylesheet" href="/app/hub.css?v=4.11.0">
 </head>
-<body class="antialiased selection:bg-moss selection:text-white">
+<body data-crm-tab="dia" class="antialiased selection:bg-moss selection:text-white">
 
     <!-- ==================== MAIN AUTHENTICATED APPLICATION ==================== -->
     <div id="app-shell" class="min-h-screen flex flex-col md:flex-row">
 
-        <!-- DESKTOP / TABLET SIDEBAR -->
-        <aside class="hidden md:flex md:w-64 lg:w-72 md:flex-col md:fixed md:inset-y-0 bg-moss text-sand z-30">
-            <div class="p-6 border-b border-white/10">
-                <div class="flex items-center gap-3">
-                    <div class="w-11 h-11 rounded-2xl bg-white/95 p-1.5 flex items-center justify-center shrink-0">
-                        <img src="/img/logo.png" alt="Yolanda Imobiliária" class="w-full h-full object-contain">
-                    </div>
-                    <div class="min-w-0">
-                        <p class="font-heading font-bold text-white text-base truncate">Yolanda Imobiliária</p>
-                        <p class="text-[11px] text-sand/75 truncate">Funil & CRC Mobile</p>
-                    </div>
+        <aside id="crm-sidebar" class="bg-moss text-sand">
+            <div class="hidden lg:flex items-center gap-3 p-6 border-b border-white/10">
+                <div class="w-11 h-11 rounded-2xl bg-white/95 p-1.5 flex items-center justify-center shrink-0">
+                    <img src="/img/logo.png" alt="" class="w-full h-full object-contain">
                 </div>
+                <p class="font-heading font-bold text-white text-base">Yolanda Imobiliária</p>
             </div>
-
-            <!-- Broker Profile Card -->
-            <div class="p-4 mx-4 mt-4 rounded-2xl bg-moss-dark/70 border border-white/10">
+            <div class="hidden lg:block p-4 mx-4 mt-4 rounded-2xl bg-moss-dark/70 border border-white/10">
                 <p class="font-heading font-bold text-white text-sm">Iêda Holanda F. Sousa</p>
-                <p class="text-xs text-terracotta font-semibold mt-0.5">CRECI-RJ 112406</p>
-                <p class="text-[11px] text-sand/70 mt-1 flex items-center gap-1">
-                    <i data-lucide="map-pin" class="w-3 h-3"></i> Resende e Região
+                <p class="text-xs text-sand font-semibold mt-0.5">CRECI-RJ 112406</p>
+                <p class="text-[11px] text-sand/80 mt-1 flex items-center gap-1">
+                    <i data-lucide="map-pin" aria-hidden="true" class="w-3 h-3"></i> Resende e Região
                 </p>
             </div>
-
-            <!-- Sidebar Navigation -->
-            <nav class="flex-1 px-4 py-6 space-y-2">
-                <button onclick="switchMainTab('funil')" data-tab="funil" class="nav-tab-desktop w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-white text-moss font-heading font-bold text-sm transition-all">
-                    <i data-lucide="kanban" class="w-5 h-5 text-terracotta"></i>
-                    <span>Funil de Vendas</span>
-                    <span id="sidebar-leads-badge" class="ml-auto px-2 py-0.5 rounded-full bg-terracotta/15 text-terracotta text-xs font-bold">0</span>
-                </button>
-
-                <button onclick="switchMainTab('crc')" data-tab="crc" class="nav-tab-desktop w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sand/85 hover:bg-white/10 font-heading font-semibold text-sm transition-all">
-                    <i data-lucide="users" class="w-5 h-5"></i>
-                    <span>CRC (Clientes)</span>
-                    <span id="sidebar-crc-badge" class="ml-auto px-2 py-0.5 rounded-full bg-white/10 text-sand text-xs font-bold">0</span>
-                </button>
-
-                <button onclick="switchMainTab('imoveis')" data-tab="imoveis" class="nav-tab-desktop w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sand/85 hover:bg-white/10 font-heading font-semibold text-sm transition-all">
-                    <i data-lucide="building-2" class="w-5 h-5"></i>
-                    <span>Imóveis</span>
-                </button>
-
-                <button onclick="switchMainTab('exportar')" data-tab="exportar" class="nav-tab-desktop w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sand/85 hover:bg-white/10 font-heading font-semibold text-sm transition-all">
-                    <i data-lucide="download" class="w-5 h-5"></i>
-                    <span>Exportar CSV</span>
-                </button>
+            <nav class="crm-menu" aria-label="Navegação do CRM">
+                <button type="button" data-crm-module="dia" aria-current="page"><i data-lucide="calendar" aria-hidden="true" class="crm-menu-icon"></i><span>Meu dia</span></button>
+                <button type="button" data-crm-module="funil"><i data-lucide="kanban" aria-hidden="true" class="crm-menu-icon"></i><span>Funil de Vendas</span><span id="sidebar-leads-badge" class="crm-menu-count" aria-hidden="true">0</span></button>
+                <button type="button" data-crm-module="crc"><i data-lucide="users" aria-hidden="true" class="crm-menu-icon"></i><span>Clientes / CRM</span><span id="sidebar-crc-badge" class="crm-menu-count" aria-hidden="true">0</span></button>
+                <button type="button" data-crm-module="imoveis"><i data-lucide="building-2" aria-hidden="true" class="crm-menu-icon"></i><span>Imóveis</span></button>
+                <button type="button" data-crm-module="inteligencia"><i data-lucide="bar-chart-3" aria-hidden="true" class="crm-menu-icon"></i><span>Inteligência Web</span></button>
             </nav>
-
-            <!-- Lock Session Footer -->
-            <div class="p-4 border-t border-white/10">
-                <button onclick="logoutApp()" class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-sand text-xs font-semibold transition-colors">
-                    <i data-lucide="lock" class="w-4 h-4"></i>
-                    <span>Sair</span>
+            <div class="hidden lg:block p-4 border-t border-white/10">
+                <button type="button" onclick="logoutApp()" class="w-full min-h-11 flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-sand text-xs font-semibold">
+                    <i data-lucide="lock" aria-hidden="true" class="w-4 h-4"></i> Sair
                 </button>
             </div>
         </aside>
 
         <!-- MAIN CONTENT AREA -->
-        <div class="flex-1 md:pl-64 lg:pl-72 flex flex-col min-w-0">
+        <div class="flex-1 lg:pl-72 flex flex-col min-w-0">
 
             <!-- TOP HEADER -->
-            <header class="sticky top-0 z-20 bg-sand/95 backdrop-blur-md border-b border-sand-border px-4 sm:px-6 lg:px-8 py-3.5">
+            <header id="crm-top-header" class="sticky top-0 z-20 bg-sand/95 backdrop-blur-md border-b border-sand-border px-4 sm:px-6 lg:px-8 py-3.5">
                 <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3 min-w-0">
-                        <div class="md:hidden w-10 h-10 rounded-xl bg-white p-1.5 border border-sand-border flex items-center justify-center shrink-0">
+                        <div class="lg:hidden w-10 h-10 rounded-xl bg-white p-1.5 border border-sand-border flex items-center justify-center shrink-0">
                             <img src="/img/logo.png" alt="Yolanda Imobiliária" class="w-full h-full object-contain">
                         </div>
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
                                 <h2 class="font-heading font-extrabold text-moss text-base sm:text-lg truncate">Olá, Iêda Holanda</h2>
-                                <span class="hidden sm:inline-block px-2 py-0.5 rounded-md bg-moss-soft text-moss text-[11px] font-bold">CRECI-RJ 112406</span>
+                                <span id="crm-top-creci" class="hidden sm:inline-block px-2 py-0.5 rounded-md bg-moss-soft text-moss text-[11px] font-bold">CRECI-RJ 112406</span>
                             </div>
                             <p id="current-date-label" class="text-xs text-charcoal/70 truncate">Gestão Comercial • Resende e Região</p>
                         </div>
@@ -185,7 +157,7 @@
                             <i data-lucide="plus" class="w-4 h-4"></i>
                             <span>Novo Lead</span>
                         </button>
-                        <button onclick="logoutApp()" title="Sair" class="md:hidden p-2.5 rounded-xl bg-white border border-sand-border text-moss">
+                        <button onclick="logoutApp()" title="Sair" aria-label="Sair" class="lg:hidden p-2.5 rounded-xl bg-white border border-sand-border text-moss">
                             <i data-lucide="lock" class="w-4 h-4"></i>
                         </button>
                     </div>
@@ -193,7 +165,7 @@
             </header>
 
             <!-- SCROLLABLE CLICKABLE KPI STRIP -->
-            <section class="px-4 sm:px-6 lg:px-8 pt-4 pb-2 max-w-7xl w-full mx-auto">
+            <section id="crm-kpis" class="px-4 sm:px-6 lg:px-8 pt-4 pb-2 max-w-7xl w-full mx-auto">
                 <div class="flex md:grid md:grid-cols-5 gap-3 overflow-x-auto no-scrollbar pb-1 snap-x">
 
                     <button type="button" onclick="handleKpiClick('active')" class="snap-start text-left min-w-[148px] sm:min-w-[165px] md:min-w-0 bg-white p-3.5 rounded-2xl border border-sand-border hover:border-moss/40 active:scale-[0.99] shadow-card shrink-0 transition-all">
@@ -245,7 +217,57 @@
             </section>
 
             <!-- ==================== TAB 1: FUNIL DE VENDAS ==================== -->
-            <main id="view-funil" class="px-4 sm:px-6 lg:px-8 pt-3 pb-safe-nav md:pb-10 max-w-7xl w-full mx-auto space-y-4">
+
+            <main id="view-dia" class="crm-workspace px-4 sm:px-6 lg:px-8 pt-3 pb-safe-nav max-w-7xl w-full mx-auto space-y-4">
+                <header class="meu-dia-heading">
+                    <div>
+                        <p id="crm-today-date" class="meu-dia-eyebrow">Resende e Região</p>
+                        <h1 id="meu-dia-focus" tabindex="-1">Olá, Iêda.</h1>
+                        <p id="meu-dia-summary" class="meu-dia-summary"></p>
+                    </div>
+                    <button type="button" class="crm-action meu-dia-lock" onclick="logoutApp()">Sair</button>
+                </header>
+                <p id="crm-today-status" role="status"></p>
+                <div id="crm-today-data" class="meu-dia-content"></div>
+                <footer class="text-right">
+                    <button type="button" id="crm-install" class="crm-install-link" hidden>Instalar App</button>
+                </footer>
+            </main>
+            <main id="view-analytics" class="crm-workspace hidden px-4 sm:px-6 lg:px-8 pt-3 pb-safe-nav max-w-7xl w-full mx-auto space-y-4">
+                <header class="crm-analytics-header bg-white p-3.5 rounded-2xl border border-sand-border shadow-card">
+                    <div>
+                        <div class="crm-analytics-title">
+                            <h1 id="crm-report-title" class="font-heading font-extrabold text-moss text-base sm:text-lg" tabindex="-1">Inteligência Web · Performance da Página</h1>
+                            <p id="crm-environment" class="crm-source" hidden></p>
+                        </div>
+                        <p class="text-xs text-charcoal/70">Revisão semanal às segundas · Checagem de 5 min às quintas para contatos pendentes</p>
+                    </div>
+                    <div class="crm-report-toolbar">
+                        <label for="crm-report-period">Período</label>
+                        <select id="crm-report-period" class="crm-action"><option value="7">7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option></select>
+                        <button type="button" id="crm-report-refresh" class="crm-action">Atualizar</button>
+                    </div>
+                    <div class="crm-report-toolbar crm-export-actions">
+                        <button type="button" id="crm-report-pdf" class="crm-action crm-action-primary" disabled>Exportar PDF</button>
+                    </div>
+                    <p id="crm-report-status" class="crm-note" role="status"></p>
+                </header>
+                <div id="crm-report-data" class="crm-analytics-grid"></div>
+                <footer class="bg-white border border-sand-border rounded-2xl p-3.5">
+                    <details>
+                        <summary class="font-semibold text-moss cursor-pointer">Glossário dos indicadores</summary>
+                        <dl id="crm-glossary" class="crm-glossary">
+                            <div><dt>Usuários</dt><dd>Pessoas distintas consideradas ativas pelo GA4 no período.</dd></div>
+                            <div><dt>Sessões</dt><dd>Visitas contabilizadas pelo GA4, inclusive as repetidas pela mesma pessoa.</dd></div>
+                            <div><dt>Buscas</dt><dd>Eventos de pesquisa na vitrine.</dd></div>
+                            <div><dt>Imóveis vistos</dt><dd>Aberturas de fichas, inclusive acessos diretos.</dd></div>
+                            <div><dt>Contatos registrados</dt><dd>Envios de contato registrados pelo evento lead_whatsapp.</dd></div>
+                            <div><dt>Captações</dt><dd>Contatos de proprietários registrados pelo evento owner_lead.</dd></div>
+                        </dl>
+                    </details>
+                </footer>
+            </main>
+            <main id="view-funil" class="hidden px-4 sm:px-6 lg:px-8 pt-3 pb-safe-nav md:pb-10 max-w-7xl w-full mx-auto space-y-4">
 
                 <!-- Funnel Controls Bar -->
                 <div class="bg-white p-3.5 rounded-2xl border border-sand-border shadow-card space-y-3">
@@ -333,18 +355,18 @@
 
             </main>
 
-            <!-- ==================== TAB 2: CRC (RELACIONAMENTO COM CLIENTES) ==================== -->
+            <!-- ==================== TAB 2: CRM (RELACIONAMENTO COM CLIENTES) ==================== -->
             <main id="view-crc" class="hidden px-4 sm:px-6 lg:px-8 pt-3 pb-safe-nav md:pb-10 max-w-7xl w-full mx-auto space-y-4">
 
                 <div class="bg-white p-4 rounded-2xl border border-sand-border shadow-card space-y-3.5">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
-                            <h3 class="font-heading font-bold text-moss text-lg">Central de Relacionamento (CRC)</h3>
+                            <h3 class="font-heading font-bold text-moss text-lg">Central de Relacionamento (CRM)</h3>
                             <p class="text-xs text-charcoal/70">Carteira de compradores, proprietários, investidores e pós-venda em Resende e Região.</p>
                         </div>
                         <button onclick="openNewCrcModal()" class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-xs sm:text-sm transition-colors">
                             <i data-lucide="user-plus" class="w-4 h-4 text-terracotta"></i>
-                            <span>Cadastrar no CRC</span>
+                            <span>Cadastrar no CRM</span>
                         </button>
                     </div>
 
@@ -384,95 +406,12 @@
                         <option value="">Todos os status</option>
                         <option>Disponível</option><option>Reservado</option><option>Vendido</option><option>Alugado</option><option>Inativo</option>
                     </select>
-                    <label class="px-4 py-2.5 rounded-xl bg-sand text-moss font-heading font-bold text-xs text-center cursor-pointer hover:bg-moss-soft">
-                        Importar CSV
-                        <input type="file" accept=".csv,text/csv" class="hidden" onchange="importPropsCsv(this)">
-                    </label>
                 </div>
                 <p id="prop-count" class="text-xs text-charcoal/60 px-1"></p>
                 <div id="prop-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
             </main>
 
-            <!-- ==================== TAB 4: EXPORTAR BASES EM CSV ==================== -->
-            <main id="view-exportar" class="hidden px-4 sm:px-6 lg:px-8 pt-3 pb-safe-nav md:pb-10 max-w-3xl w-full mx-auto space-y-4">
-                <div class="bg-white p-5 rounded-3xl border border-sand-border shadow-card space-y-4">
-                    <div>
-                        <h3 class="font-heading font-extrabold text-moss text-lg">Exportar bases de dados</h3>
-                        <p class="text-xs text-charcoal/65 mt-1">Arquivos CSV direto do banco, com todos os registros e as colunas completas. Abrem no Excel em português (separador ponto e vírgula, acentos preservados). Registros excluídos vêm marcados na coluna <strong>excluido_em</strong>.</p>
-                    </div>
-                    <div class="space-y-2.5">
-                        <div class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-sand/60 border border-sand-border">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <i data-lucide="users" class="w-5 h-5 text-moss shrink-0"></i>
-                                <div class="min-w-0">
-                                    <p class="font-heading font-bold text-moss text-sm">Leads (funil)</p>
-                                    <p class="text-xs text-charcoal/65">Categoria, modalidade, etapa, follow-up, origem e vínculo com o cliente</p>
-                                </div>
-                            </div>
-                            <a href="/api/export/leads" data-export="leads" download class="shrink-0 px-4 py-2.5 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-xs">Baixar CSV</a>
-                        </div>
-                        <div class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-sand/60 border border-sand-border">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <i data-lucide="contact" class="w-5 h-5 text-moss shrink-0"></i>
-                                <div class="min-w-0">
-                                    <p class="font-heading font-bold text-moss text-sm">Clientes (CRC)</p>
-                                    <p class="text-xs text-charcoal/65">Modalidade, regiões, orçamento, preferências e próxima ação</p>
-                                </div>
-                            </div>
-                            <a href="/api/export/clientes" data-export="clientes" download class="shrink-0 px-4 py-2.5 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-xs">Baixar CSV</a>
-                        </div>
-                        <div class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-sand/60 border border-sand-border">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <i data-lucide="building-2" class="w-5 h-5 text-moss shrink-0"></i>
-                                <div class="min-w-0">
-                                    <p class="font-heading font-bold text-moss text-sm">Imóveis</p>
-                                    <p class="text-xs text-charcoal/65">Códigos YTI-####, valores, status, foto e descrição</p>
-                                </div>
-                            </div>
-                            <a href="/api/export/imoveis" data-export="imoveis" download class="shrink-0 px-4 py-2.5 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-xs">Baixar CSV</a>
-                        </div>
-                        <div class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-sand/60 border border-sand-border">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <i data-lucide="history" class="w-5 h-5 text-moss shrink-0"></i>
-                                <div class="min-w-0">
-                                    <p class="font-heading font-bold text-moss text-sm">Histórico dos leads</p>
-                                    <p class="text-xs text-charcoal/65">Notas, mudanças de etapa e demais registros, com data</p>
-                                </div>
-                            </div>
-                            <a href="/api/export/historico" data-export="historico" download class="shrink-0 px-4 py-2.5 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-xs">Baixar CSV</a>
-                        </div>
-                    </div>
-                    <button onclick="exportAllCsv()" class="w-full py-3.5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-sm flex items-center justify-center gap-2">
-                        <i data-lucide="download" class="w-4 h-4"></i><span>Baixar todas as bases</span>
-                    </button>
-                    <p class="text-[11px] text-charcoal/55">"Baixar todas" gera quatro arquivos em sequência; se o navegador perguntar, permita os downloads múltiplos.</p>
-                </div>
-            </main>
-
         </div>
-
-        <!-- ==================== MOBILE BOTTOM NAVIGATION BAR ==================== -->
-        <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-sand-border shadow-nav px-2 py-1.5 flex items-center justify-around">
-            <button onclick="switchMainTab('funil')" data-tab="funil" class="nav-tab-mobile flex-1 flex flex-col items-center justify-center py-2 rounded-xl text-moss font-bold">
-                <i data-lucide="kanban" class="w-5 h-5 text-terracotta mb-0.5"></i>
-                <span class="text-[11px]">Funil</span>
-            </button>
-
-            <button onclick="switchMainTab('crc')" data-tab="crc" class="nav-tab-mobile flex-1 flex flex-col items-center justify-center py-2 rounded-xl text-charcoal/60 font-medium">
-                <i data-lucide="users" class="w-5 h-5 mb-0.5"></i>
-                <span class="text-[11px]">CRC Clientes</span>
-            </button>
-
-            <button onclick="switchMainTab('imoveis')" data-tab="imoveis" class="nav-tab-mobile flex-1 flex flex-col items-center justify-center py-2 rounded-xl text-charcoal/60 font-medium">
-                <i data-lucide="building-2" class="w-5 h-5 mb-0.5"></i>
-                <span class="text-[11px]">Imóveis</span>
-            </button>
-
-            <button onclick="switchMainTab('exportar')" data-tab="exportar" class="nav-tab-mobile flex-1 flex flex-col items-center justify-center py-2 rounded-xl text-charcoal/60 font-medium">
-                <i data-lucide="download" class="w-5 h-5 mb-0.5"></i>
-                <span class="text-[11px]">Exportar</span>
-            </button>
-        </nav>
 
     </div>
 
@@ -711,12 +650,12 @@
         </div>
     </div>
 
-    <!-- ==================== MODAL: NEW / EDIT CRC CLIENT ==================== -->
+    <!-- ==================== MODAL: NEW / EDIT CRM CLIENT ==================== -->
     <div id="new-crc-modal" class="fixed inset-0 z-50 hidden bg-charcoal/70 backdrop-blur-xs overflow-y-auto p-3 sm:p-6">
         <div class="min-h-full flex items-center justify-center">
             <div class="bg-white w-full max-w-lg rounded-3xl border border-sand-border shadow-2xl p-5 sm:p-7">
                 <div class="flex items-center justify-between pb-3 border-b border-sand-border">
-                    <h3 id="crc-modal-title" class="font-heading font-extrabold text-moss text-lg">Novo Contato no CRC</h3>
+                    <h3 id="crc-modal-title" class="font-heading font-extrabold text-moss text-lg">Novo Contato no CRM</h3>
                     <button onclick="closeModal('new-crc-modal')" class="p-2 rounded-xl bg-sand text-charcoal">
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
@@ -758,7 +697,7 @@
                             <label class="block text-xs font-bold text-moss mb-1">Aniversariante deste mês?</label>
                             <select id="crc-birthday" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                                 <option value="false">Não</option>
-                                <option value="true">Sim (Destacar no CRC)</option>
+                                <option value="true">Sim (Destacar no CRM)</option>
                             </select>
                         </div>
                     </div>
@@ -775,7 +714,7 @@
 
                     <div class="flex gap-2.5 pt-2">
                         <button type="submit" class="flex-1 py-3.5 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-sm">
-                            Salvar no CRC
+                            Salvar no CRM
                         </button>
                         <button type="button" id="crc-delete-btn" onclick="deleteClient()" class="hidden px-4 py-3.5 rounded-xl bg-red-50 text-red-700 font-semibold text-sm">Excluir</button>
                         <button type="button" onclick="closeModal('new-crc-modal')" class="px-4 py-3.5 rounded-xl bg-sand text-moss font-semibold text-sm">
@@ -797,14 +736,25 @@
     <!-- ==================== JAVASCRIPT LOGIC ==================== -->
     <script src="/js/property-description.js?v=4.3.1"></script>
     <script src="/js/crm-input-masks.js?v=4.5.3"></script>
-    <script src="/js/crm-core.js?v=4.5.3"></script>
-    <script src="/js/crm-navigation.js?v=4.5.3"></script>
-    <script src="/js/crm-funnel.js?v=4.5.3"></script>
-    <script src="/js/crm-lead-detail.js?v=4.5.3"></script>
-    <script src="/js/crm-lead-actions.js?v=4.5.3"></script>
-    <script src="/js/crm-clients.js?v=4.5.3"></script>
+    <script src="/js/crm-core.js?v=4.11.0"></script>
+    <script src="/js/crm-navigation.js?v=4.11.0"></script>
+    <script src="/js/crm-funnel.js?v=4.11.0"></script>
+    <script src="/js/crm-lead-detail.js?v=4.11.0"></script>
+    <script src="/js/crm-lead-actions.js?v=4.11.0"></script>
+    <script src="/js/crm-clients.js?v=4.11.0"></script>
     <script src="/js/crm-properties.js?v=4.5.3-hf1"></script>
     <script src="/js/crm-social-card.js?v=4.5.3"></script>
-    <script src="/js/crm-export.js?v=4.5.3"></script>
+    <script src="/js/crm-lifecycle.js?v=4.11.0"></script>
+    <section id="crm-print" hidden></section>
+    <dialog id="meu-dia-sheet" aria-labelledby="meu-dia-sheet-title">
+        <form id="meu-dia-sheet-form">
+            <header><h2 id="meu-dia-sheet-title"></h2><button type="button" class="crm-action" data-meu-dia-close>Fechar</button></header>
+            <div id="meu-dia-sheet-fields"></div>
+            <p id="meu-dia-sheet-error" role="alert"></p>
+            <button class="crm-action crm-action-primary" type="submit">Confirmar</button>
+        </form>
+    </dialog>
+    <script src="/app/meu-dia.js?v=4.11.0"></script>
+    <script src="/app/hub.js?v=4.11.0"></script>
 </body>
 </html>

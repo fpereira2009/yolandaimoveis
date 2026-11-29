@@ -43,6 +43,33 @@ Cloudflare Pages, integração GitHub, deploy automático de `main`, Preview aut
 - Preserve URLs, 301 de slugs antigos, 404 reais, canonical, sitemap, robots.txt, JSON-LD e `noindex` de Preview. Preserve descrições personalizadas, use a automática quando ausente e diferencie zero de valor nulo. Preserve contratos GTM/GA4 e evite eventos duplicados.
 - Preserve identidade visual, conteúdo institucional, responsividade e acessibilidade. Priorize Mobile First e valide as larguras afetadas, incluindo desktop. Nas alterações de interface pública, diferencie evidências de viewport em desktop de testes em navegador ou dispositivo móvel real.
 
+## Diretrizes de Identidade Visual e Layout UI/UX — Obrigatória para Telas e Relatórios
+
+### Estética e paleta oficial
+
+Adote a identidade **Moderno & Acolhedor**.
+
+- Use Areia `#F5F2EB` como fundo principal da página. O Branco `#FFFFFF` fica reservado às superfícies de cartões, com borda sutil e cantos `rounded-2xl` ou `rounded-3xl`.
+- Use Musgo Profundo `#2C4A3E` como cor estrutural, na sidebar desktop e nos títulos principais.
+- Use Carvão `#232825` no texto principal. Garanta contraste WCAG de pelo menos **4,5:1** também no texto secundário em relação ao fundo.
+- Use Terracota `#C86D51` para sinalizar prioridade e alerta em bordas laterais de `4px`, selos suaves e números críticos. Para texto, use um tom terracota escuro que mantenha contraste de pelo menos **4,5:1**.
+- Use WhatsApp `#25D366` como canal único de atendimento. Ações de ligação telefônica são proibidas.
+
+### Tipografia e hierarquia
+
+- Use `Plus Jakarta Sans` nos títulos, KPIs e botões, com pesos 600, 700 ou 800.
+- Use `Inter` no corpo, nas tabelas e nos metadados, com pesos 400, 500, 600 ou 700. Use pelo menos `15px` no corpo e `12px` no texto secundário.
+- Use rótulos de seção em caixa alta, com tamanho reduzido e espaçamento amplo entre letras (`tracking-wider`).
+
+### Regras estruturais de layout
+
+- **Cabeçalho de página.** Renderize o título dinâmico e a frase-resumo diretamente sobre o fundo Areia. Dispense o cartão branco usado apenas para repetir o nome da tela.
+- **Cartão de foco ou ação principal.** Destaque-o com uma borda lateral Terracota de `4px` ou uma superfície Musgo Profundo. Inclua pílulas de contexto. A partir de `600px`, disponha os botões lado a lado com largura ajustada ao conteúdo. Abaixo de `600px`, empilhe os botões em largura total (`w-full`).
+- **Listas.** Dentro de cartões como Fila de Prioridades e Insights, separe os itens com divisores horizontais finos e alinhe o selo e o botão compacto à direita. Cartões aninhados por item são proibidos.
+- **Grades de KPIs.** Exiba os indicadores em uma única linha de quatro ou seis colunas no desktop. No mobile, use duas colunas, em grade 2×2 para quatro indicadores e com uma terceira linha para seis.
+- **Tabelas responsivas.** Abaixo de `768px`, apresente tabelas densas como cartões empilhados e mantenha as palavras inteiras.
+- **Acessibilidade mobile.** Use alvos de toque de pelo menos `44 × 44px` com `8px` de folga entre eles. Mantenha a barra inferior fixa, com pelo menos `56px` mais `env(safe-area-inset-bottom)`, e respeite `prefers-reduced-motion`.
+
 ## Testes proporcionais
 
 Faça testes do escopo e a regressão básica adequada. Para interface, valide responsividade e comportamento. Para CRM, regras e atomicidade. Para SEO, rotas, metadados e indexação. Para performance, compare antes e depois. Para Analytics, confira eventos, parâmetros e privacidade. Para mídia, confira upload, formatos e exibição. Para banco, valide migrations, integridade e compatibilidade. Para segurança, exercite os controles diretamente afetados.

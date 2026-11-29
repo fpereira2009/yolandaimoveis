@@ -66,6 +66,20 @@ python -B -m unittest discover -s tests -p "test_*.py"
 
 O primeiro comando instala as dependências do lockfile. Os demais executam a suíte Node e os testes Python disponíveis no diretório de testes.
 
+### Homologação local do CRM 4.11.0
+
+Após `npm ci`, execute `node tools/exp-410.mjs` em EXP e abra `http://localhost:8788/app/`. O comando usa o Wrangler em loopback, aplica as migrations até 0013 e semeia dados fictícios em `.wrangler/exp-410`. Reexecute o comando após editar a aplicação. A autenticação simulada existe somente nessa cópia local e a configuração versionada de Access permanece a mesma.
+
+A demonstração GA4 vem ativa no simulador. Para testar a degradação sem Analytics, defina `EXP_GA4_DEMO=0` no `.dev.vars` ignorado e reinicie. O simulador lê apenas essa opção do arquivo. As credenciais reais não são necessárias para o aceite em localhost.
+
+Em uma promoção futura autorizada, configure `GA4_PROPERTY_ID` (ID numérico da propriedade), `GA4_CLIENT_EMAIL` e `GA4_PRIVATE_KEY` (PKCS#8 PEM) como secrets do ambiente correspondente. A conta de serviço precisa de leitura somente na propriedade do ambiente. Se os secrets estiverem ausentes, o painel mantém os KPIs D1 e indica que o GA4 ainda não foi configurado. O cache tem TTL de 20 minutos e atualização manual limitada a uma consulta a cada cinco minutos por propriedade e intervalo.
+
+Use a sidebar no desktop ou a barra inferior rolável no mobile para acessar Meu dia, Funil de Vendas, Clientes / CRM, Imóveis e Inteligência Web. A página Inteligência Web reúne desempenho da vitrine, resultado comercial e ações para hoje. Use **Exportar PDF** e **Imprimir / Salvar PDF** para gerar o relatório completo em A4, com paginação automática e glossário expandido. A lista de leads usa códigos no PDF para preservar a privacidade. O tempo até a primeira nota no D1 é uma referência de atendimento, e a agenda usa a data de follow-up e o estágio de visita existentes no D1.
+
+A release consolida a Inteligência Web V3 da 4.10.0 e o Meu dia V2 da 4.11.0. Em Meu dia, a fila segue a prioridade definida no servidor, as ações registram retornos e resultados de visitas e o insight Estoque mostra imóveis disponíveis e reservados. A homologação local aplica as migrations `0013_analytics_cache.sql` e `0014_meu_dia_v2.sql` exclusivamente no D1 emulado.
+
+Os relatórios dependem das dimensões de evento disponíveis na propriedade GA4, incluindo `property_code`, `property_purpose`, `filter_purpose`, `filter_type`, `filter_location`, `filter_bedrooms` e `no_results`. O contrato da vitrine mantém texto livre de busca fora da coleta. Quando uma dimensão não estiver disponível, o painel indica indisponibilidade parcial.
+
 ## Governança e segurança
 
 O desenvolvimento ocorre com autonomia técnica em EXP dentro do escopo aprovado. O administrador autoriza as promoções para DEV e TESTE, realiza a homologação funcional e autoriza a publicação em Production. O trabalho preserva a infraestrutura homologada, a identidade visual e a abordagem Mobile First. Consulte [AGENTS.md](AGENTS.md) para as regras operacionais.
