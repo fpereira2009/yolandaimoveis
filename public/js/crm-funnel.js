@@ -68,7 +68,7 @@
         function getFollowupBadge(lead) {
             const label = esc(lead.followupDate || 'Sem data');
             if (lead.followupStatus === 'Atrasado') {
-                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 text-[11px] font-bold"><i data-lucide="alert-circle" class="w-3 h-3"></i> ${label}</span>`;
+                return `<span class="crm-alert-badge px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 text-[11px]">Atrasado · ${label}</span>`;
             }
             if (lead.followupStatus === 'Hoje') {
                 return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold"><i data-lucide="clock" class="w-3 h-3"></i> ${label}</span>`;
@@ -119,7 +119,7 @@
             if (!lead.externalProperty || !lead.externalPropertyRef) return '';
             const ref = lead.externalPropertyRef;
             const shown = /^https?:\/\/\S+$/i.test(ref)
-                ? `<a href="${esc(ref)}" target="_blank" rel="noopener noreferrer" class="underline text-moss break-all">${esc(ref)}</a>`
+                ? `<a href="${esc(ref)}" target="_blank" rel="noopener noreferrer" title="Abrir referência externa do imóvel" class="underline text-moss break-all">${esc(ref)}</a>`
                 : esc(ref);
             return `<p class="text-[11px] text-charcoal/65 mt-1">Outra imobiliária: ${shown}</p>`;
         }
@@ -136,7 +136,7 @@
             const isRental = lead.modality === 'Aluguel';
             const linkedClient = findClientForLead(lead);
             return `
-                <div id="lead-card-${esc(lead.id)}" class="${isOverdueLead(lead) ? 'bg-red-50/40 border-red-300' : 'bg-white border-sand-border'} rounded-2xl border shadow-card p-4 flex flex-col justify-between space-y-3 hover:border-moss/30 transition-all">
+                <div id="lead-card-${esc(lead.id)}" class="${isOverdueLead(lead) ? 'crm-overdue-card bg-red-50/40 border-red-300' : 'bg-white border-sand-border'} rounded-2xl border shadow-card p-4 flex flex-col justify-between space-y-3 hover:border-moss/30 transition-all">
                     <div class="space-y-2.5">
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
@@ -162,14 +162,15 @@
                                 ${formatBRL(lead.value)}${isRental ? '/mês' : ''}
                             </span>
                             ${getFollowupBadge(lead)}
+                            ${lead.stage === 'Visita Agendada' && lead.followupAt ? '<span class="crm-alert-badge meu-dia-tag">Visita pendente</span>' : ''}
                         </div>
 
                         ${lead.stage !== 'Fechado' ? `
                         <div class="flex items-center gap-1.5 pt-0.5">
                             <span class="text-[10px] font-bold uppercase tracking-wider text-charcoal/50 mr-0.5">Reagendar:</span>
-                            <button type="button" onclick="quickRescheduleFollowup('${esc(lead.id)}', 1)" class="px-2 py-1 rounded-lg bg-sand hover:bg-moss hover:text-white text-moss text-[11px] font-bold transition-colors">Amanhã</button>
-                            <button type="button" onclick="quickRescheduleFollowup('${esc(lead.id)}', 3)" class="px-2 py-1 rounded-lg bg-sand hover:bg-moss hover:text-white text-moss text-[11px] font-bold transition-colors">+3d</button>
-                            <button type="button" onclick="quickRescheduleFollowup('${esc(lead.id)}', 7)" class="px-2 py-1 rounded-lg bg-sand hover:bg-moss hover:text-white text-moss text-[11px] font-bold transition-colors">+7d</button>
+                            <button type="button" onclick="quickRescheduleFollowup('${esc(lead.id)}', 1)" title="Reagendar contato para amanhã" class="px-2 py-1 rounded-lg bg-sand hover:bg-moss hover:text-white text-moss text-[11px] font-bold transition-colors">Amanhã</button>
+                            <button type="button" onclick="quickRescheduleFollowup('${esc(lead.id)}', 3)" title="Reagendar contato em três dias" class="px-2 py-1 rounded-lg bg-sand hover:bg-moss hover:text-white text-moss text-[11px] font-bold transition-colors">+3d</button>
+                            <button type="button" onclick="quickRescheduleFollowup('${esc(lead.id)}', 7)" title="Reagendar contato em sete dias" class="px-2 py-1 rounded-lg bg-sand hover:bg-moss hover:text-white text-moss text-[11px] font-bold transition-colors">+7d</button>
                         </div>` : ''}
 
                         ${lead.history && lead.history.length ? `
@@ -181,22 +182,21 @@
                     <!-- Touch-friendly Action Footer -->
                     <div class="pt-2 border-t border-sand-border flex items-center gap-2 flex-wrap sm:flex-nowrap">
                         <a href="${esc(getLeadWhatsAppUrl(lead))}" target="_blank" rel="noopener noreferrer"
-                           aria-label="Chamar ${esc(lead.name)} no WhatsApp" title="Chamar ${esc(lead.name)} no WhatsApp"
-                           class="py-2.5 px-3 rounded-xl bg-whatsapp hover:brightness-105 text-white font-heading font-bold text-xs inline-flex items-center justify-center gap-1.5 shadow-xs">
+                           aria-label="Abrir conversa no WhatsApp" title="Abrir conversa no WhatsApp"
+                           class="crm-contact-button crm-whatsapp-action">
                             <i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>
-                            <span>WhatsApp</span>
                         </a>
-                        <a href="tel:+${esc(normPhone(lead.phone))}" aria-label="Ligar para ${esc(lead.name)}" title="Ligar para ${esc(lead.name)}"
-                           class="sm:hidden p-2.5 rounded-xl bg-sand text-moss inline-flex items-center justify-center">
+                        <a href="tel:+${esc(normPhone(lead.phone))}" aria-label="Ligar para o contato" title="Ligar para o contato"
+                           class="crm-contact-button crm-phone-action">
                             <i data-lucide="phone" class="w-4 h-4" aria-hidden="true"></i>
                         </a>
 
-                        <button onclick="openLeadDetail('${esc(lead.id)}', true)" class="flex-1 py-2.5 px-2.5 rounded-xl bg-sand hover:bg-moss hover:text-white text-moss font-heading font-bold text-xs inline-flex items-center justify-center gap-1 transition-colors">
+                        <button onclick="openLeadDetail('${esc(lead.id)}', true)" title="Abrir opções para mover lead de etapa" class="crm-contrast-action crm-nowrap-action flex-1">
                             <i data-lucide="arrow-right-left" class="w-3.5 h-3.5"></i>
                             <span>Mover Etapa</span>
                         </button>
 
-                        <button onclick="openLeadDetail('${esc(lead.id)}', false)" aria-label="Detalhes do Lead" class="p-2.5 rounded-xl bg-sand hover:bg-moss/10 text-moss">
+                        <button onclick="openLeadDetail('${esc(lead.id)}', false)" aria-label="Detalhes do Lead" title="Abrir detalhes e histórico do lead" class="crm-contrast-action">
                             <i data-lucide="file-text" class="w-4 h-4"></i>
                         </button>
                     </div>
@@ -249,7 +249,7 @@
                 const count = filteredLeads.filter(l => l.stage === stage).length;
                 const active = stage === selectedStage;
                 return `
-                    <button onclick="selectStage('${stage}')"
+                    <button title="Exibir leads na etapa ${esc(stage)}" onclick="selectStage('${stage}')"
                             class="px-4 py-2.5 rounded-2xl text-xs font-heading font-bold shrink-0 flex items-center gap-2 border transition-all ${active ? 'bg-moss text-white border-moss shadow-xs' : 'bg-white text-charcoal/80 border-sand-border hover:border-moss/30'}">
                         <span>${stage}</span>
                         <span class="px-2 py-0.5 rounded-full text-[11px] ${active ? 'bg-terracotta text-white' : 'bg-sand text-moss'}">${count}</span>

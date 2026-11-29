@@ -163,7 +163,7 @@ const detailHtml = uiEl('lead-detail-content').innerHTML;
 const positions = [
   'Imóvel associado ao atendimento',
   'Mover Etapa no Funil (Toque para alterar):',
-  'Chamar no WhatsApp',
+  'Abrir conversa no WhatsApp',
   'Próximo follow-up:',
   'Registrar Nova Interação / Follow-up:',
   'Histórico de Atendimento:',
@@ -181,10 +181,10 @@ for (let i = 1; i < positions.length; i++) {
 assert.ok(detailHtml.includes('>Associar imóvel</button>'));
 assert.equal(detailHtml.includes('Modalidade do Atendimento:'), false);
 assert.equal(detailHtml.includes('changeLeadModality('), false);
-assert.equal((detailHtml.match(/<span>Chamar no WhatsApp<\/span>/g) || []).length, 1);
+assert.doesNotMatch(detailHtml, /<span>(?:Chamar no WhatsApp|Ligar)<\/span>/);
 assert.ok(detailHtml.includes('href="tel:+5524999999999"'));
-assert.match(detailHtml, /<a href="tel:\+5524999999999"[^>]*class="[^"]*sm:hidden[^"]*"/);
-assert.match(detailHtml, /aria-label="Ligar para Cliente Teste UI"/);
+assert.match(detailHtml, /<a href="tel:\+5524999999999"[^>]*class="[^"]*crm-phone-action[^"]*"/);
+assert.match(detailHtml, /aria-label="Ligar para o contato"/);
 assert.ok(detailHtml.includes('data-lucide="phone"'));
 assert.ok(detailHtml.includes("onsubmit=\"saveLeadProperty(event, 'LD-TEST')\""));
 assert.ok(detailHtml.includes("onclick=\"moveLeadStage('LD-TEST', 'Proposta Enviada')\""));

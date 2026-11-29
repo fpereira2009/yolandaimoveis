@@ -3,18 +3,20 @@ import {analyticsData} from './analytics.js';
 import {readMeuDiaConfig} from './meu-dia-config.js';
 import {classifyMeuDia,meuDiaDates,sortMeuDiaQueue} from './meu-dia-priority.js';
 import {recordMeuDiaAction} from './meu-dia-actions.js';
+import {crmFunnelStatus} from './crm-funnel-status.js';
 
 export async function getMeuDia(env,request, now=new Date()) {
   const config=readMeuDiaConfig(env.MEU_DIA_CONFIG);
   const {today,yesterday,weekStart}=meuDiaDates(now);
-  const [leads,properties,analytics]=await Promise.all([
+  const [leads,properties,analytics,commercial]=await Promise.all([
     env.DB.prepare(`SELECT l.id, l.name, l.phone, l.stage, l.followup_at AS followupAt,
       l.first_contact_at AS firstContactAt, l.visit_result AS visitResult, l.created_at AS createdAt,
       p.code AS propertyCode, p.title AS propertyTitle
       FROM leads l LEFT JOIN properties p ON p.id=l.property_id AND p.deleted_at IS NULL
       WHERE l.deleted_at IS NULL AND l.stage NOT IN ('Fechado','Ganho','Perdido') AND l.close_result IS NULL`).all(),
     env.DB.prepare("SELECT code,neighborhood,status FROM properties WHERE deleted_at IS NULL").all(),
-    analyticsData(env,request,weekStart,today,{cacheOnly:true})
+    analyticsData(env,request,weekStart,today,{cacheOnly:true}),
+    crmFunnelStatus(env.DB,weekStart,today)
   ]);
   const ga=analytics.data;
   const views=new Map(ga?.properties?.map(row=>[row.code,row.count]));
@@ -52,7 +54,7 @@ export async function getMeuDia(env,request, now=new Date()) {
   if(disponiveis<=config.insights.stock) insights.push({title:'Estoque baixo',
     text:`${disponiveis} ${disponiveis===1?'disponível':'disponíveis'} e ${reservados} ${reservados===1?'reservado':'reservados'}. Pouca oferta para a demanda atual.`});
   return {resumo:{frase:fila.length?indicators.atrasados+' retorno(s) atrasado(s) e '+agenda.length+' visita(s) hoje.':'Tudo em dia na fila de prioridades.',
-    ...indicators},proximaAcao:fila[0]??null,fila,insights,estoque,agenda,geradoEm:now.toISOString(),today,
+    ...indicators},proximaAcao:fila[0]??null,fila,insights,estoque,agenda,commercial,geradoEm:now.toISOString(),today,
     limits:config.queue,followupDays:config.followupDays};
 }
 

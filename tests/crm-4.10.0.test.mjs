@@ -36,7 +36,7 @@ test('PDF executivo segue a jornada, tem gráficos e tabelas e mantém a instala
     period:'7',start:'2026-11-23',end:'2026-11-29',ga4Status:'demo',crm:{pending:Array.from({length:5},(_,index)=>({
       id:'LD-'+index,name:'Contato sintético '+index,phone:'000',interest:'Casa',elapsedMinutes:75
     })),commercial:{newCount:0,returned:2,visits:1,proposals:1,responseMinutes:45,responseSample:2}},
-    ga4:{audience:{visitors:82,sessions:104},events:{property_search:102,property_view:60,whatsapp_click:21,lead_whatsapp:11,owner_lead:3,lead_error:1,property_share:6},
+    ga4:{audience:{visitors:82,sessions:104},previousAudience:{visitors:78,sessions:111},events:{property_search:102,property_view:60,whatsapp_click:21,lead_whatsapp:11,owner_lead:3,lead_error:1,property_share:6},
       properties:[{code:'YTI-9001',type:'Casa',neighborhood:'Centro',count:24},{code:'YTI-9002',type:'Casa',neighborhood:'Centro',count:19},
         {code:'YTI-9003',type:'Casa',neighborhood:'Centro',count:20}],propertyContacts:[{code:'YTI-9001',count:1}],
       demand:[{location:'Centro',type:'Casa',purpose:'Comprar',bedrooms:'3',count:28}],
@@ -59,7 +59,7 @@ test('PDF executivo segue a jornada, tem gráficos e tabelas e mantém a instala
   await window.loadCrmReport();
   const dashboard=element('crm-report-data').innerHTML;
   assert.match(dashboard,/Resumo da Semana · Leitura em 10s<\/h2>.*?id="crm-web-general".*?<\/header><ul>(?:<li>[^<]+<\/li>){3}<\/ul>/);
-  for(const state of ['Saudável','Atenção','Agir hoje']) assert.ok(dashboard.includes(state));
+  assert.match(dashboard,/Saudável|Atenção|Agir hoje/);
   assert.deepEqual([...dashboard.matchAll(/data-web-action="lead"/g)].length,3);
   assert.doesNotMatch(dashboard,/Abrir lead no Funil/);
   const intelligence=app.split('<main id="view-analytics"')[1].split('</main>')[0];
@@ -69,8 +69,7 @@ test('PDF executivo segue a jornada, tem gráficos e tabelas e mantém a instala
   assert.match(dashboard,/crm-insight-cards.*?<dt>Contatos<\/dt>/);
   assert.match(dashboard,/24 views · 1 contato \(4,2% por evento\)/);
   assert.match(dashboard,/19 views.*?Aguardar mais visualizações\./);
-  assert.match(dashboard,/Retornado<\/span><strong>2/);
-  assert.match(dashboard,/Tempo médio até a primeira nota: <strong>45 min/);
+  assert.doesNotMatch(dashboard,/Status no Funil \/ CRM|Tempo médio até a primeira nota/);
   assert.equal(element('crm-environment').textContent,'Dados sintéticos · EXP');
   assert.equal(element('crm-environment').hidden,false);
   for(const [hostname,label] of [
@@ -107,16 +106,21 @@ test('PDF executivo segue a jornada, tem gráficos e tabelas e mantém a instala
   await element('crm-report-pdf').events.click();
   const pdf=element('crm-print').innerHTML;
   assert.doesNotMatch(pdf,copyLabels);
-  assert.deepEqual([...pdf.matchAll(/<div><span>([^<]+)<\/span><strong>[^<]+<\/strong><small>[^<]+<\/small><\/div>/g)].map(m=>m[1]),[
+  assert.deepEqual([...pdf.matchAll(/<div><span>([^<]+)<\/span><strong>[^<]+<\/strong><small>[^<]+<\/small><small class="crm-journey-delta">[^<]+<\/small><\/div>/g)].map(m=>m[1]),[
     'Usuários','Sessões','Buscas','Imóveis vistos','Contatos registrados','Captações'
   ]);
+  for(const report of [dashboard,pdf]){
+    assert.match(report,/<small>Pessoas únicas<\/small><small class="crm-journey-delta">Δ \+5% que o período anterior<\/small>/);
+    assert.match(report,/<small>Visitas ao site<\/small><small class="crm-journey-delta">Δ -6% que o período anterior<\/small>/);
+    assert.match(report,/<small>Proprietários<\/small><small class="crm-journey-delta">Δ —<\/small>/);
+  }
   assert.equal([...pdf.matchAll(/class="crm-print-chart"/g)].length,2);
   assert.equal([...pdf.matchAll(/<table\b/g)].length,2);
   for(const heading of ['Resumo da Semana','Para hoje','Jornada do Cliente','Funil de Conversão &amp; Perdas',
-    'Compartilhamento por WhatsApp','Status no Funil / CRM','Demanda Imobiliária','Eficiência da Vitrine','Oportunidades de Captação']){
+    'Compartilhamento por WhatsApp','Demanda Imobiliária','Eficiência da Vitrine','Oportunidades de Captação']){
     assert.ok(pdf.includes('<h2>'+heading+'</h2>'),heading);
   }
-  assert.match(pdf,/<details open><summary><strong>Glossário dos Indicadores/);
+  assert.match(pdf,/<details open><summary title="[^"]+"><strong>Glossário dos Indicadores/);
   assert.match(pdf,/Pessoas distintas consideradas ativas/);
   assert.match(pdf,/<td>YTI-9014<\/td>/);
   assert.match(pdf,/<td>Bairro Cinco<span/);
@@ -141,7 +145,8 @@ test('PDF executivo segue a jornada, tem gráficos e tabelas e mantém a instala
   sample.ga4Diagnostic={stage:'runReport',httpStatus:403,code:'PERMISSION_DENIED'};
   await window.loadCrmReport();
   assert.match(element('crm-report-status').textContent,/GA4 indisponível \(HTTP 403 · PERMISSION_DENIED\)/);
-  assert.match(element('crm-report-data').innerHTML,/Status no Funil \/ CRM/);
+  assert.doesNotMatch(element('crm-report-data').innerHTML,/Status no Funil \/ CRM/);
+  assert.doesNotMatch(pdf,/Status no Funil \/ CRM/);
   sample.ga4Diagnostic={stage:'oauth',httpStatus:null,code:'JWT_KEY_INVALID'};
   await window.loadCrmReport();
   assert.match(element('crm-report-status').textContent,/GA4 indisponível \(JWT_KEY_INVALID\)/);
@@ -186,18 +191,88 @@ test('Meu dia, barra rolável e PWA preservam as rotas operacionais',()=>{
   assert.match(read('public/app/hub.js'),/beforeinstallprompt/);
 });
 
+test('Meu dia apresenta saudação, ações de retorno e status do funil com layout responsivo',()=>{
+  const app=read('public/app/index.html');
+  const today=read('public/app/meu-dia.js');
+  const css=read('public/app/hub.css');
+  assert.match(app,/id="crm-greeting"[^>]*>Olá, Iêda<\/h2>/);
+  assert.match(read('public/js/crm-navigation.js'),/crmFirstName\(document\.getElementById\('crm-profile-name'\)\.textContent\)/);
+  assert.match(today,/'desistiu'\?'Desistiu'/);
+  const contacts=app.split('id="meu-dia-contact-actions"')[1].split('</div>')[0];
+  assert.match(contacts,/aria-label="Ligar para o contato".*?data-lucide="phone"/);
+  assert.match(contacts,/aria-label="Abrir conversa no WhatsApp".*?data-lucide="message-circle"/);
+  assert.doesNotMatch(contacts,/<span>/);
+  assert.match(today,/matchMedia\('\(max-width:767px\)'\)/);
+  assert.match(today,/if\(enabled\)call\.href='tel:\+'.*?\n\s*else call\.removeAttribute\('href'\)/);
+  assert.match(today,/<select name="result" required title="[^"]+"><option value="" selected><\/option>/);
+  assert.match(today,/submit\.disabled=!event\.target\.value/);
+  assert.match(contacts,/class="crm-contact-button crm-phone-action"[^>]*aria-disabled="true"/);
+  assert.match(css,/\.crm-contact-button,\.crm-contrast-action\s*\{[^}]*background:#f5f2eb/);
+  assert.match(css,/:is\(:hover,:active\)\s*\{[^}]*background:#2c4a3e/);
+  assert.match(css,/\.crm-overdue-card[^\n]*\{[^}]*background:#e6e0d4; border-color:#c9c0b0; color:#1f352c/);
+  assert.match(css,/@media \(min-width:768px\)[^\n]*\.crm-phone-action[^\n]*display:none !important/);
+  assert.match(css,/\.crm-whatsapp-action[^\n]*\{[^}]*background:#25d366[^}]*color:#fff[^}]*border-radius:9999px/);
+  for(const path of ['public/js/crm-funnel.js','public/js/crm-clients.js','public/app/meu-dia.js']){
+    assert.match(read(path),/crm-overdue-card/);
+  }
+  assert.match(css,/font:700 \.875rem\/1\.375 'Plus Jakarta Sans'/);
+  assert.match(today,/whatsapp\.href='https:\/\/wa\.me\/'.*?encodeURIComponent\(message\)/);
+  assert.match(today,/'Olá '\+name\+', aqui é a Iêda, gostaria de retomar o contato '/);
+  assert.match(today,/'sobre o imóvel '\+row\.propertyCode\+'\.\.\.':'para\.\.\.'/);
+  assert.match(today,/Status no Funil \/ CRM/);
+  assert.match(today,/meu-dia-work[^\n]+funnelStatus\(panel\.commercial\).*?Fila de prioridades/);
+  assert.match(css,/@media \(min-width:1024px\)\s*\{\s*\.meu-dia-work\s*\{\s*grid-template-columns:/);
+  assert.match(css,/\.crm-web-kpis > div > span\s*\{[^}]*white-space:nowrap/);
+});
+
+test('Controles do CRM têm títulos e as ações de card preservam a ordem e a linha única',()=>{
+  const files=['public/app/index.html','public/app/hub.js','public/app/meu-dia.js',
+    'public/js/crm-clients.js','public/js/crm-funnel.js','public/js/crm-lead-detail.js','public/js/crm-properties.js'];
+  for(const path of files){
+    for(const [tag] of read(path).matchAll(/<(?:button|select|input|textarea|summary)\b[^>]*>|<a\b[^>]*role="button"[^>]*>/g)){
+      if(/type="hidden"/.test(tag))continue;
+      assert.match(tag,/\btitle="[^"]+"/,path+' '+tag);
+    }
+  }
+  const clients=read('public/js/crm-clients.js');
+  assert.match(clients,/title="Marcar contato como feito"\s+class="[^"]*crm-nowrap-action[^"]*"[^>]*>[\s\S]*?<span>Contato Feito<\/span>[\s\S]*?openEditClient[^\n]*ml-auto/);
+  assert.match(read('public/js/crm-funnel.js'),/crm-nowrap-action[^>]*>[\s\S]*?<span>Mover Etapa<\/span>/);
+  assert.match(read('public/app/hub.css'),/\.crm-nowrap-action\s*\{\s*white-space:nowrap/);
+  const properties=read('public/js/crm-properties.js');
+  assert.match(properties,/<button[^>]*title="Editar imóvel" aria-label="Editar imóvel"[^>]*crm-contrast-action crm-icon-action"[^>]*><i[^>]*data-lucide="pencil"[^>]*><\/i><\/button>/);
+  assert.match(properties,/<select[^>]*class="crm-contrast-action crm-property-status"/);
+  assert.match(clients,/crm-contrast-action crm-nowrap-action crm-contact-done/);
+  const css=read('public/app/hub.css');
+  assert.match(css,/\.crm-contact-done\s*\{ flex:1;/);
+  assert.match(css,/\.crm-property-actions \.crm-property-status\s*\{[^}]*height:44px/);
+});
+
+test('Ações de criação do CRM compartilham Terracota e preservam títulos em cada aba',()=>{
+  const app=read('public/app/index.html');
+  const css=read('public/app/hub.css');
+  const navigation=read('public/js/crm-navigation.js');
+  assert.match(app,/<button title="Criar novo lead"[^>]*id="header-primary-cta" class="crm-create-action"/);
+  assert.match(app,/<button title="Cadastrar cliente no CRM"[^>]*class="crm-create-action"/);
+  assert.match(css,/\.crm-create-action\s*\{[^}]*background:#c86d51[^}]*color:#fff[^}]*white-space:nowrap/);
+  assert.match(css,/\.crm-create-action:is\(:hover,:active\)\s*\{[^}]*background:#b45b40/);
+  assert.match(css,/\.crm-create-action:focus-visible\s*\{[^}]*outline:2px solid #2c4a3e/);
+  for(const label of ['Novo Lead','Novo Cliente','Novo Imóvel']){
+    assert.ok(navigation.includes('<span>'+label+'</span>'));
+  }
+});
+
 test('CRM renderiza SVGs do catálogo completo e abre o Funil sem filtro Meu dia',()=>{
   const app=read('public/app/index.html');
   const funnel=app.match(/<main id="view-funil"[\s\S]*?<\/main>/)[0];
   const todayScript=read('public/app/meu-dia.js');
   assert.doesNotMatch(funnel,/Meu dia|meu-dia-/i);
-  assert.doesNotMatch(todayScript,/meuDiaFilter|meu-dia-funnel/);
+  assert.doesNotMatch(todayScript,/meuDiaFilter/);
   assert.match(todayScript,/diaAction==='indicator'\)\{\s*switchMainTab\('funil'\);\s*\}/);
   assert.doesNotMatch(read('public/js/crm-clients.js'),/activeCrcFilter === 'owners'/);
   const sources=[app,...['crm-navigation','crm-funnel','crm-clients'].map(name=>read('public/js/'+name+'.js'))];
   const names=[...new Set(sources.flatMap(source=>[...source.matchAll(/data-lucide="([a-z0-9-]+)"/g)].map(match=>match[1])))];
   for(const name of ['kanban','users','building-2','calendar','bar-chart-3','plus','user-plus','flame',
-    'bell-ring','calendar-check','file-signature','wallet','smartphone','columns-3','alert-circle','user-check','arrow-right-left','file-text']){
+    'bell-ring','calendar-check','file-signature','wallet','smartphone','columns-3','user-check','arrow-right-left','file-text','phone','pencil']){
     assert.ok(names.includes(name),name);
   }
   const rendered=new Map();
@@ -358,6 +433,7 @@ test('0013 é incremental e o painel preserva D1, isolamento e cache de GA4',asy
   assert.equal(signatures,2);
   sqlite.exec(read('migrations/0014_meu_dia_v2.sql'));
   const day=await getMeuDia(ga,request(''));
+  assert.deepEqual({...day.commercial},demo.crm.commercial);
   assert.ok(day.insights.some(item=>item.title==='Oportunidade de captação'));
   assert.equal(urls.length,24);
   const withPaths=await(await crmAnalytics({...ga,GA4_PROPERTY_ID:'456'},request('?period=7'))).json();

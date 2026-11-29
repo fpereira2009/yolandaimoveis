@@ -16,9 +16,10 @@ check(home.includes('<span>Enviar pelo WhatsApp</span>'), 'owner submission text
 check(home.includes('<span class="hidden sm:inline">Falar com Iêda</span>'), 'floating text');
 check(vitrine.includes("'<span>Tenho Interesse</span>'"), 'property card interest text');
 check(vitrine.includes("'<span>Enviar e chamar no WhatsApp</span>'"), 'property detail submission text');
-check(clients.includes('<span>WhatsApp</span>'), 'client card text');
-check(funnel.includes('<span>WhatsApp</span>'), 'lead card text');
-check(detail.includes('<span>Chamar no WhatsApp</span>'), 'lead detail text');
+for (const source of [clients,funnel,detail]) {
+ check(!/<span>(?:Chamar no WhatsApp|WhatsApp|Ligar)<\/span>/.test(source), 'CRM contact actions use icons only');
+ check(source.includes('title="Abrir conversa no WhatsApp"') && source.includes('title="Ligar para o contato"'), 'CRM contact titles');
+}
 // Retain all functionality from prior release.
 check(vitrine.includes('openCardInterestWhatsApp(event,'), 'card direct WhatsApp handler');
 check(vitrine.includes('event.preventDefault()') && vitrine.includes('event.stopPropagation()'), 'prevent opening the property modal');
@@ -29,7 +30,7 @@ for (const [name,code] of [['clients',clients],['funnel',funnel],['detail',detai
  check(code.includes('aria-label='), `${name} accessible WhatsApp action`);
 }
 check(home.includes('crm-input-masks.js?v=4.9.0') && crm.includes('?v=4.5.3'), 'cache-busting release version');
-check(JSON.parse(read('package.json')).version === '4.11.4', 'package version');
+check(JSON.parse(read('package.json')).version === '4.11.9', 'package version');
 check(JSON.parse(read('package-lock.json')).version === JSON.parse(read('package.json')).version, 'lockfile version');
 check(read('functions/_shared/access-auth.js').includes("redirect: 'manual'"), 'JWT JWKS fix retained');
 const wrangler = read('wrangler.toml');

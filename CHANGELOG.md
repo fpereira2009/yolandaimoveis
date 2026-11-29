@@ -7,6 +7,26 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 Nenhuma alteração pendente registrada.
 
+## [4.11.9]
+
+- Ajusta a proporção de Contato Feito, compacta Editar nos cartões de imóveis, padroniza o seletor de status e separa a variação do subtítulo na Jornada do Cliente.
+
+## [4.11.8]
+
+- Usa apenas ícones nos atalhos de contato do CRM, documenta os controles com títulos, mantém Mover Etapa e Contato Feito em linha única e posiciona Editar à direita nos cartões de clientes.
+
+## [4.11.7]
+
+- Restaura o padrão claro → Musgo dos botões, reforça o contraste em cards com follow-up atrasado e exibe Ligar somente no mobile.
+
+## [4.11.6]
+
+- Unifica a tipografia do CRM, exige seleção explícita do resultado de retorno e padroniza os atalhos de contato com inversão de cor ao pressionar e ligação disponível no smartphone.
+
+## [4.11.5]
+
+- Refina os modais de visita e retorno, os alertas e os controles do CRM. Usa primeiro nome na saudação, move Status no Funil / CRM para Meu dia e alinha os títulos da Jornada do Cliente.
+
 ## [4.11.4]
 
 - Corrige o modo de redirecionamento e o timeout das chamadas OAuth2 e GA4 no Cloudflare Workers e acrescenta detalhes sanitizados às falhas de transporte.
