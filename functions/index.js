@@ -1,0 +1,40 @@
+import {publicProperties} from './_shared/api/public.js';
+import {BROKER_PHONE, escapeHtml, jsonLd} from './_shared/property-seo.js';
+
+const fallback = '<p>Catálogo temporariamente indisponível.</p>';
+const catalogMarker = '<!-- catalog-fallback -->';
+const seedMarker = '<!-- catalog-seed -->';
+
+function renderCatalogLinks(items, origin) {
+  if (!items.length) return '<p>Nenhum imóvel disponível no momento.</p>';
+  return '<ul class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">' + items.map(item => {
+    const url = new URL(item.url, origin);
+    const message = 'Olá Iêda Holanda! Tenho interesse no imóvel ' + item.codigo + ' - ' + item.titulo + '. ' + url.href;
+    const whatsapp = 'https://wa.me/' + BROKER_PHONE + '?text=' + encodeURIComponent(message);
+    return '<li class="bg-white rounded-3xl border border-sand-border p-5 space-y-3">' +
+      '<h3 class="font-heading font-bold text-moss">' + escapeHtml(item.titulo) + '</h3>' +
+      '<p>' + escapeHtml(item.tipo) + ' • ' + escapeHtml(item.bairro) + ' • ' + escapeHtml(item.codigo) + '</p>' +
+      '<a class="text-moss underline" href="' + escapeHtml(url.pathname + url.search) + '">Ver Detalhes</a> · ' +
+      '<a class="text-moss underline" data-contact-origin="card" href="' + escapeHtml(whatsapp) + '">Tenho Interesse</a></li>';
+  }).join('') + '</ul>';
+}
+
+export async function onRequestGet(context) {
+  const response = await context.next();
+  if (!response.ok || !context.env?.DB || !response.headers.get('content-type')?.includes('text/html')) return response;
+  const template = await response.text();
+  let catalog = fallback;
+  let seed = '';
+  try {
+    const {items} = await (await publicProperties(context.env)).json();
+    catalog = renderCatalogLinks(items, new URL(context.request.url).origin);
+    seed = '<script type="application/json" id="catalog-initial-data">' + jsonLd(items) + '</script>';
+  } catch {
+    // A home continua disponível e o cliente pode tentar a API ou usar o catálogo local.
+  }
+  const body = template.replace(catalogMarker, () => catalog).replace(seedMarker, () => seed);
+  const headers = new Headers(response.headers);
+  for (const name of ['content-length', 'content-encoding', 'etag', 'last-modified']) headers.delete(name);
+  headers.set('Cache-Control', 'no-store');
+  return new Response(body, {status: response.status, headers});
+}

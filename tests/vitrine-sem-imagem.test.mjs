@@ -22,7 +22,7 @@ const featureSymbols = [...featureSprite.matchAll(/<symbol id="([^"]+)" viewBox=
 assert.deepEqual(featureSymbols.map(([, key]) => key), ['area_m2', 'bedrooms', 'bathrooms', 'parking']);
 assert.match(featureSymbols[0][2], /M3 3v18h18L3 3Z M7 12v5h5l-5-5Z/);
 assert.doesNotMatch(featureSprite, /<(?:script|foreignObject|image)\b|\bon\w+=|\bhref=/i);
-assert.match(vitrineHtml, /href="\/css\/property-features\.css\?v=4\.8\.0&amp;rev=2"/);
+assert.match(vitrineHtml, /href="\/css\/property-features\.css\?v=4\.9\.0&amp;rev=3"/);
 
 const featureCss = fs.readFileSync(path.join(root, 'public/css/property-features.css'), 'utf8');
 assert.match(featureCss, /repeat\(var\(--feature-columns\), minmax\(0, 1fr\)\)/);
