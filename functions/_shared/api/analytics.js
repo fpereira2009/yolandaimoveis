@@ -1,11 +1,17 @@
 import {HttpError, json, leadCode} from './common.js';
-import {published} from '../property-url.js';
+import {published, propertyPath} from '../property-url.js';
 
-const ttl = 20 * 60_000;
-const refreshFloor = 5 * 60_000;
+const defaultTtlSeconds = 6 * 3600;
 const tokenUrl = 'https://oauth2.googleapis.com/token';
 const encoder = new TextEncoder();
 const pending = new Map();
+const configuration = ['GA4_PROPERTY_ID','GA4_CLIENT_EMAIL','GA4_PRIVATE_KEY'];
+function googleError(operation, status) {
+  return Object.assign(new Error('Consulta GA4 indisponível'),{operation,status});
+}
+function logGoogleError(error) {
+  console.warn('[GA4]',error.operation ?? 'connector',Number.isInteger(error.status)?error.status:'invalid_or_unavailable');
+}
 const demo = {
   audience: {visitors: 82, sessions: 104},
   events: {property_view:60,property_search:102,whatsapp_click:21,lead_whatsapp:11,owner_lead:3,lead_error:2,property_share:6},
@@ -29,7 +35,7 @@ function base64url(bytes) {
 }
 
 async function accessToken(env) {
-  const pem = env.GA4_PRIVATE_KEY.replace(/\\n/g,'\n').replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');
+  const pem = env.GA4_PRIVATE_KEY.replace(/\\r\\n|\\n/g,'\n').replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');
   const key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(pem), c=>c.charCodeAt(0)),
     {name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'}, false, ['sign']);
   const iat = Math.floor(Date.now()/1000);
@@ -40,7 +46,7 @@ async function accessToken(env) {
   const signed = await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,encoder.encode(claim));
   const response = await fetch(tokenUrl,{method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),
     body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:claim+'.'+base64url(new Uint8Array(signed))})});
-  if (!response.ok) throw new Error('OAuth indisponível');
+  if (!response.ok) throw googleError('oauth',response.status);
   const data = await response.json();
   if (typeof data.access_token !== 'string' || !data.access_token) throw new Error('OAuth indisponível');
   return data.access_token;
@@ -54,8 +60,11 @@ const dimension = (row,index) => row.dimensionValues?.[index]?.value;
 const metric = (row,index=0) => count(row.metricValues?.[index]?.value);
 const eventFilter = values => ({filter:{fieldName:'eventName',inListFilter:{values,caseSensitive:true}}});
 const eventNames = Object.keys(demo.events);
+const eventAliases = {view_item:'property_view',generate_lead:'lead_whatsapp'};
+const reportEvents = [...eventNames,...Object.keys(eventAliases)];
 const searchEvents = ['property_search','property_filter'];
-const funnelEvents = ['property_search','property_view','whatsapp_click','lead_whatsapp'];
+const viewEvents = ['view_item','property_view'];
+const contactEvents = ['generate_lead','lead_whatsapp'];
 const demandFields = ['filter_purpose','filter_type','filter_location','filter_bedrooms'].map(key=>'customEvent:'+key);
 const dateKey = () => new Intl.DateTimeFormat('en-CA',{
   timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'
@@ -63,10 +72,11 @@ const dateKey = () => new Intl.DateTimeFormat('en-CA',{
 const shiftDate = (date, days) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0,10);
 
 async function fetchReports(env, start, end, previousStart, previousEnd) {
-  const locations = new Set((await env.DB.prepare('SELECT DISTINCT neighborhood FROM properties WHERE '+published).all())
-    .results.map(row=>row.neighborhood));
+  const catalog=(await env.DB.prepare('SELECT id,code,slug,public_url_terms,neighborhood FROM properties WHERE '+published).all()).results;
+  const locations = new Set(catalog.map(row=>row.neighborhood));
+  const codesByPath = new Map(catalog.map(row=>[propertyPath(row),row.code]));
   const token = await accessToken(env);
-  const url = `https://analyticsdata.googleapis.com/v1beta/properties/${env.GA4_PROPERTY_ID}:runReport`;
+  const url = `https://analyticsdata.googleapis.com/v1beta/properties/${env.GA4_PROPERTY_ID.trim()}:runReport`;
   async function report(dimensions, metrics, dimensionFilter, from=start, to=end) {
     const body = {dateRanges:[{startDate:from,endDate:to}], dimensions:dimensions.map(name=>({name})),
       metrics:metrics.map(name=>({name})), ...(dimensionFilter ? {dimensionFilter} : {})};
@@ -79,7 +89,7 @@ async function fetchReports(env, start, end, previousStart, previousEnd) {
     for (;;) {
       const response = await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
         headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
-      if (!response.ok) throw new Error('Relatório indisponível');
+      if (!response.ok) throw googleError('runReport',response.status);
       const {rows:page=[],rowCount=page.length}=await response.json();
       rows.push(...page);
       if (rows.length>=rowCount) break;
@@ -89,29 +99,59 @@ async function fetchReports(env, start, end, previousStart, previousEnd) {
     return rows;
   }
   const eventCount = ['eventCount'];
+  function aggregateEvents(rows) {
+    if(!rows)return null;
+    const raw=new Map();
+    for(const row of rows){
+      const name=dimension(row,0);
+      if(reportEvents.includes(name))raw.set(name,(raw.get(name)??0)+metric(row));
+    }
+    const totals=Object.fromEntries(eventNames.filter(name=>raw.has(name)).map(name=>[name,raw.get(name)]));
+    for(const [alias,name] of Object.entries(eventAliases)){
+      if(raw.has(alias))totals[name]=raw.get(alias);
+    }
+    return totals;
+  }
+  async function propertyTotals(events, pathFallback=false) {
+    let fields=await report(['customEvent:property_code','eventName'],eventCount,eventFilter(events)).catch(error=>{
+      if(!pathFallback||error.status!==400)throw error;
+      logGoogleError(error);
+      return [];
+    });
+    let codeFor=row=>dimension(row,0);
+    if(pathFallback&&!fields.some(row=>/^YTI-\d{4,}$/.test(codeFor(row)))){
+      fields=await report(['pagePath','eventName'],eventCount,eventFilter(events));
+      codeFor=row=>codesByPath.get(dimension(row,0));
+    }
+    const primary=fields.some(row=>dimension(row,1)===events[0]&&/^YTI-\d{4,}$/.test(codeFor(row)));
+    const totals=new Map();
+    for(const row of fields){
+      const code=codeFor(row);
+      if(!/^YTI-\d{4,}$/.test(code)||dimension(row,1)!==(primary?events[0]:events[1]))continue;
+      totals.set(code,(totals.get(code)??0)+metric(row));
+    }
+    return [...totals].map(([code,count])=>({code,count})).sort((a,b)=>b.count-a.count||a.code.localeCompare(b.code));
+  }
   const result = await Promise.allSettled([
     report([],['activeUsers','sessions']),
-    report(['customEvent:property_code'],eventCount,eventFilter(['property_view'])),
+    propertyTotals(viewEvents,true),
     report(demandFields,eventCount,{andGroup:{expressions:[
       eventFilter(searchEvents),
       {filter:{fieldName:'customEvent:no_results',inListFilter:{values:['true','1']}}}
     ]}}),
-    report(['eventName'],eventCount,eventFilter(eventNames)),
-    report(['eventName'],eventCount,eventFilter(eventNames),previousStart,previousEnd),
+    report(['eventName'],eventCount,eventFilter(reportEvents)),
+    report(['eventName'],eventCount,eventFilter(reportEvents),previousStart,previousEnd),
     report(demandFields,eventCount,eventFilter(searchEvents)),
-    report(['customEvent:property_code'],eventCount,eventFilter(['lead_whatsapp'])),
+    propertyTotals(contactEvents),
     report(['eventName','customEvent:filter_purpose'],eventCount,eventFilter(['property_search'])),
-    report(['eventName','customEvent:property_purpose'],eventCount,eventFilter(funnelEvents.slice(1))),
+    report(['eventName','customEvent:property_purpose'],eventCount,eventFilter([...viewEvents,'whatsapp_click',...contactEvents])),
     report([],['activeUsers','sessions'],undefined,previousStart,previousEnd)
   ]);
-  if (result.every(item=>item.status==='rejected')) throw new Error('GA4 indisponível');
+  for(const item of result)if(item.status==='rejected')logGoogleError(item.reason);
+  if (result.every(item=>item.status==='rejected')) return {status:'unavailable',data:null};
   const rows = index => result[index].status === 'fulfilled' ? result[index].value : null;
   const [audience] = rows(0) ?? [];
   const [previousAudience] = rows(9) ?? [];
-  const eventTotals = index => rows(index) && Object.fromEntries(rows(index)
-    .map(row=>[dimension(row,0),metric(row)]).filter(([event])=>eventNames.includes(event)));
-  const propertyTotals = index => rows(index)?.map(row=>({code:dimension(row,0),count:metric(row)}))
-    .filter(row=>/^YTI-\d{4,}$/.test(row.code)) ?? null;
   const demand = index => rows(index)?.map(row=>({
     purpose:dimension(row,0),type:dimension(row,1),
     location:dimension(row,2)==='Todos' || locations.has(dimension(row,2)) ? dimension(row,2) : null,
@@ -119,41 +159,49 @@ async function fetchReports(env, start, end, previousStart, previousEnd) {
   })).filter(row=>purposes.has(row.purpose)&&types.has(row.type)&&/^(?:\d{1,2}|\(not set\))$/.test(row.bedrooms)) ?? null;
   const segmented = {};
   for (const purpose of ['Comprar','Alugar']) {
-    segmented[purpose] = rows(7) && rows(8) ? Object.fromEntries([...rows(7),...rows(8)]
-      .filter(row=>dimension(row,1)===purpose && funnelEvents.includes(dimension(row,0)))
-      .map(row=>[dimension(row,0),metric(row)])) : null;
+    segmented[purpose] = rows(7) && rows(8) ? aggregateEvents([...rows(7),...rows(8)]
+      .filter(row=>dimension(row,1)===purpose)) : null;
   }
   return {
     status:result.some(item=>item.status==='rejected')?'partial':'ok',
     data:{
       audience:rows(0) ? {visitors:metric(audience ?? {}),sessions:metric(audience ?? {},1)} : null,
       previousAudience:rows(9) ? {visitors:metric(previousAudience ?? {}),sessions:metric(previousAudience ?? {},1)} : null,
-      properties:propertyTotals(1), noResults:demand(2), events:eventTotals(3), previous:eventTotals(4),
-      demand:demand(5), propertyContacts:propertyTotals(6), segmented
+      properties:rows(1), noResults:demand(2), events:aggregateEvents(rows(3)), previous:aggregateEvents(rows(4)),
+      demand:demand(5), propertyContacts:rows(6), segmented
     }
   };
 }
 
-export async function analyticsData(env, request, start, end) {
+export async function analyticsData(env, request, start, end, {cacheOnly=false}={}) {
   const url = new URL(request.url);
   if (env.EXP_GA4_DEMO === '1' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname)) {
     return {status:'demo',data:demo};
   }
-  const id = env.GA4_PROPERTY_ID;
-  if (!/^\d{1,20}$/.test(id ?? '') || !env.GA4_CLIENT_EMAIL || !env.GA4_PRIVATE_KEY) {
-    return {status:'not_configured',data:null};
+  const missing=configuration.filter(name=>!env[name]?.trim());
+  const id=env.GA4_PROPERTY_ID?.trim();
+  const invalid=id && !/^\d{1,20}$/.test(id)?['GA4_PROPERTY_ID']:[];
+  if (missing.length || invalid.length) {
+    return {status:'not_configured',data:null,missing,invalid};
   }
-  const period = 'report-v3:'+start+'/'+end;
-  const lookup = env.DB.prepare('SELECT payload, fetched_at FROM analytics_cache WHERE property_id=? AND period_key=?').bind(id,period);
+  const dates=start+'/'+end;
+  const period='report-v4:'+dates;
+  const lookup = env.DB.prepare(`SELECT period_key,payload,fetched_at FROM analytics_cache
+    WHERE property_id=? AND period_key IN (?,?) ORDER BY (period_key=?) DESC LIMIT 1`).bind(id,period,'report-v3:'+dates,period);
   let previous;
   try { previous = await lookup.first(); } catch { return {status:'unavailable',data:null}; }
-  const age = previous ? Date.now()-previous.fetched_at : Infinity;
+  const age = previous?.period_key===period ? Date.now()-previous.fetched_at : Infinity;
   let cached;
   if (previous) {
-    try { cached = JSON.parse(previous.payload); } catch { /* cache local inválido */ }
+    try {
+      const entry=JSON.parse(previous.payload);
+      if(entry.data && ['ok','partial'].includes(entry.status))cached=entry;
+    } catch { /* cache local inválido */ }
   }
-  const cacheAge = url.searchParams.get('refresh')==='1' ? refreshFloor : ttl;
-  if (cached && age < cacheAge) return cached;
+  const seconds=Number(env.GA4_CACHE_TTL_SECONDS ?? defaultTtlSeconds);
+  const ttl=(Number.isSafeInteger(seconds)&&seconds>0?seconds:defaultTtlSeconds)*1000;
+  if (cached && age<ttl && (cacheOnly || url.searchParams.get('refresh')!=='1')) return cached;
+  if (cacheOnly) return cached?{status:'stale',data:cached.data}:{status:'unavailable',data:null};
   const key = id+'/'+period;
   if (!pending.has(key)) {
     const task = (async () => {
@@ -161,7 +209,12 @@ export async function analyticsData(env, request, start, end) {
       const previousEnd = shiftDate(start,-1);
       const days = (Date.parse(end)-Date.parse(start))/86400000;
       try { report = await fetchReports(env,start,end,shiftDate(previousEnd,-days),previousEnd); }
-      catch { report = cached?.data ? {status:'stale',data:cached.data} : {status:'unavailable',data:null}; }
+      catch(error) {
+        logGoogleError(error);
+        report={status:'unavailable',data:null};
+      }
+      if(report.status!=='ok'&&cached)return {status:'stale',data:cached.data};
+      if(!report.data)return report;
       try {
         await env.DB.prepare(`INSERT INTO analytics_cache(property_id,period_key,payload,fetched_at) VALUES(?,?,?,?)
           ON CONFLICT(property_id,period_key) DO UPDATE SET payload=excluded.payload,fetched_at=excluded.fetched_at`)
@@ -179,11 +232,11 @@ export async function crmAnalytics(env, request) {
   if (!['7','30','90'].includes(period)) throw new HttpError(400, 'Período inválido.');
   const end = dateKey();
   const start = shiftDate(end,1-Number(period));
-  const [leads,properties,funnel,listing,ga4,commercial,pendingLeads] = await Promise.all([
+  const [leads,properties,funnel,listing,ga4,commercial,pendingLeads,propertyLeads] = await Promise.all([
     env.DB.prepare("SELECT count(*) AS count FROM leads WHERE deleted_at IS NULL AND date(created_at, '-3 hours') BETWEEN ? AND ?").bind(start,end).first(),
     env.DB.prepare('SELECT purpose,type,count(*) AS count FROM properties WHERE '+published+' GROUP BY purpose,type ORDER BY purpose,type').all(),
     env.DB.prepare('SELECT stage,count(*) AS count FROM leads WHERE deleted_at IS NULL GROUP BY stage').all(),
-    env.DB.prepare('SELECT code,type,neighborhood,purpose,bedrooms FROM properties WHERE '+published).all(),
+    env.DB.prepare('SELECT code,type,neighborhood,purpose,bedrooms,status FROM properties WHERE '+published).all(),
     analyticsData(env,request,start,end),
     env.DB.prepare(`WITH first_note AS (
       SELECT l.id,l.stage,MIN(julianday(e.created_at)) AS first_at,l.created_at FROM leads l
@@ -203,7 +256,10 @@ export async function crmAnalytics(env, request) {
       WHERE l.deleted_at IS NULL AND l.stage!='Fechado'
         AND (l.followup_at<=? OR (l.source='Site' AND l.stage='Novo Lead'
         AND NOT EXISTS (SELECT 1 FROM lead_events e WHERE e.lead_id=l.id AND e.kind='nota')))
-      ORDER BY COALESCE(l.followup_at,date(l.created_at)),l.created_at,l.id`).bind(end).all()
+      ORDER BY COALESCE(l.followup_at,date(l.created_at)),l.created_at,l.id`).bind(end).all(),
+    env.DB.prepare(`SELECT p.code, count(*) AS count FROM leads l JOIN properties p ON p.id=l.property_id
+      WHERE l.deleted_at IS NULL AND l.source='Site' AND date(l.created_at,'-3 hours') BETWEEN ? AND ?
+      GROUP BY p.code`).bind(start,end).all()
   ]);
   const catalog = new Map(listing.results.map(row=>[row.code,row]));
   const locations = new Set(listing.results.map(row=>row.neighborhood));
@@ -213,6 +269,7 @@ export async function crmAnalytics(env, request) {
   const noResults = cleanDemand(ga4.data?.noResults)?.map(row=>({
     ...row,
     activeListings: row.location === null || row.bedrooms === '(not set)' ? null : listing.results.filter(property=>
+      property.status==='Disponível' &&
       (row.purpose==='Todos' || property.purpose===row.purpose) &&
       (row.type==='Todos' || property.type===row.type) &&
       (row.location==='Todos' || property.neighborhood===row.location) &&
@@ -227,8 +284,9 @@ export async function crmAnalytics(env, request) {
     demand:cleanDemand(ga4.data.demand), noResults
   };
   return json({period,start,end,crm:{leads:leads.count,properties:properties.results,funnel:funnel.results,
-    commercial,pending:pendingLeads.results.map(({id,...row})=>({...row,id:leadCode(id)}))},
-    ga4Status:ga4.status,ga4:report},200,{'Cache-Control':'no-store'});
+    commercial,propertyContacts:propertyLeads.results,pending:pendingLeads.results.map(({id,...row})=>({...row,id:leadCode(id)}))},
+    ga4Status:ga4.status,ga4Configuration:ga4.status==='not_configured'?{missing:ga4.missing,invalid:ga4.invalid}:undefined,
+    ga4:report},200,{'Cache-Control':'no-store'});
 }
 
 export async function crmToday(env) {

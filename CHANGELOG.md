@@ -7,6 +7,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 Nenhuma alteração pendente registrada.
 
+## [4.11.1]
+
+- Ajusta a integração da Inteligência Web com OAuth2 e GA4 Data API v1beta, com aliases de eventos, cache D1, atualização forçada e fallback com diagnóstico sanitizado.
+- Usa contatos agregados do D1 para avaliar a eficiência dos anúncios e reaproveita o cache semanal em Meu dia.
+
 ## [4.11.0]
 
 - Consolida a Inteligência Web V3 da 4.10.0 com o Meu dia V2, incluindo a contagem de imóveis disponíveis e reservados e a restauração dos ícones do CRM.

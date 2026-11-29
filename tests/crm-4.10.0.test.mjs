@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import vm from 'node:vm';
 import { crmAnalytics, crmToday } from '../functions/_shared/api/analytics.js';
+import { getMeuDia } from '../functions/_shared/api/meu-dia.js';
 import { onRequest } from '../functions/_shared/api/router.js';
 
 const root = new URL('../',import.meta.url);
@@ -223,6 +224,7 @@ test('0013 é incremental e o painel preserva D1, isolamento e cache de GA4',asy
   }}};
   const unconfigured=await(await crmAnalytics(env,request('?period=7'))).json();
   assert.equal(unconfigured.ga4Status,'not_configured');
+  assert.deepEqual(unconfigured.ga4Configuration,{missing:['GA4_PROPERTY_ID','GA4_CLIENT_EMAIL','GA4_PRIVATE_KEY'],invalid:[]});
   assert.equal(unconfigured.crm.leads,3);
   assert.equal(unconfigured.crm.properties.length,3);
   const today=await(await crmToday(env)).json();
@@ -248,21 +250,40 @@ test('0013 é incremental e o painel preserva D1, isolamento e cache de GA4',asy
   const key=generateKeyPairSync('rsa',{modulusLength:2048});
   const pem=key.privateKey.export({type:'pkcs8',format:'pem'}).toString();
   const urls=[];
+  let rejectStatus=0;
+  let signatures=0;
+  const log=t.mock.method(console,'warn',()=>{});
+  const row=(values,value)=>({dimensionValues:values.map(value=>({value})),metricValues:[{value:String(value)}]});
   t.mock.method(globalThis,'fetch',async (url,options)=>{
     urls.push(url);
     if(url==='https://oauth2.googleapis.com/token'){
       const [header,payload,signature]=options.body.get('assertion').split('.');
+      signatures++;
       assert.equal(JSON.parse(Buffer.from(header,'base64url')).alg,'RS256');
       assert.equal(JSON.parse(Buffer.from(payload,'base64url')).scope,'https://www.googleapis.com/auth/analytics.readonly');
+      assert.equal(JSON.parse(Buffer.from(payload,'base64url')).aud,'https://oauth2.googleapis.com/token');
       assert.ok(verify('RSA-SHA256',Buffer.from(header+'.'+payload),key.publicKey,Buffer.from(signature,'base64url')));
       return Response.json({access_token:'token-sintetico'});
     }
     assert.match(url,/^https:\/\/analyticsdata\.googleapis\.com\/v1beta\/properties\/\d+:runReport$/);
+    if(rejectStatus)return Response.json({message:'conteúdo sensível de teste'},{status:rejectStatus});
     const query=JSON.parse(options.body);
     if(!query.dimensions.length)return Response.json({rows:[{metricValues:[{value:'12'},{value:'34'}]}]});
     if(query.dimensions[0].name==='customEvent:property_code'&&JSON.stringify(query.dimensionFilter).includes('property_view')){
+      if(url.includes('/456:'))return Response.json({}, {status:400});
       const value=query.offset==='1'?'YTI-9002':'YTI-9001';
-      return Response.json({rowCount:2,rows:[{dimensionValues:[{value}],metricValues:[{value:'9'}]}]});
+      return Response.json({rowCount:2,rows:[row([value,'view_item'],9)]});
+    }
+    if(query.dimensions[0].name==='pagePath'){
+      const {slug}=sqlite.prepare("SELECT slug FROM properties WHERE code='YTI-9001'").get();
+      return Response.json({rows:[row(['/imoveis/'+slug,'property_view'],8),row(['/fora-do-catalogo','property_view'],70)]});
+    }
+    if(query.dimensions.length===1&&query.dimensions[0].name==='eventName'){
+      return Response.json({rows:[row(['view_item'],18),row(['property_view'],99),row(['generate_lead'],4),
+        row(['lead_whatsapp'],89),row(['whatsapp_click'],11),row(['property_filter'],9),row(['property_share'],6),row(['lead_error'],2)]});
+    }
+    if(query.dimensions[0].name==='customEvent:filter_purpose'){
+      return Response.json({rows:[row(['Alugar','Casa','Jardim da Serra','3'],7),row(['Alugar','Casa','dado-nao-permitido','3'],4)]});
     }
     return Response.json({rows:[{dimensionValues:[{value:'dado-nao-permitido'}],metricValues:[{value:'9'}]}]});
   });
@@ -271,10 +292,49 @@ test('0013 é incremental e o painel preserva D1, isolamento e cache de GA4',asy
   assert.equal(first.ga4Status,'ok');
   assert.deepEqual(first.ga4.audience,{visitors:12,sessions:34});
   assert.deepEqual(first.ga4.properties.map(row=>row.code),['YTI-9001','YTI-9002']);
+  assert.equal(first.ga4.events.property_view,18);
+  assert.equal(first.ga4.events.lead_whatsapp,4);
+  assert.equal(first.ga4.events.property_share,6);
+  assert.equal(first.ga4.noResults[0].count,7);
+  assert.equal(first.ga4.noResults[1].location,null);
+  assert.ok(first.crm.propertyContacts.some(row=>row.code==='YTI-9001'&&row.count===1));
   assert.equal(urls.length,12);
-  await crmAnalytics(ga,request('?period=7&refresh=1'));
+  await crmAnalytics(ga,request('?period=7'));
   assert.equal(urls.length,12);
-  await crmAnalytics({...ga,GA4_PROPERTY_ID:'456'},request('?period=7'));
+  const escapedKey=pem.replace(/\n/g,'\\n');
+  await crmAnalytics({...ga,GA4_PRIVATE_KEY:escapedKey},request('?period=7&refresh=1'));
   assert.equal(urls.length,24);
+  assert.equal(signatures,2);
+  sqlite.exec(read('migrations/0014_meu_dia_v2.sql'));
+  const day=await getMeuDia(ga,request(''));
+  assert.ok(day.insights.some(item=>item.title==='Oportunidade de captação'));
+  assert.equal(urls.length,24);
+  const withPaths=await(await crmAnalytics({...ga,GA4_PROPERTY_ID:'456'},request('?period=7'))).json();
+  assert.deepEqual(withPaths.ga4.properties.map(row=>[row.code,row.count]),[['YTI-9001',8]]);
   assert.equal(sqlite.prepare('SELECT count(*) AS n FROM analytics_cache').get().n,2);
+  const cachedBefore=sqlite.prepare("SELECT payload,fetched_at FROM analytics_cache WHERE property_id='123'").get();
+  assert.doesNotMatch(cachedBefore.payload,/dado-nao-permitido|demo@example\.invalid|token-sintetico/);
+  for(const code of [400,401,403,429]){
+    rejectStatus=code;
+    const degraded=await(await crmAnalytics(ga,request('?period=7&refresh=1'))).json();
+    assert.equal(degraded.ga4Status,'stale');
+    assert.equal(degraded.ga4.events.property_share,6);
+    assert.equal(degraded.crm.leads,first.crm.leads);
+    assert.ok(log.mock.calls.some(call=>call.arguments.includes(code)));
+  }
+  assert.doesNotMatch(JSON.stringify(log.mock.calls.map(call=>call.arguments)),/conteúdo sensível|token-sintetico/);
+  assert.deepEqual(sqlite.prepare("SELECT payload,fetched_at FROM analytics_cache WHERE property_id='123'").get(),cachedBefore);
+  const noFallback=await(await crmAnalytics({...ga,GA4_PROPERTY_ID:'789'},request('?period=30'))).json();
+  assert.equal(noFallback.ga4Status,'unavailable');
+  assert.equal(noFallback.ga4,null);
+  assert.ok(noFallback.crm.leads>0);
+  const callsBeforeMiss=urls.length;
+  const uncachedDay=await getMeuDia({...ga,GA4_PROPERTY_ID:'987'},request(''));
+  assert.ok(uncachedDay.insights.every(item=>item.title==='Estoque baixo'));
+  assert.equal(urls.length,callsBeforeMiss);
+  rejectStatus=0;
+  sqlite.prepare("UPDATE analytics_cache SET fetched_at=? WHERE property_id='123'").run(Date.now()-10_000);
+  const refreshed=await(await crmAnalytics({...ga,GA4_CACHE_TTL_SECONDS:'5'},request('?period=7'))).json();
+  assert.equal(refreshed.ga4Status,'ok');
+  assert.ok(urls.length>callsBeforeMiss);
 });
