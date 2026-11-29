@@ -112,6 +112,8 @@ const crcCtx = {
   getModalityBadge(){return ''}, esc(v){return String(v ?? '')}, normPhone(v){return String(v).replace(/\D/g,'')},
   lucide:{createIcons(){}}, dmyBR(v){return v}
 };
+vm.runInNewContext(read('public/js/crm-core.js'), crcCtx);
+vm.runInNewContext(`crcClients = ${JSON.stringify(clients)};`, crcCtx);
 vm.runInNewContext(read('public/js/crm-clients.js'), crcCtx);
 crcCtx.setCrcFilter('inactive_recent');
 check(grid.innerHTML.includes('Cliente Inativo Recente') && !grid.innerHTML.includes('Cliente Recente</h4>'), 'bucket +30 dias sem fuga do recente');
@@ -127,6 +129,6 @@ check(grid.innerHTML.includes('Cliente Recente') && grid.innerHTML.includes('Cli
 check(buttons[0].attrs['aria-pressed']==='true' && buttons[8].attrs['aria-pressed']==='false', 'seleção única entre duas linhas');
 check(read('wrangler.toml').includes('yolanda-crm-dev') && read('wrangler.toml').includes('yolanda-imoveis-dev'), 'separação dos ambientes preservada');
 check(read('functions/_shared/access-auth.js').includes("redirect: 'manual'"), 'correção JWT mantida');
-check(JSON.parse(read('package.json')).version==='4.9.0', 'versão declarada 4.5.2');
+check(JSON.parse(read('package.json')).version==='4.11.0', 'versão declarada 4.5.2');
 check(read('public/index.html').includes('crm-input-masks.js?v=4.9.0') && html.includes('?v=4.5.3'), 'atualização dos recursos JS sem cache antigo');
 console.log(`PASSOU: ${checks} verificações específicas da versão 4.5.2.`);

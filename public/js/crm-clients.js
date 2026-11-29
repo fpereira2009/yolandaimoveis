@@ -1,4 +1,4 @@
-        // 5. CRC RENDERING & BUCKETS DE ÚLTIMO CONTATO / FOLLOW-UP
+        // 5. CRM RENDERING & BUCKETS DE ÚLTIMO CONTATO / FOLLOW-UP
         function getCrcContactBucket(client) {
             const minus30Iso = addDaysBR(-30);
             const minus365Iso = addDaysBR(-365);
@@ -79,7 +79,7 @@
             if (filtered.length === 0) {
                 grid.innerHTML = `
                     <div class="col-span-full bg-white rounded-3xl border border-sand-border p-10 text-center">
-                        <p class="font-heading font-bold text-moss text-base">Nenhum cliente encontrado neste filtro do CRC</p>
+                        <p class="font-heading font-bold text-moss text-base">Nenhum cliente encontrado neste filtro do CRM</p>
                     </div>
                 `;
                 return;
@@ -121,7 +121,7 @@
                         </div>
 
                         <div class="space-y-1 text-xs">
-                            <p class="text-charcoal/65"><strong class="text-moss">Último contato:</strong> ${esc(c.lastInteraction)}</p>
+                            <p class="text-charcoal/65"><strong class="text-moss">Último contato:</strong> ${esc(crmDisplayText(c.lastInteraction))}</p>
                             <p class="text-charcoal/85"><strong class="text-terracotta">Próxima ação:</strong> ${esc(c.nextAction)}</p>
                         </div>
                     </div>
@@ -166,7 +166,7 @@
             const f = document.getElementById('crc-name').closest('form');
             f.reset();
             document.getElementById('crc-edit-id').value = '';
-            document.getElementById('crc-modal-title').textContent = 'Novo Contato no CRC';
+            document.getElementById('crc-modal-title').textContent = 'Novo Contato no CRM';
             document.getElementById('crc-delete-btn').classList.add('hidden');
             document.getElementById('new-crc-modal').classList.remove('hidden');
             lucide.createIcons();
@@ -200,13 +200,13 @@
                 }
                 const c = await api('/clients', { method: 'POST', body: crcBody() });
                 closeModal('new-crc-modal'); event.target.reset(); await loadAll();
-                showToast(`${c.name} cadastrado no CRC` + (c.leadCreated ? ' e adicionado ao funil como lead!' : '!'));
+                showToast(`${c.name} cadastrado no CRM` + (c.leadCreated ? ' e adicionado ao funil como lead!' : '!'));
             } catch (e) { showToast(e.message); }
         }
 
         async function deleteClient() {
             const id = document.getElementById('crc-edit-id').value;
-            if (!id || !confirm('Excluir este cliente do CRC? Os leads dele continuam no funil.')) return;
+            if (!id || !confirm('Excluir este cliente do CRM? Os leads dele continuam no funil.')) return;
             try { await api('/clients/' + id, { method: 'DELETE' }); closeModal('new-crc-modal'); await loadAll(); showToast('Cliente excluído.'); }
             catch (e) { showToast(e.message); }
         }

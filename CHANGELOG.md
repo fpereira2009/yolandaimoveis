@@ -7,6 +7,32 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 Nenhuma alteração pendente registrada.
 
+## [4.11.0]
+
+- Consolida a Inteligência Web V3 da 4.10.0 com o Meu dia V2, incluindo a contagem de imóveis disponíveis e reservados e a restauração dos ícones do CRM.
+- Meu dia V2 com prioridades determinísticas, agenda, insights, ações de atendimento e modo offline somente leitura.
+- Migration incremental `0014_meu_dia_v2.sql` validada no D1 local. Leads históricos continuam com os novos campos vazios.
+
+## [4.10.0]
+
+- Inteligência Web com cartões de Vitrine e Captação no mobile e PDF A4 multipágina com listas completas e glossário expandido.
+
+- Removidos os botões de cópia para WhatsApp e de mensagem de captação da Inteligência Web. O PDF A4 e os cartões informativos de captação continuam disponíveis.
+
+- Inteligência Web V3 (Sprint A): Usuários, glossário no rodapé, selo de ambiente, amostras pequenas, perdas e taxas por evento, legendas Venda/Locação e Semáforo Geral.
+
+- Inteligência Web em página única com resumo de três frases, semáforos, ações para hoje, dados do funil comercial e exportação agregada para PDF A4 e WhatsApp.
+
+- Relatório de Inteligência Imobiliária em uma página A4, com KPIs por jornada, gráficos, tabelas e ações comerciais. Instalação PWA no rodapé de Meu dia quando elegível.
+
+- Meu dia e relatórios com a identidade visual do Funil de Vendas, sidebar fixa no desktop e barra inferior rolável no mobile. O submenu Inteligência Web reúne as quatro páginas de performance da vitrine.
+- Meu dia com agenda e indicadores do D1 e terminologia CRM na interface.
+- App instalável com manifesto e service worker sem cache de dados ou tratamento de autenticação.
+- Relatórios Visão, Funil, Demanda e Vitrine com períodos de 7, 30 e 90 dias e visualização executiva para PDF A4.
+- Removidos importação e exportação CSV do CRM, resolvedores de imagens externas e referências legadas a planilhas no catálogo.
+- Cache agregado GA4 por propriedade e intervalo, com migration incremental 0013 e atualização controlada.
+- Ambiente Wrangler isolado para homologação com dados sintéticos em localhost.
+
 ## [4.9.0]
 
 - Home com marco semântico de conteúdo principal e contraste reforçado. As filas fora da área visível têm layout adiado, e os controles medem a rolagem após o layout. A ficha SSR pré-carrega a foto principal adequada à largura de tela e usa a versão original ao ampliar.

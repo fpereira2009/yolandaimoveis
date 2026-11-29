@@ -73,15 +73,4 @@ async function deletePropertyWithMedia(env, id) {
   return { ok: true, imagesRemoved: images.length };
 }
 
-async function importProperties(env, b) {
-  const rows = Array.isArray(b.rows) ? b.rows.slice(0, 200) : [];
-  const created = [], skipped = [];
-  for (let i = 0; i < rows.length; i++) {
-    try { created.push(await insertProperty(env, await propValues(rows[i], { defaults: true }))); }
-    catch (e) { skipped.push({ row: i + 1, error: e.message }); }
-  }
-  return { created: created.length, skipped };
-}
-
-
-export {propValues,insertProperty,patchProperty,deletePropertyWithMedia,importProperties};
+export {propValues,insertProperty,patchProperty,deletePropertyWithMedia};

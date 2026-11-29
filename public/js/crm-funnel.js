@@ -149,10 +149,10 @@
                                 ${getLeadPropertyChips(lead)}
                             </div>
                             ${linkedClient ? `
-                                <button type="button" onclick="openClientFromLead('${esc(lead.id)}')" title="Abrir ficha no CRC"
+                                <button type="button" onclick="openClientFromLead('${esc(lead.id)}')" title="Abrir ficha no CRM"
                                         class="shrink-0 px-2 py-1 rounded-lg bg-moss-soft hover:bg-moss hover:text-white text-moss text-[10px] font-heading font-bold inline-flex items-center gap-1 transition-colors">
                                     <i data-lucide="user-check" class="w-3 h-3"></i>
-                                    <span>CRC</span>
+                                    <span>CRM</span>
                                 </button>
                             ` : ''}
                         </div>
@@ -174,7 +174,7 @@
 
                         ${lead.history && lead.history.length ? `
                         <p class="text-xs text-charcoal/70 bg-sand/60 p-2.5 rounded-xl border border-sand-border line-clamp-2">
-                            "${esc(lead.history[0].text)}"
+                            "${esc(crmDisplayText(lead.history[0].text))}"
                         </p>` : ''}
                     </div>
 
@@ -296,7 +296,7 @@
             if (!lead) return;
             const client = findClientForLead(lead);
             if (!client) {
-                showToast('Este lead ainda não possui ficha vinculada no CRC.');
+                showToast('Este lead ainda não possui ficha vinculada no CRM.');
                 return;
             }
             closeModal('lead-detail-modal');

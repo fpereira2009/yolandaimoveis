@@ -93,11 +93,15 @@
             let data = null;
             try { data = await r.json(); } catch (e) {}
             if (!r.ok) {
-                const err = new Error((data && data.error) || 'Erro ' + r.status);
+                const err = new Error(crmDisplayText((data && data.error) || 'Erro ' + r.status));
                 err.status = r.status;
                 throw err;
             }
             return data;
+        }
+
+        function crmDisplayText(value) {
+            return String(value ?? '').replace(/(\b(?:no|do) )CRC\b/g, '$1CRM');
         }
 
         function esc(s) {
@@ -157,7 +161,7 @@
         function logoutApp() { location.href = '/cdn-cgi/access/logout'; }
 
         // UI State
-        let currentMainTab = 'funil';
+        let currentMainTab = 'dia';
         let funnelViewMode = 'tabs';
         let funnelModalityFilter = 'Todos';
         let funnelCategoryFilter = 'Todas';

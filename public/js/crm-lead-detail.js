@@ -21,9 +21,9 @@
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
                         ${linkedClient ? `
-                            <button type="button" onclick="openClientFromLead('${esc(lead.id)}')" title="Ver ficha no CRC" class="px-2.5 py-2 rounded-xl bg-moss-soft hover:bg-moss hover:text-white text-moss font-heading font-bold text-xs inline-flex items-center gap-1 transition-colors">
+                            <button type="button" onclick="openClientFromLead('${esc(lead.id)}')" title="Ver ficha no CRM" class="px-2.5 py-2 rounded-xl bg-moss-soft hover:bg-moss hover:text-white text-moss font-heading font-bold text-xs inline-flex items-center gap-1 transition-colors">
                                 <i data-lucide="user-check" class="w-4 h-4"></i>
-                                <span class="hidden sm:inline">Ver no CRC</span>
+                                <span class="hidden sm:inline">Ver no CRM</span>
                             </button>
                         ` : ''}
                         <button onclick="openEditLead('${esc(lead.id)}')" title="Editar lead" class="p-2 rounded-xl bg-sand text-moss"><i data-lucide="pencil" class="w-5 h-5"></i></button>
@@ -161,7 +161,7 @@
                     ${(lead.history || []).map(item => `
                         <div class="p-3 rounded-xl bg-sand/50 border border-sand-border text-xs space-y-0.5">
                             <span class="text-[11px] font-bold text-terracotta">${esc(item.date)}</span>
-                            <p class="text-charcoal/85">${esc(item.text)}</p>
+                            <p class="text-charcoal/85">${esc(crmDisplayText(item.text))}</p>
                         </div>
                     `).join('')}
                 </div>

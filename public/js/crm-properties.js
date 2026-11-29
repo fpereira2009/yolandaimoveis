@@ -41,7 +41,7 @@
                     </div>
                 </article>`;
             }).join('')
-                : '<p class="col-span-full text-center text-sm text-charcoal/60 py-10">Nenhum imóvel cadastrado ainda. Use "Novo Imóvel" ou importe um CSV.</p>';
+                : '<p class="col-span-full text-center text-sm text-charcoal/60 py-10">Nenhum imóvel cadastrado ainda. Use "Novo Imóvel".</p>';
             if (window.lucide) lucide.createIcons();
         }
 

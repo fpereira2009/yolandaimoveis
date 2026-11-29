@@ -13,30 +13,8 @@
 
         async function loadCleanSocialImage(rawUrl) {
             const clean = String(rawUrl || '').trim();
-            if (!clean) return null;
-
-            // Use o proxy same-origin para gerar cards, inclusive quando a vitrine
-            // utiliza domínio público R2 com política CORS diferente.
-            const r2Key = clean.match(/(?:^|\/)(properties\/\d+\/[0-9a-f-]{36}\.(?:webp|jpg))$/);
-            if (r2Key) {
-                const img = await loadCanvasImageSafe('/api/media/file/' + r2Key[1], false);
-                if (img) return img;
-            }
-
-            let targetUrl = clean;
-            const driveMatch = clean.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([a-zA-Z0-9_-]+)/i);
-            if (driveMatch && driveMatch[1]) {
-                targetUrl = `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w1200`;
-            }
-
-            const directImg = await loadCanvasImageSafe(targetUrl, true);
-            if (directImg) return directImg;
-
-            if (/^https?:\/\//i.test(targetUrl)) {
-                const proxiedImg = await loadCanvasImageSafe('https://corsproxy.io/?' + encodeURIComponent(targetUrl), true);
-                if (proxiedImg) return proxiedImg;
-            }
-            return null;
+            const path = clean.match(/^\/api\/media\/file\/properties\/\d+\/[0-9a-f-]{36}\.(?:webp|jpg)$/i);
+            return path ? loadCanvasImageSafe(path[0], false) : null;
         }
 
         function drawSocialRoundedRect(ctx, x, y, w, h, r) {
@@ -297,53 +275,4 @@
                     btnEl.classList.remove('opacity-60');
                 }
             }
-        }
-
-        function parseCsv(text) {
-            const delim = (text.split('\n')[0].match(/;/g) || []).length > (text.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
-            const rows = []; let row = [], cur = '', q = false;
-            for (let i = 0; i < text.length; i++) {
-                const ch = text[i];
-                if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
-                else if (ch === '"') q = true;
-                else if (ch === delim) { row.push(cur); cur = ''; }
-                else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); cur = ''; if (row.some(c => c.trim())) rows.push(row); row = []; }
-                else cur += ch;
-            }
-            row.push(cur); if (row.some(c => c.trim())) rows.push(row);
-            return rows;
-        }
-        function brNumber(v) {
-            let t = String(v || '').replace(/[^\d.,]/g, '');
-            if (!t) return 0;
-            if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
-            return Math.round(Number(t)) || 0;
-        }
-        async function importPropsCsv(input) {
-            const file = input.files[0]; input.value = '';
-            if (!file) return;
-            const rows = parseCsv((await file.text()).replace(/^\uFEFF/, ''));
-            if (rows.length < 2) { showToast('CSV vazio ou sem linhas de dados.'); return; }
-            const head = rows[0].map(h => normTxt(h).trim().replace(/\s+/g, '_'));
-            const col = (r, names) => { for (const n of names) { const i = head.indexOf(n); if (i >= 0 && String(r[i] || '').trim()) return String(r[i]).trim(); } return ''; };
-            const items = rows.slice(1).map(r => ({
-                title: col(r, ['titulo', 'title', 'nome', 'imovel']),
-                purpose: /alug|loca/.test(normTxt(col(r, ['finalidade', 'modalidade', 'operacao']))) ? 'Alugar' : 'Comprar',
-                type: col(r, ['tipo', 'categoria']) || 'Casa', neighborhood: col(r, ['bairro', 'regiao', 'localidade']),
-                city: col(r, ['cidade', 'municipio']) || 'Resende - RJ', price: brNumber(col(r, ['valor', 'preco', 'price'])),
-                area_m2: brNumber(col(r, ['area_m2', 'area', 'metragem'])), bedrooms: brNumber(col(r, ['quartos', 'dormitorios'])),
-                bathrooms: brNumber(col(r, ['banheiros', 'wc'])), parking: brNumber(col(r, ['vagas', 'garagem'])),
-                badge: col(r, ['destaque', 'selo']), description: col(r, ['descricao', 'detalhes']),
-                status: PROP_STATUS.find(s => normTxt(s) === normTxt(col(r, ['status', 'situacao']))) || 'Disponível'
-            }));
-            if (!confirm(`Importar ${items.length} imóveis? Cada um receberá um novo código YTI-####.`)) return;
-            let created = 0, skipped = [];
-            try {
-                for (let i = 0; i < items.length; i += 50) {
-                    const r = await api('/properties/import', { method: 'POST', body: { rows: items.slice(i, i + 50) } });
-                    created += r.created; skipped = skipped.concat(r.skipped.map(x => ({ row: i + x.row, error: x.error })));
-                }
-            } catch (e) { showToast(e.message); }
-            await loadAll();
-            showToast(`${created} imóveis importados` + (skipped.length ? `; ${skipped.length} ignorados (ex.: linha ${skipped[0].row + 1}: ${skipped[0].error})` : '.'));
         }
