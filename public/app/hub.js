@@ -293,8 +293,9 @@
             report=result;
             status.textContent=['demo','ok'].includes(report.ga4Status)?'':states[report.ga4Status]??states.unavailable;
             if(report.ga4Diagnostic){
-                const {httpStatus,code}=report.ga4Diagnostic;
-                const label=[Number.isInteger(httpStatus)?'HTTP '+httpStatus:null,code].filter(Boolean).join(' · ');
+                const {stage,httpStatus,code,oauthError,exceptionName}=report.ga4Diagnostic;
+                const http=Number.isInteger(httpStatus)?(stage==='oauth'?'OAUTH HTTP ':'HTTP ')+httpStatus:null;
+                const label=[http,oauthError??code,exceptionName].filter(Boolean).join(' · ');
                 status.textContent='GA4 indisponível ('+label+'). '+
                     (report.ga4Status==='stale'?states.stale:'Os dados disponíveis do CRM foram mantidos.');
             }

@@ -8,13 +8,16 @@ const pending = new Map();
 const configuration = ['GA4_PROPERTY_ID','GA4_CLIENT_EMAIL','GA4_PRIVATE_KEY'];
 const httpCodes = new Map([[400,'INVALID_ARGUMENT'],[401,'UNAUTHENTICATED'],[403,'PERMISSION_DENIED'],
   [404,'NOT_FOUND'],[429,'RESOURCE_EXHAUSTED'],[500,'INTERNAL'],[503,'UNAVAILABLE']]);
+const oauthErrors = new Set(['invalid_grant','invalid_client','invalid_request','invalid_scope',
+  'unauthorized_client','unsupported_grant_type','access_denied','server_error','temporarily_unavailable']);
+const oauthNetworkNames = new Set(['TypeError','AbortError','TimeoutError','NetworkError']);
 class GoogleRequestError extends Error {}
 function googleError(operation, status=null, code=httpCodes.get(status) ?? 'GA4_REQUEST_FAILED') {
   return Object.assign(new GoogleRequestError('Consulta GA4 indisponível'),{operation,status,code});
 }
 function diagnostic(error) {
   return error instanceof GoogleRequestError
-    ? {stage:error.operation,httpStatus:error.status,code:error.code}
+    ? {stage:error.operation,httpStatus:error.status,code:error.code,...error.safeDetails}
     : {stage:'connector',httpStatus:null,code:'GA4_REQUEST_FAILED'};
 }
 function logGoogleError(error) {
@@ -47,13 +50,33 @@ function base64url(bytes) {
   return btoa(String.fromCharCode(...bytes)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
 }
 
+async function tokenHttpError(response) {
+  const body=await response.text().catch(()=>'');
+  let fields;
+  try {
+    fields=JSON.parse(body);
+  } catch {
+    const form=new URLSearchParams(body);
+    fields={error:form.get('error') ?? body.trim(),error_description:form.get('error_description')};
+  }
+  const oauthError=oauthErrors.has(fields?.error)?fields.error:'unknown_error';
+  // Emit fixed summaries because upstream descriptions can contain credentials and identifiers.
+  const description=typeof fields?.error_description==='string'?fields.error_description:'';
+  const summary=/^Invalid JWT Signature\b/i.test(description)?'Invalid JWT Signature.'
+    : /\b(?:reasonable timeframe|short-lived token|iat and exp)\b/i.test(description)?'JWT timing rejected.'
+    : undefined;
+  const error=googleError('oauth',response.status,'OAUTH_HTTP_'+response.status+'_'+oauthError.toUpperCase());
+  error.safeDetails={oauthError,...(summary?{summary}:{})};
+  return error;
+}
+
 async function accessToken(credentials) {
   const pem=credentials.GA4_PRIVATE_KEY.replace(/\\r\\n|\\n|\\r/g,'\n')
     .replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');
-  const iat = Math.floor(Date.now()/1000);
+  const iat = Math.floor(Date.now()/1000)-30;
   const encode = obj => base64url(encoder.encode(JSON.stringify(obj)));
   const claim = encode({alg:'RS256',typ:'JWT'})+'.'+encode({
-    iss:credentials.GA4_CLIENT_EMAIL, aud:tokenUrl, scope:'https://www.googleapis.com/auth/analytics.readonly',iat,exp:iat+300
+    iss:credentials.GA4_CLIENT_EMAIL, aud:tokenUrl, scope:'https://www.googleapis.com/auth/analytics.readonly',iat,exp:iat+3600
   });
   let signed;
   try {
@@ -61,10 +84,20 @@ async function accessToken(credentials) {
       {name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
     signed=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,encoder.encode(claim));
   } catch { throw googleError('oauth',null,'JWT_KEY_INVALID'); }
-  const response = await fetch(tokenUrl,{method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),
-    body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:claim+'.'+base64url(new Uint8Array(signed))})
-  }).catch(()=>{throw googleError('oauth',null,'OAUTH_REQUEST_FAILED');});
-  if (!response.ok) throw googleError('oauth',response.status);
+  const body=new URLSearchParams({
+    grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',
+    assertion:claim+'.'+base64url(new Uint8Array(signed))
+  }).toString();
+  let response;
+  try {
+    response=await fetch(tokenUrl,{method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),
+      headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+  } catch (cause) {
+    const error=googleError('oauth',null,'OAUTH_NETWORK_ERROR');
+    error.safeDetails={exceptionName:oauthNetworkNames.has(cause?.name)?cause.name:'Error'};
+    throw error;
+  }
+  if (!response.ok) throw await tokenHttpError(response);
   const data = await response.json().catch(()=>null);
   if (typeof data?.access_token !== 'string' || !data.access_token) throw googleError('oauth',null,'OAUTH_TOKEN_INVALID');
   return data.access_token;
