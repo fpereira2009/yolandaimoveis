@@ -10,7 +10,13 @@ const httpCodes = new Map([[400,'INVALID_ARGUMENT'],[401,'UNAUTHENTICATED'],[403
   [404,'NOT_FOUND'],[429,'RESOURCE_EXHAUSTED'],[500,'INTERNAL'],[503,'UNAVAILABLE']]);
 const oauthErrors = new Set(['invalid_grant','invalid_client','invalid_request','invalid_scope',
   'unauthorized_client','unsupported_grant_type','access_denied','server_error','temporarily_unavailable']);
-const oauthNetworkNames = new Set(['TypeError','AbortError','TimeoutError','NetworkError']);
+const networkNames = new Set(['TypeError','AbortError','TimeoutError','NetworkError']);
+const networkMessages = [
+  [/\bAbortSignal\.timeout is not a function\b/i,'AbortSignal.timeout is not a function'],
+  [/\billegal invocation\b/i,'Illegal invocation'],
+  [/\b(?:failed to fetch|fetch failed)\b/i,'Fetch failed'],
+  [/\bnetwork connection lost\b/i,'Network connection lost']
+];
 class GoogleRequestError extends Error {}
 function googleError(operation, status=null, code=httpCodes.get(status) ?? 'GA4_REQUEST_FAILED') {
   return Object.assign(new GoogleRequestError('Consulta GA4 indisponível'),{operation,status,code});
@@ -70,6 +76,32 @@ async function tokenHttpError(response) {
   return error;
 }
 
+async function googlePost(url, headers, body, operation, timeoutMs) {
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),timeoutMs);
+  try {
+    // Workers reject redirect:"error". Manual mode also keeps credentials on the original host.
+    const response=await fetch(url,{method:'POST',redirect:'manual',signal:controller.signal,headers,body});
+    if (!response.ok) {
+      throw operation==='oauth'?await tokenHttpError(response):googleError(operation,response.status);
+    }
+    return await response.json();
+  } catch (cause) {
+    if (cause instanceof GoogleRequestError) throw cause;
+    const code=operation==='oauth'?'OAUTH_NETWORK_ERROR':'GA4_NETWORK_ERROR';
+    const error=googleError(operation,null,code);
+    const exceptionName=controller.signal.aborted?'TimeoutError':networkNames.has(cause?.name)?cause.name:'Error';
+    // Map known message fragments to fixed text. Never copy an upstream exception into the API.
+    const safeMessage=typeof cause?.message==='string'
+      ? networkMessages.find(([pattern])=>pattern.test(cause.message))?.[1]
+      : undefined;
+    error.safeDetails={exceptionName,...(safeMessage?{exceptionMessage:safeMessage}:{})};
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function accessToken(credentials) {
   const pem=credentials.GA4_PRIVATE_KEY.replace(/\\r\\n|\\n|\\r/g,'\n')
     .replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');
@@ -88,18 +120,10 @@ async function accessToken(credentials) {
     grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',
     assertion:claim+'.'+base64url(new Uint8Array(signed))
   }).toString();
-  let response;
-  try {
-    response=await fetch(tokenUrl,{method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),
-      headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
-  } catch (cause) {
-    const error=googleError('oauth',null,'OAUTH_NETWORK_ERROR');
-    error.safeDetails={exceptionName:oauthNetworkNames.has(cause?.name)?cause.name:'Error'};
-    throw error;
+  const data=await googlePost(tokenUrl,{'Content-Type':'application/x-www-form-urlencoded'},body,'oauth',6000);
+  if (typeof data?.access_token !== 'string' || !/^[A-Za-z0-9._~+\/-]+=*$/.test(data.access_token)) {
+    throw googleError('oauth',null,'OAUTH_TOKEN_INVALID');
   }
-  if (!response.ok) throw await tokenHttpError(response);
-  const data = await response.json().catch(()=>null);
-  if (typeof data?.access_token !== 'string' || !data.access_token) throw googleError('oauth',null,'OAUTH_TOKEN_INVALID');
   return data.access_token;
 }
 
@@ -139,11 +163,10 @@ async function fetchReports(env, credentials, start, end, previousStart, previou
     }
     const rows=[];
     for (;;) {
-      const response = await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
-        headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)
-      }).catch(()=>{throw googleError('runReport',null,'GA4_REQUEST_FAILED');});
-      if (!response.ok) throw googleError('runReport',response.status);
-      const {rows:page=[],rowCount=page.length}=await response.json();
+      const result=await googlePost(url,{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+        JSON.stringify(body),'runReport',8000);
+      const {rows:page=[],rowCount=page?.length}=result??{};
+      if (!result || !Array.isArray(page)) throw googleError('runReport',null,'GA4_RESPONSE_INVALID');
       rows.push(...page);
       if (rows.length>=rowCount) break;
       if (!page.length) throw new Error('Relatório incompleto');

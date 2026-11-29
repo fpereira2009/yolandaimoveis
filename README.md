@@ -66,7 +66,7 @@ python -B -m unittest discover -s tests -p "test_*.py"
 
 O primeiro comando instala as dependências do lockfile. Os demais executam a suíte Node e os testes Python disponíveis no diretório de testes.
 
-### Homologação local do CRM 4.11.3
+### Homologação local do CRM 4.11.4
 
 Após `npm ci`, execute `node tools/exp-410.mjs` em EXP e abra `http://localhost:8788/app/`. O comando usa o Wrangler em loopback, aplica as migrations até 0013 e semeia dados fictícios em `.wrangler/exp-410`. Reexecute o comando após editar a aplicação. A autenticação simulada existe somente nessa cópia local e a configuração versionada de Access permanece a mesma.
 
@@ -85,6 +85,8 @@ Na 4.11.2, o conector aceita o ID numérico com ou sem o prefixo `properties/`, 
 Os relatórios dependem das dimensões de evento disponíveis na propriedade GA4, incluindo `property_code`, `property_purpose`, `filter_purpose`, `filter_type`, `filter_location`, `filter_bedrooms` e `no_results`. O contrato da vitrine mantém texto livre de busca fora da coleta. Quando uma dimensão não estiver disponível, o painel indica indisponibilidade parcial.
 
 Na 4.11.3, a troca JWT por token OAuth2 usa formulário explícito e margem de 30 segundos no relógio. O diagnóstico distingue recusas HTTP de falhas de rede e retorna apenas códigos e resumos predefinidos.
+
+Na 4.11.4, o OAuth2 e o GA4 usam cancelamento por `AbortController` e recusam redirecionamentos sem reenviar credenciais. O banner exibe somente trechos de erro reconhecidos e predefinidos.
 
 ## Governança e segurança
 

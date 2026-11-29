@@ -7,6 +7,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 Nenhuma alteração pendente registrada.
 
+## [4.11.4]
+
+- Corrige o modo de redirecionamento e o timeout das chamadas OAuth2 e GA4 no Cloudflare Workers e acrescenta detalhes sanitizados às falhas de transporte.
+
 ## [4.11.3]
 
 - Padroniza a troca JWT por token OAuth2 do GA4 e distingue recusas HTTP de falhas de rede com diagnóstico sanitizado.
