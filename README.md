@@ -66,7 +66,7 @@ python -B -m unittest discover -s tests -p "test_*.py"
 
 O primeiro comando instala as dependências do lockfile. Os demais executam a suíte Node e os testes Python disponíveis no diretório de testes.
 
-### Homologação local do CRM 4.11.0
+### Homologação local do CRM 4.11.1
 
 Após `npm ci`, execute `node tools/exp-410.mjs` em EXP e abra `http://localhost:8788/app/`. O comando usa o Wrangler em loopback, aplica as migrations até 0013 e semeia dados fictícios em `.wrangler/exp-410`. Reexecute o comando após editar a aplicação. A autenticação simulada existe somente nessa cópia local e a configuração versionada de Access permanece a mesma.
 
@@ -77,6 +77,8 @@ Em uma promoção futura autorizada, configure `GA4_PROPERTY_ID` (ID numérico d
 Use a sidebar no desktop ou a barra inferior rolável no mobile para acessar Meu dia, Funil de Vendas, Clientes / CRM, Imóveis e Inteligência Web. A página Inteligência Web reúne desempenho da vitrine, resultado comercial e ações para hoje. Use **Exportar PDF** e **Imprimir / Salvar PDF** para gerar o relatório completo em A4, com paginação automática e glossário expandido. A lista de leads usa códigos no PDF para preservar a privacidade. O tempo até a primeira nota no D1 é uma referência de atendimento, e a agenda usa a data de follow-up e o estágio de visita existentes no D1.
 
 A release consolida a Inteligência Web V3 da 4.10.0 e o Meu dia V2 da 4.11.0. Em Meu dia, a fila segue a prioridade definida no servidor, as ações registram retornos e resultados de visitas e o insight Estoque mostra imóveis disponíveis e reservados. A homologação local aplica as migrations `0013_analytics_cache.sql` e `0014_meu_dia_v2.sql` exclusivamente no D1 emulado.
+
+Na 4.11.1, a Inteligência Web consulta a GA4 Data API v1beta com uma conta de serviço com acesso de leitura à propriedade. O runtime recebe `GA4_PROPERTY_ID` (ID numérico da propriedade), `GA4_CLIENT_EMAIL` e `GA4_PRIVATE_KEY` (PEM PKCS#8). As dimensões personalizadas de imóvel e filtros dependem do registro na propriedade GA4. O cache usa a tabela existente `analytics_cache`, com duração padrão de 6 horas, ajustável por `GA4_CACHE_TTL_SECONDS`. **Atualizar** força nova consulta. Meu dia reutiliza o cache semanal e mantém os indicadores D1 em caso de indisponibilidade do GA4. O emulador local usa dados sintéticos e preserva o isolamento das credenciais.
 
 Os relatórios dependem das dimensões de evento disponíveis na propriedade GA4, incluindo `property_code`, `property_purpose`, `filter_purpose`, `filter_type`, `filter_location`, `filter_bedrooms` e `no_results`. O contrato da vitrine mantém texto livre de busca fora da coleta. Quando uma dimensão não estiver disponível, o painel indica indisponibilidade parcial.
 

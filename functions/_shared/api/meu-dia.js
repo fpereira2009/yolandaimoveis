@@ -14,7 +14,7 @@ export async function getMeuDia(env,request, now=new Date()) {
       FROM leads l LEFT JOIN properties p ON p.id=l.property_id AND p.deleted_at IS NULL
       WHERE l.deleted_at IS NULL AND l.stage NOT IN ('Fechado','Ganho','Perdido') AND l.close_result IS NULL`).all(),
     env.DB.prepare("SELECT code,neighborhood,status FROM properties WHERE deleted_at IS NULL").all(),
-    analyticsData(env,request,weekStart,today)
+    analyticsData(env,request,weekStart,today,{cacheOnly:true})
   ]);
   const ga=analytics.data;
   const views=new Map(ga?.properties?.map(row=>[row.code,row.count]));

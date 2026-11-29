@@ -91,7 +91,8 @@
         filled(row.location)?row.location:null,Number(row.bedrooms)>0?row.bedrooms+'+ quartos':null
     ].filter(Boolean).join(' · ') || 'Perfil sem filtros identificados';
     function dashboard(report) {
-        const ga = report.ga4;
+        const ga = report.ga4 && (report.ga4Status!=='demo' && report.crm.propertyContacts
+            ? {...report.ga4,propertyContacts:report.crm.propertyContacts} : report.ga4);
         const pending = report.crm.pending ?? [];
         const commercial = report.crm.commercial ?? {};
         const listings = listingRows(ga);
@@ -291,6 +292,12 @@
             if(ownId!==requestId||currentMainTab!=='inteligencia')return;
             report=result;
             status.textContent=['demo','ok'].includes(report.ga4Status)?'':states[report.ga4Status]??states.unavailable;
+            if(report.ga4Status==='not_configured'){
+                const missing=report.ga4Configuration?.missing??[];
+                const invalid=report.ga4Configuration?.invalid??[];
+                if(missing.length)status.textContent+=' Variáveis ausentes: '+missing.join(', ')+'.';
+                if(invalid.length)status.textContent+=' Configuração inválida: '+invalid.join(', ')+'.';
+            }
             const environment=document.getElementById('crm-environment');
             environment.textContent=environmentLabel(window.location?.hostname,report.ga4Status);
             environment.hidden=!environment.textContent;
