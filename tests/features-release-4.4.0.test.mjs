@@ -29,7 +29,7 @@ const property = {codigo:'YTI-0001',titulo:'Apartamento teste', finalidade:'Comp
   area_m2:70,quartos:2,banheiros:1,vagas:1,descricao:'Teste',images:[],foto_url:''};
 const events={};
 const ui={};
-function el(id){if(!ui[id])ui[id]={innerHTML:'',textContent:'',value:'',style:{},dataset:{},classList:{add(){},remove(){},contains(){return false},toggle(){}}};return ui[id];}
+function el(id){if(!ui[id])ui[id]={innerHTML:'',textContent:'',value:'',style:{},dataset:{},setAttribute(){},classList:{add(){},remove(){},contains(){return false},toggle(){}}};return ui[id];}
 const location={origin:'https://preview.example.test',pathname:'/',search:'',href:'https://preview.example.test/'};
 const eventsHistory=[];
 const history={pushState(state,unused,url){eventsHistory.push(['push',String(url)]);const u=new URL(url);Object.assign(location,{search:u.search,href:u.href});},
