@@ -1,10 +1,3 @@
-        // 6. EXPORTAÇÃO
-        async function exportAllCsv() {
-            const links = Array.from(document.querySelectorAll('a[data-export]'));
-            for (const a of links) { a.click(); await new Promise(r => setTimeout(r, 700)); }
-            showToast('Download das ' + links.length + ' bases iniciado.');
-        }
-
         function closeModal(id) {
             document.getElementById(id).classList.add('hidden');
         }

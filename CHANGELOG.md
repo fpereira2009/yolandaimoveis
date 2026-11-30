@@ -7,6 +7,73 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 Nenhuma alteração pendente registrada.
 
+## [4.11.10]
+
+- Carrega o manifesto do CRM com credenciais e captura cedo a oferta de instalação do PWA.
+
+## [4.11.9]
+
+- Ajusta a proporção de Contato Feito, compacta Editar nos cartões de imóveis, padroniza o seletor de status e separa a variação do subtítulo na Jornada do Cliente.
+
+## [4.11.8]
+
+- Usa apenas ícones nos atalhos de contato do CRM, documenta os controles com títulos, mantém Mover Etapa e Contato Feito em linha única e posiciona Editar à direita nos cartões de clientes.
+
+## [4.11.7]
+
+- Restaura o padrão claro → Musgo dos botões, reforça o contraste em cards com follow-up atrasado e exibe Ligar somente no mobile.
+
+## [4.11.6]
+
+- Unifica a tipografia do CRM, exige seleção explícita do resultado de retorno e padroniza os atalhos de contato com inversão de cor ao pressionar e ligação disponível no smartphone.
+
+## [4.11.5]
+
+- Refina os modais de visita e retorno, os alertas e os controles do CRM. Usa primeiro nome na saudação, move Status no Funil / CRM para Meu dia e alinha os títulos da Jornada do Cliente.
+
+## [4.11.4]
+
+- Corrige o modo de redirecionamento e o timeout das chamadas OAuth2 e GA4 no Cloudflare Workers e acrescenta detalhes sanitizados às falhas de transporte.
+
+## [4.11.3]
+
+- Padroniza a troca JWT por token OAuth2 do GA4 e distingue recusas HTTP de falhas de rede com diagnóstico sanitizado.
+
+## [4.11.2]
+
+- Normaliza as credenciais do GA4, isola falhas de dimensões opcionais e exibe diagnóstico sanitizado de OAuth2 e dos relatórios nativos.
+
+## [4.11.1]
+
+- Ajusta a integração da Inteligência Web com OAuth2 e GA4 Data API v1beta, com aliases de eventos, cache D1, atualização forçada e fallback com diagnóstico sanitizado.
+- Usa contatos agregados do D1 para avaliar a eficiência dos anúncios e reaproveita o cache semanal em Meu dia.
+
+## [4.11.0]
+
+- Consolida a Inteligência Web V3 da 4.10.0 com o Meu dia V2, incluindo a contagem de imóveis disponíveis e reservados e a restauração dos ícones do CRM.
+- Meu dia V2 com prioridades determinísticas, agenda, insights, ações de atendimento e modo offline somente leitura.
+- Migration incremental `0014_meu_dia_v2.sql` validada no D1 local. Leads históricos continuam com os novos campos vazios.
+
+## [4.10.0]
+
+- Inteligência Web com cartões de Vitrine e Captação no mobile e PDF A4 multipágina com listas completas e glossário expandido.
+
+- Removidos os botões de cópia para WhatsApp e de mensagem de captação da Inteligência Web. O PDF A4 e os cartões informativos de captação continuam disponíveis.
+
+- Inteligência Web V3 (Sprint A): Usuários, glossário no rodapé, selo de ambiente, amostras pequenas, perdas e taxas por evento, legendas Venda/Locação e Semáforo Geral.
+
+- Inteligência Web em página única com resumo de três frases, semáforos, ações para hoje, dados do funil comercial e exportação agregada para PDF A4 e WhatsApp.
+
+- Relatório de Inteligência Imobiliária em uma página A4, com KPIs por jornada, gráficos, tabelas e ações comerciais. Instalação PWA no rodapé de Meu dia quando elegível.
+
+- Meu dia e relatórios com a identidade visual do Funil de Vendas, sidebar fixa no desktop e barra inferior rolável no mobile. O submenu Inteligência Web reúne as quatro páginas de performance da vitrine.
+- Meu dia com agenda e indicadores do D1 e terminologia CRM na interface.
+- App instalável com manifesto e service worker sem cache de dados ou tratamento de autenticação.
+- Relatórios Visão, Funil, Demanda e Vitrine com períodos de 7, 30 e 90 dias e visualização executiva para PDF A4.
+- Removidos importação e exportação CSV do CRM, resolvedores de imagens externas e referências legadas a planilhas no catálogo.
+- Cache agregado GA4 por propriedade e intervalo, com migration incremental 0013 e atualização controlada.
+- Ambiente Wrangler isolado para homologação com dados sintéticos em localhost.
+
 ## [4.9.0]
 
 - Home com marco semântico de conteúdo principal e contraste reforçado. As filas fora da área visível têm layout adiado, e os controles medem a rolagem após o layout. A ficha SSR pré-carrega a foto principal adequada à largura de tela e usa a versão original ao ampliar.

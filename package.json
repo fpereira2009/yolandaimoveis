@@ -4,7 +4,7 @@
     "wrangler": "^4.164.0"
   },
   "name": "01_producao",
-  "version": "4.9.0",
+  "version": "4.11.10",
   "description": "Yolanda Transações Imobiliárias — Site e CRM Cloudflare Pages",
   "main": "index.js",
   "dependencies": {

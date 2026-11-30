@@ -172,11 +172,19 @@ async function createLead(env, b) {
   return { ...(await loadLead(env, id)), clientCreated: created };
 }
 
-async function patchLead(env, id, b) {
+async function patchLead(env, id, b, {scheduledVisit=false,note=''} = {}) {
   const cur = await loadLeadRow(env, id);
   const t = nowIso();
   const sets = [], vals = [], events = [], extra = [], propStmts = [];
   const set = (col, val) => { sets.push(`${col} = ?`); vals.push(val); };
+  if(scheduledVisit){
+    if(cur.stage==='Fechado'||cur.close_result)throw new HttpError(409,'O lead já está fechado.');
+    set('first_contact_at',cur.first_contact_at??t);
+    set('visit_result',null);
+    set('visit_result_at',null);
+    events.push(['nota','Retorno registrado: agendou visita.'+(note?' '+note:'')]);
+    if(cur.client_id)extra.push(env.DB.prepare('UPDATE clients SET last_contact_at=? WHERE id=?').bind(t,cur.client_id));
+  }
   let nextStage = cur.stage;
   if (b.stage !== undefined && b.stage !== cur.stage) {
     oneOf(b.stage, STAGES, 'etapa');
@@ -257,7 +265,7 @@ async function patchLead(env, id, b) {
     if (cur.client_id) {
       if (newPhone !== cur.phone) {
         const dup = await env.DB.prepare('SELECT id FROM clients WHERE phone = ? AND id != ? AND deleted_at IS NULL').bind(newPhone, cur.client_id).first();
-        if (dup) throw new HttpError(409, 'Já existe um cliente com este telefone no CRC.');
+        if (dup) throw new HttpError(409, 'Já existe um cliente com este telefone no CRM.');
       }
       extra.push(env.DB.prepare('UPDATE clients SET name = ?, phone = ?, updated_at = ? WHERE id = ?').bind(newName, newPhone, t, cur.client_id));
       extra.push(env.DB.prepare('UPDATE leads SET name = ?, phone = ? WHERE client_id = ? AND id != ?').bind(newName, newPhone, cur.client_id, id));
@@ -273,7 +281,7 @@ async function patchLead(env, id, b) {
       ...propStmts,
       ...events.map(([k, txt]) => eventStmt(env, id, k, txt, t)),
     ]);
-  } catch (e) { if (isUnique(e)) throw new HttpError(409, 'Já existe um cliente com este telefone no CRC.'); throw e; }
+  } catch (e) { if (isUnique(e)) throw new HttpError(409, 'Já existe um cliente com este telefone no CRM.'); throw e; }
   return loadLead(env, id);
 }
 
@@ -295,9 +303,10 @@ async function addNote(env, id, b) {
 // Regra comercial unificada: nunca usar MEDIA_ENV para ativar/desativar
 // disputa entre leads. O ambiente só seleciona bindings de D1 e R2.
 
-async function closeLead(env, id, b) {
+async function closeLead(env, id, b, {visitResult} = {}) {
   const cur = await loadLeadRow(env, id);
   if (cur.stage === 'Fechado') throw new HttpError(409, 'Este lead já está fechado.');
+  if (visitResult && cur.stage !== 'Visita Agendada') throw new HttpError(409,'Não há visita agendada para este lead.');
   const result = oneOf(b.result, CLOSE_RESULTS, 'resultado');
   const note = str(b.note, 'observação do resultado', { min: 3, max: 800, required: true });
   // Um imóvel definitivamente negociado não pode ser ganho de novo por outro lead.
@@ -306,9 +315,11 @@ async function closeLead(env, id, b) {
     throw new HttpError(409, `O imóvel ${propCode(cur.property_id)} já está ${cur.p_status}. Revise a associação antes de fechar como Ganho.`);
   }
   const t = nowIso();
+  const visitFields = visitResult ? ', visit_result = ?, visit_result_at = ?' : '';
   const stmts = [env.DB.prepare(
-    "UPDATE leads SET stage = 'Fechado', closed_at = ?, close_result = ?, close_note = ?, followup_at = NULL, updated_at = ? WHERE id = ? AND deleted_at IS NULL AND stage != 'Fechado'")
-    .bind(t, result, note, t, id)];
+    "UPDATE leads SET stage = 'Fechado', closed_at = ?, close_result = ?, close_note = ?, followup_at = NULL, updated_at = ?"+
+    visitFields+" WHERE id = ? AND deleted_at IS NULL AND stage != 'Fechado'")
+    .bind(t, result, note, t, ...(visitResult?[visitResult,t]:[]), id)];
   const events = [];
   let rivalsUpdateIndex = -1;
   if (cur.property_id && cur.p_status) {

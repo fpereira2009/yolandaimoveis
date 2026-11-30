@@ -8,14 +8,6 @@
             // Sem foto cadastrada ou com falha de carregamento: texto, nunca imagem ilustrativa.
             const PROPERTY_IMAGE_UNAVAILABLE = "Imagem não disponível";
 
-            // Mapa instantâneo para links ImgBB conhecidos
-            const KNOWN_IMGBB_MAP = {
-                "https://ibb.co/sd7SvxgQ": "https://i.ibb.co/JwZLR6c2/casa.png",
-                "https://ibb.co/3mvthgsG": "/img/fotocorretora.jpeg"
-            };
-
-            const inFlightImageResolutions = {};
-
             // Último catálogo válido fica guardado no navegador; nunca se exibem imóveis de exemplo.
             const CATALOG_CACHE_KEY = "yti_catalog_v3";
             const LEGACY_CATALOG_CACHE_KEY = "yti_catalog_v2";
@@ -227,162 +219,6 @@
                 }
             }
 
-            function getResolvedImageCache() {
-                try {
-                    const raw = safeGetStorage(RESOLVED_IMG_CACHE_KEY, "{}");
-                    const parsed = JSON.parse(raw);
-                    return parsed && typeof parsed === "object" ? parsed : {};
-                } catch (e) {
-                    return {};
-                }
-            }
-
-            function saveResolvedImageCache(key, directUrl) {
-                try {
-                    const cache = getResolvedImageCache();
-                    cache[key] = directUrl;
-                    safeSetStorage(RESOLVED_IMG_CACHE_KEY, JSON.stringify(cache));
-                } catch (e) {
-                    // Ignora erro de quota
-                }
-            }
-
-            function normalizeImgbbViewerUrl(url) {
-                const trimmed = String(url || "").trim();
-                const match = trimmed.match(/^(?:https?:\/\/)?(?:www\.)?ibb\.co\/([a-zA-Z0-9]+)\/?$/i);
-                if (!match || !match[1]) return null;
-                return "https://ibb.co/" + match[1];
-            }
-
-            function extractDirectImgbbFromHtml(html) {
-                const text = String(html || "");
-                // 1. Prioriza meta og:image
-                const ogMatch1 = text.match(/<meta[^>]+property=["']og:image["'][^>]+content=["'](https:\/\/i\.ibb\.co\/[^"']+)["']/i);
-                if (ogMatch1 && ogMatch1[1]) return ogMatch1[1];
-
-                const ogMatch2 = text.match(/<meta[^>]+content=["'](https:\/\/i\.ibb\.co\/[^"']+)["'][^>]+property=["']og:image["']/i);
-                if (ogMatch2 && ogMatch2[1]) return ogMatch2[1];
-
-                // 2. Fallback: qualquer <img src="https://i.ibb.co/..."> (ignorando avatares pequenos)
-                const imgRegex = /<img[^>]+src=["'](https:\/\/i\.ibb\.co\/[^"']+)["']/gi;
-                let m;
-                while ((m = imgRegex.exec(text)) !== null) {
-                    if (m[1] && m[1].indexOf("/avatar/") === -1) {
-                        return m[1];
-                    }
-                }
-                return null;
-            }
-
-            function applyResolvedUrlToDom(normalizedKey, directUrl) {
-                // Atualiza em memória na lista de imóveis
-                properties.forEach(function (p) {
-                    if (normalizeImgbbViewerUrl(p.foto_url) === normalizedKey || p.foto_url === normalizedKey) {
-                        p.resolved_foto_url = directUrl;
-                    }
-                });
-
-                // Atualiza imediatamente todas as imagens (cards e modal aberto) com esse link
-                document.querySelectorAll("img[data-raw-img]").forEach(function (imgEl) {
-                    if (imgEl.getAttribute("data-raw-img") === normalizedKey) {
-                        if (directUrl) {
-                            imgEl.style.display = "";
-                            const fallback = imgEl.closest(".property-image-frame")?.querySelector("[data-image-unavailable]");
-                            if (fallback) fallback.style.display = "none";
-                            imgEl.src = directUrl;
-                        } else {
-                            handlePropertyImgError(imgEl);
-                        }
-                    }
-                });
-            }
-
-            async function fetchAndCacheImgbbDirectUrl(normalizedKey) {
-                if (inFlightImageResolutions[normalizedKey]) {
-                    return inFlightImageResolutions[normalizedKey];
-                }
-
-                const proxies = [
-                    "https://api.allorigins.win/raw?url=" + encodeURIComponent(normalizedKey),
-                    "https://corsproxy.io/?" + encodeURIComponent(normalizedKey)
-                ];
-
-                const task = (async function () {
-                    for (let i = 0; i < proxies.length; i++) {
-                        try {
-                            const resp = await fetch(proxies[i]);
-                            if (!resp.ok) continue;
-                            const html = await resp.text();
-                            const directUrl = extractDirectImgbbFromHtml(html);
-                            if (directUrl) {
-                                saveResolvedImageCache(normalizedKey, directUrl);
-                                applyResolvedUrlToDom(normalizedKey, directUrl);
-                                return directUrl;
-                            }
-                        } catch (err) {
-                            // Tenta o próximo proxy
-                        }
-                    }
-                    // URL de imagem não resolvida: mantém a mensagem, sem foto de substituição.
-                    applyResolvedUrlToDom(normalizedKey, "");
-                    return "";
-                })().finally(function () {
-                    delete inFlightImageResolutions[normalizedKey];
-                });
-
-                inFlightImageResolutions[normalizedKey] = task;
-                return task;
-            }
-
-            // Resolvedor Universal de Imagens para Google Sheets (ImgBB viewer, Google Drive e URLs diretas)
-            function resolvePropertyImageUrl(rawUrl, imgElement) {
-                const clean = String(rawUrl || "").trim();
-                if (!clean) {
-                    if (imgElement) handlePropertyImgError(imgElement);
-                    return "";
-                }
-
-                // 1. Conversão automática para links de compartilhamento do Google Drive
-                const driveMatch = clean.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([a-zA-Z0-9_-]+)/i);
-                if (driveMatch && driveMatch[1]) {
-                    const driveDirect = "https://drive.google.com/thumbnail?id=" + driveMatch[1] + "&sz=w1200";
-                    if (imgElement) imgElement.src = driveDirect;
-                    return driveDirect;
-                }
-
-                // 2. Resolução automática para páginas de visualização ImgBB (https://ibb.co/<codigo>)
-                const normalizedImgbb = normalizeImgbbViewerUrl(clean);
-                if (normalizedImgbb) {
-                    if (imgElement) {
-                        imgElement.setAttribute("data-raw-img", normalizedImgbb);
-                    }
-
-                    // 2a. Verifica mapa instantâneo embutido
-                    if (KNOWN_IMGBB_MAP[normalizedImgbb]) {
-                        const mapped = KNOWN_IMGBB_MAP[normalizedImgbb];
-                        if (imgElement) imgElement.src = mapped;
-                        return mapped;
-                    }
-
-                    // 2b. Verifica cache persistente no localStorage
-                    const cache = getResolvedImageCache();
-                    if (cache[normalizedImgbb]) {
-                        const cachedUrl = cache[normalizedImgbb];
-                        if (imgElement) imgElement.src = cachedUrl;
-                        return cachedUrl;
-                    }
-
-                    // 2c. Não exibe foto fictícia durante a tentativa de resolver URL legada.
-                    if (imgElement) handlePropertyImgError(imgElement);
-                    fetchAndCacheImgbbDirectUrl(normalizedImgbb);
-                    return "";
-                }
-
-                // 3. URL já direta (i.ibb.co, Unsplash, etc.)
-                if (imgElement) imgElement.src = clean;
-                return clean;
-            }
-
             function responsiveCoverAttributes(prop) {
                 const images=Array.isArray(prop.images)?prop.images:[];
                 const cover=images.find(i=>i && i.cover && i.url) || images.find(i=>i && i.url);
@@ -431,45 +267,6 @@
                     .trim();
             }
 
-            function normalizeFinalidade(raw) {
-                const n = normalizeText(raw);
-                if (n.includes("alug") || n.includes("loca")) return "Alugar";
-                return "Comprar";
-            }
-
-            function isInactiveStatus(rawStatus) {
-                const n = normalizeText(rawStatus);
-                return n === "vendido" || n === "alugado" || n === "inativo" || n === "indisponivel";
-            }
-
-            function parseNumber(raw) {
-                if (typeof raw === "number") return isNaN(raw) ? 0 : raw;
-                const str = String(raw || "").trim();
-                if (!str) return 0;
-
-                // Formato brasileiro com vírgula decimal (ex: R$ 680.000,00)
-                if (str.indexOf(",") !== -1) {
-                    const brCleaned = str
-                        .replace(/R\$/gi, "")
-                        .replace(/\./g, "")
-                        .replace(",", ".")
-                        .replace(/[^\d.-]/g, "");
-                    const brNum = parseFloat(brCleaned);
-                    return isNaN(brNum) ? 0 : brNum;
-                }
-
-                // Formato com pontos de milhar sem centavos (ex: 680.000)
-                if (/^\D*\d{1,3}(\.\d{3})+\D*$/.test(str)) {
-                    const thousandsCleaned = str.replace(/\./g, "").replace(/[^\d-]/g, "");
-                    const tNum = parseFloat(thousandsCleaned);
-                    return isNaN(tNum) ? 0 : tNum;
-                }
-
-                const cleaned = str.replace(/[^\d.-]/g, "");
-                const num = parseFloat(cleaned);
-                return isNaN(num) ? 0 : num;
-            }
-
             function formatCurrency(value, finalidade) {
                 const num = Number(value) || 0;
                 const formatted = num.toLocaleString("pt-BR", {
@@ -493,8 +290,8 @@
             }
 
             function updateSyncStatusUI(state, label) {
-                const dot = document.getElementById("sheets-live-dot");
-                const text = document.getElementById("sheets-live-text");
+                const dot = document.getElementById("catalog-live-dot");
+                const text = document.getElementById("catalog-live-text");
 
                 let dotColor = "bg-emerald-500";
                 if (state === "loading") dotColor = "bg-amber-500 animate-pulse";
@@ -557,7 +354,7 @@
                 if (manualTrigger) showToast(count + (count === 1 ? " imóvel disponível." : " imóveis disponíveis."));
             }
 
-            // Cadastra o contato no CRC (cliente + lead) e devolve { ok, status, error }
+            // Cadastra o contato no CRM (cliente + lead) e devolve { ok, status, error }
             async function sendContactAsync(payload) {
                 try {
                     const ctrl = new AbortController();
@@ -787,7 +584,6 @@
                     : "";
 
                 const resolvedImg = getPropertyCoverUrl(prop);
-                const normalizedRawKey = normalizeImgbbViewerUrl(prop.foto_url) || String(prop.foto_url || "").trim();
 
                 return (
                     '<article class="bg-white rounded-3xl border border-sand-border shadow-card overflow-hidden flex flex-col justify-between group hover:border-moss/35 transition-all">' +
@@ -795,7 +591,6 @@
                             '<div class="property-image-frame relative aspect-[16/10] bg-moss-soft overflow-hidden">' +
                                 (resolvedImg ?
                                     '<img src="' + esc(resolvedImg) + '" ' +
-                                         'data-raw-img="' + esc(normalizedRawKey) + '" ' +
                                          responsiveCoverAttributes(prop) + ' ' +
                                          'onerror="handlePropertyImgError(this)" decoding="async" ' +
                                          (priority ? 'loading="eager" fetchpriority="high" ' : 'loading="lazy" ') +
@@ -1041,7 +836,7 @@
                 const image = document.getElementById('modal-property-img');
                 const counter = document.getElementById('property-gallery-counter');
                 if (image) {
-                    const url = resolvePropertyImageUrl(activePropertyImages[activePropertyImageIndex]);
+                    const url = activePropertyImages[activePropertyImageIndex];
                     if (url) {
                         image.dataset.fallbackApplied = '0';
                         image.style.display = '';
@@ -1175,7 +970,6 @@
                 const isRental = prop.finalidade === "Alugar";
                 const badgeClass = isRental ? "bg-terracotta text-white" : "bg-moss text-white";
                 const resolvedImg = getPropertyCoverUrl(prop);
-                const normalizedRawKey = normalizeImgbbViewerUrl(prop.foto_url) || String(prop.foto_url || "").trim();
                 activePropertyImages = Array.isArray(prop.images) && prop.images.length
                     ? prop.images.map(i => i.url).filter(Boolean) : (resolvedImg ? [resolvedImg] : []);
                 activePropertyImageIndex = 0;
@@ -1204,7 +998,6 @@
                         (resolvedImg ?
                             '<img id="modal-property-img" ' +
                                  'src="' + esc(resolvedImg) + '" ' +
-                                 'data-raw-img="' + esc(normalizedRawKey) + '" ' +
                                  'onerror="handlePropertyImgError(this)" decoding="async" fetchpriority="high" ' +
                                  'alt="' + esc(prop.titulo) + '" ' +
                                  'class="w-full h-full object-cover" draggable="false">'
@@ -1251,7 +1044,6 @@
                         '<div class="pt-4 border-t border-sand-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-sand p-4 rounded-2xl">' +
                             '<div class="flex items-center gap-3">' +
                                 '<img src="' + esc(BROKER_AVATAR) + '\" ' +
-                                     'onerror="this.onerror=null;this.src=\'https://placehold.co/200x200/2C4A3E/F5F2EB?text=IH\';" ' +
                                      'alt="Iêda Holanda" width="48" height="48" loading="lazy" decoding="async" ' +
                                      'class="w-12 h-12 aspect-square rounded-full object-cover object-top border-2 border-terracotta shrink-0">' +
                                 '<div>' +
@@ -1373,7 +1165,6 @@
             }
 
             // Expor funções no escopo global para atributos onclick/onsubmit
-            window.resolvePropertyImageUrl = resolvePropertyImageUrl;
             window.handlePropertyImgError = handlePropertyImgError;
             window.loadCatalog = loadCatalog;
             window.submitInterest = submitInterest;
