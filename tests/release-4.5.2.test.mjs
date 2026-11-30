@@ -126,9 +126,17 @@ crcCtx.setCrcFilter('Aniversariante');
 check(grid.innerHTML.includes('Cliente Antigo Aniversariante') && !grid.innerHTML.includes('Cliente Recente</h4>'), 'aniversariantes');
 crcCtx.setCrcFilter('Todos');
 check(grid.innerHTML.includes('Cliente Recente') && grid.innerHTML.includes('Cliente Inativo Recente') && grid.innerHTML.includes('Cliente Antigo Aniversariante'), 'todos os clientes sem período de data');
+vm.runInNewContext(`
+  Object.assign(crcClients[0], {depoimento_texto: 'Depoimento sintético', depoimento_autorizado: true});
+  renderCrc();
+`, crcCtx);
+assert.match(grid.innerHTML, /Recentes \/ Ativos<\/span>\s*<span[^>]*>Depoimento no site<\/span>/);
+assert.doesNotMatch(grid.innerHTML, /Incluir depoimento|Mostrar depoimento|Recolher depoimento/);
+assert.doesNotMatch(grid.innerHTML, /Limpar depoimento|data-clear-testimonial/);
+assert.doesNotMatch(read('public/app/meu-dia.js'), /Limpar depoimento|data-clear-testimonial/);
 check(buttons[0].attrs['aria-pressed']==='true' && buttons[8].attrs['aria-pressed']==='false', 'seleção única entre duas linhas');
 check(read('wrangler.toml').includes('yolanda-crm-dev') && read('wrangler.toml').includes('yolanda-imoveis-dev'), 'separação dos ambientes preservada');
 check(read('functions/_shared/access-auth.js').includes("redirect: 'manual'"), 'correção JWT mantida');
-check(JSON.parse(read('package.json')).version==='4.11.10', 'versão declarada 4.5.2');
+check(JSON.parse(read('package.json')).version === read('CHANGELOG.md').match(/^## \[(\d+\.\d+\.\d+)\]/m)?.[1], 'versão declarada acompanha o changelog');
 check(read('public/index.html').includes('crm-input-masks.js?v=4.9.0') && html.includes('?v=4.5.3'), 'atualização dos recursos JS sem cache antigo');
 console.log(`PASSOU: ${checks} verificações específicas da versão 4.5.2.`);

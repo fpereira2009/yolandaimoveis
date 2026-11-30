@@ -1,4 +1,5 @@
 import {publicProperties} from './_shared/api/public.js';
+import {listTestimonials} from './_shared/api/testimonials.js';
 import {BROKER_PHONE, escapeHtml, jsonLd} from './_shared/property-seo.js';
 
 const fallback = '<p>Catálogo temporariamente indisponível.</p>';
@@ -25,6 +26,7 @@ export async function onRequestGet(context) {
   const template = await response.text();
   let catalog = fallback;
   let seed = '';
+  const testimonialsRequest = listTestimonials(context.env).catch(() => null);
   try {
     const {items} = await (await publicProperties(context.env)).json();
     catalog = renderCatalogLinks(items, new URL(context.request.url).origin);
@@ -32,7 +34,13 @@ export async function onRequestGet(context) {
   } catch {
     // A home continua disponível e o cliente pode tentar a API ou usar o catálogo local.
   }
-  const body = template.replace(catalogMarker, () => catalog).replace(seedMarker, () => seed);
+  const testimonials = await testimonialsRequest;
+  const testimonialSeed = testimonials
+    ? '<script type="application/json" id="testimonials-initial-data">' + jsonLd(testimonials) + '</script>'
+    : '';
+  const body = template.replace(catalogMarker, () => catalog).replace(seedMarker, () => seed)
+    .replace('<!-- testimonials-seed -->', () => testimonialSeed)
+    .replaceAll('data-testimonials-link hidden', testimonials?.length ? 'data-testimonials-link' : 'data-testimonials-link hidden');
   const headers = new Headers(response.headers);
   for (const name of ['content-length', 'content-encoding', 'etag', 'last-modified']) headers.delete(name);
   headers.set('Cache-Control', 'no-store');

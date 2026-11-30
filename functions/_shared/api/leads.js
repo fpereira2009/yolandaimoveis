@@ -370,7 +370,9 @@ async function deleteLead(env, id) {
 
 async function softDelete(env, table, id) {
   if (table !== 'clients') throw new HttpError(400, 'Tabela inválida.');
-  const r = await env.DB.prepare(`UPDATE ${table} SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL`).bind(nowIso(), id).run();
+  const r = await env.DB.prepare(`UPDATE clients SET deleted_at = ?, depoimento_texto = NULL,
+    depoimento_autorizado = 0, depoimento_autorizado_em = NULL, depoimento_atualizado_em = NULL,
+    depoimento_origem_autorizacao = NULL WHERE id = ? AND deleted_at IS NULL`).bind(nowIso(), id).run();
   if (!r.meta.changes) throw new HttpError(404, 'Registro não encontrado.');
   return { ok: true };
 }
