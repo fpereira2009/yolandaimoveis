@@ -64,6 +64,7 @@
     links.forEach(link => { link.hidden = !visible; });
     if (!visible) return;
     track.toggleAttribute('data-single', items.length === 1);
+    track.toggleAttribute('data-partial-next', items.length > 3);
     track.replaceChildren(...items.map(card));
     section.hidden = false;
     updateControls();

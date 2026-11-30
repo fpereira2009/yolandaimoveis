@@ -165,6 +165,8 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       }),
       typography: quote && [getComputedStyle(quote).fontFamily, getComputedStyle(author).fontFamily,
         getComputedStyle(quote).textAlign, getComputedStyle(author).textAlign],
+      quoteColor: quote && getComputedStyle(track.querySelector('.testimonial-quote')).color,
+      verticalAlignment: quote && getComputedStyle(track.firstElementChild).justifyContent,
       count: track.children.length, hidden: document.querySelector('#depoimentos').hidden,
       links: [...document.querySelectorAll('[data-testimonials-link]')].map(link => link.hidden),
       controls: document.querySelector('.testimonial-nav').hidden,
@@ -179,11 +181,17 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       review: [...document.querySelectorAll('script[type="application/ld+json"]')].some(el => /AggregateRating|"Review"/i.test(el.textContent))
     };
   })()`);
+  function assertPartialNext(state) {
+    assert.ok(state.pageFits, 'A página deve caber na viewport');
+    assert.ok(state.visible.slice(0, 3).every(width => Math.abs(width - state.width) < 1));
+    assert.ok(Math.abs(state.visible[3] / state.width - 0.15) < 0.01, JSON.stringify(state));
+  }
   await viewport(1280);
   for (let count = 0; count <= 4; count++) {
     await load('count=' + count);
     const state = await layout();
-    assert.deepEqual([state.count, state.hidden, state.links, state.controls], [count, count === 0, [count === 0, count === 0], true]);
+    assert.deepEqual([state.count, state.hidden, state.links, state.controls], [count, count === 0, [count === 0, count === 0], count <= 3]);
+    if (count === 4) assertPartialNext(state);
   }
   await evaluate("sessionStorage.removeItem('yti:testimonials-viewed')");
   await load('count=8');
@@ -199,9 +207,12 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   ]);
   assert.match(state.typography[0], /Caveat/);
   assert.match(state.typography[1], /Inter/);
-  assert.deepEqual(state.typography.slice(2), ['center', 'center']);
+  assert.deepEqual(state.typography.slice(2), ['left', 'right']);
+  assert.equal(state.quoteColor, 'rgb(200, 109, 81)');
+  assert.equal(state.verticalAlignment, 'center');
   assert.equal(state.cardHeight[0], state.cardHeight[1]);
-  assert.ok(state.pageFits && !state.review && state.visible.every(width => Math.abs(width - state.width) < 1), JSON.stringify(state));
+  assert.equal(state.review, false);
+  assertPartialNext(state);
   function luminance(rgb) {
     const [r, g, b] = rgb.match(/\d+/g).map(Number).map(value => value / 255)
       .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
@@ -214,6 +225,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   const key = (type, key, code, windowsVirtualKeyCode, text) => command('Input.dispatchKeyEvent', {
     type, key, code, windowsVirtualKeyCode, nativeVirtualKeyCode: windowsVirtualKeyCode, text,
   });
+  await evaluate("document.querySelector('#testimonials-track').scrollIntoView({block: 'center', behavior: 'instant'})");
   await evaluate("document.querySelector('.testimonial-nav button:last-child').focus()");
   await key('keyDown', 'Enter', 'Enter', 13, '\r');
   await key('keyUp', 'Enter', 'Enter', 13);
@@ -243,15 +255,14 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   await delay(150);
   assert.deepEqual(await evaluate('testimonialCalls'), []);
   state = await layout();
-  assert.ok(state.visible.slice(0, 3).every(width => Math.abs(width - state.width) < 1));
-  assert.ok(state.visible[3] < 0 && state.pageFits);
+  assertPartialNext(state);
   await viewport(390, true);
   await command('Emulation.setTouchEmulationEnabled', {enabled: true});
   await load('count=8&mobile=1');
   state = await layout();
-  assert.ok(state.pageFits && state.visible[1] > 0 && state.visible[1] < state.width);
+  assertPartialNext(state);
   await evaluate("document.querySelector('#testimonials-track').scrollIntoView({block: 'center', behavior: 'instant'})");
-  const y = await evaluate("Math.round(document.querySelector('#testimonials-track').getBoundingClientRect().top + 70)");
+  const y = await evaluate("(() => { const {top, bottom} = document.querySelector('#testimonials-track').getBoundingClientRect(); return Math.round((Math.max(0, top) + Math.min(innerHeight, bottom)) / 2); })()");
   await command('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: 330, y}]});
   for (const x of [280, 230, 180, 130, 80]) {
     await command('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x, y}]});

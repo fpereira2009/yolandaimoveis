@@ -121,15 +121,16 @@
         .testimonial-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: .5rem; }
         .testimonial-nav { margin-inline-start: auto; }
         #testimonials-track:focus-visible { outline: 2px solid #2C4A3E; outline-offset: 2px; }
-        #testimonials-track { display: grid; grid-auto-flow: column; grid-auto-columns: 86%; gap: 16px; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; margin: 0; padding: 0 0 8px; list-style: none; }
+        #testimonials-track { display: grid; grid-auto-flow: column; grid-auto-columns: 86%; --testimonial-gap: clamp(8px, 2vw, 16px); gap: var(--testimonial-gap); overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; margin: 0; padding: 0 0 8px; list-style: none; }
         #testimonials-track[data-single] { grid-auto-columns: 100%; }
         #testimonials-track[data-dragging] { scroll-snap-type: none; cursor: grabbing; user-select: none; }
-        .testimonial-card { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; scroll-snap-align: start; background: #fff; border: 1px solid #e2dcd2; border-radius: 1.5rem; padding: 16px 20px; color: #232825; font: 15px/1.6 Inter, sans-serif; overflow-wrap: anywhere; }
-        .testimonial-card blockquote { white-space: pre-line; margin: 0; font: 500 23px/1.25 Caveat, "Segoe Print", "Bradley Hand", cursive; }
-        .testimonial-card strong { color: #2C4A3E; }
+        .testimonial-card { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; scroll-snap-align: start; background: #fff; border: 1px solid #e2dcd2; border-radius: 1.5rem; padding: 16px clamp(8px, 2vw, 20px); color: #232825; font: 15px/1.6 Inter, sans-serif; overflow-wrap: anywhere; }
+        .testimonial-card blockquote { white-space: pre-line; margin: 0; text-align: left; font: 500 clamp(17px, 3.5vw, 23px)/1.25 Caveat, "Segoe Print", "Bradley Hand", cursive; }
+        .testimonial-card strong { color: #2C4A3E; text-align: right; }
         .testimonial-quote { color: #C86D51; font: 700 42px/.75 Georgia, serif; }
-        @media (min-width: 768px) { #testimonials-track:not([data-single]) { grid-auto-columns: calc((100% - 32px) / 3); } }
-        @media (min-width: 1024px) { #testimonials-track:not([data-single]) { grid-auto-columns: calc((100% - 48px) / 4); } }
+        @media (min-width: 768px) { #testimonials-track:not([data-single]) { grid-auto-columns: calc((100% - 2 * var(--testimonial-gap)) / 3); } }
+        /* Three full cards, three gaps and 15% of the next card. */
+        #testimonials-track[data-partial-next] { grid-auto-columns: calc((100% - 3 * var(--testimonial-gap)) / 3.15); }
     </style>
 </head>
 <body class="antialiased selection:bg-moss selection:text-white overflow-x-hidden">
@@ -696,7 +697,7 @@
     <script src="/js/property-description.js?v=4.8.0" defer></script>
     <script src="/js/crm-input-masks.js?v=4.9.0" defer></script>
     <script src="/js/analytics.js?v=4.12.0" defer></script>
-    <script src="/js/testimonials.js?v=4.12.0" defer></script>
+    <script src="/js/testimonials.js?v=4.12.0&amp;rev=2" defer></script>
     <script src="/js/vitrine-app.js?v=4.9.0&amp;rev=5" defer></script>
 </body>
 </html>
