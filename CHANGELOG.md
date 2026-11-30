@@ -5,7 +5,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
-- Recolhe os campos de depoimento ao abrir a edição do cliente e permite limpar conteúdo e autorização pelo cartão do CRM. O botão de edição alterna entre Incluir, Mostrar e Recolher depoimento. A tag Depoimento no site vem após a tag de atividade no cartão.
+- Recolhe os campos de depoimento ao abrir a edição do cliente e concentra a limpeza na edição do cliente. O botão de edição alterna entre Incluir, Mostrar e Recolher depoimento. A tag Depoimento no site vem após a tag de atividade no cartão.
 - Reposiciona os depoimentos entre Sobre e Anunciar, adota os controles do carrossel de imóveis e centraliza os cartões com fonte manuscrita no texto citado.
 
 ## [4.12.0] — 2026-11-30

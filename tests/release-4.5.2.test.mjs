@@ -97,14 +97,7 @@ function button(id, isGroup) {
 const ids = ['Todos','Compra','Venda','Aluguel','Follow-up','recent','inactive_recent','inactive_old','Aniversariante'];
 const buttons = ids.map((id,i)=>button(id,i>=5));
 const search = {value:''};
-const clearButton = {
-  dataset: {clearTestimonial: 'C1'},
-  addEventListener(type, listener) { this.listener = listener; },
-};
-const grid = {
-  innerHTML: '',
-  querySelectorAll() { return this.innerHTML.includes('data-clear-testimonial="C1"') ? [clearButton] : []; },
-};
+const grid = {innerHTML:''};
 const clients = [
   {id:'C1',name:'Cliente Recente',regions:'Centro',preferences:'Casa',modality:'Compra',birthdayMonth:false,pendingFollowup:false,lastContactAt:'2026-11-10T12:00:00Z',lastInteraction:'',nextAction:'',budget:'',phone:'24999999999'},
   {id:'C2',name:'Cliente Inativo Recente',regions:'Centro',preferences:'Casa',modality:'Compra',birthdayMonth:false,pendingFollowup:false,lastContactAt:'2026-09-10T12:00:00Z',lastInteraction:'',nextAction:'',budget:'',phone:'24999999999'},
@@ -135,24 +128,12 @@ crcCtx.setCrcFilter('Todos');
 check(grid.innerHTML.includes('Cliente Recente') && grid.innerHTML.includes('Cliente Inativo Recente') && grid.innerHTML.includes('Cliente Antigo Aniversariante'), 'todos os clientes sem período de data');
 vm.runInNewContext(`
   Object.assign(crcClients[0], {depoimento_texto: 'Depoimento sintético', depoimento_autorizado: true});
-  api = async (path, options) => {
-    globalThis.clearRequest = {path, ...options};
-    return {...crcClients[0], depoimento_texto: null, depoimento_autorizado: false};
-  };
-  showToast = () => {};
   renderCrc();
 `, crcCtx);
-crcCtx.confirm = () => true;
-search.focus = () => {};
 assert.match(grid.innerHTML, /Recentes \/ Ativos<\/span>\s*<span[^>]*>Depoimento no site<\/span>/);
 assert.doesNotMatch(grid.innerHTML, /Incluir depoimento|Mostrar depoimento|Recolher depoimento/);
-assert.match(grid.innerHTML, /Limpar depoimento/);
-await clearButton.listener();
-assert.deepEqual(JSON.parse(JSON.stringify(crcCtx.clearRequest)), {
-  path: '/clients/C1', method: 'PATCH',
-  body: {depoimento_texto: null, depoimento_autorizado: false, depoimento_origem_autorizacao: null}
-});
-assert.doesNotMatch(grid.innerHTML, /Depoimento no site|Limpar depoimento/);
+assert.doesNotMatch(grid.innerHTML, /Limpar depoimento|data-clear-testimonial/);
+assert.doesNotMatch(read('public/app/meu-dia.js'), /Limpar depoimento|data-clear-testimonial/);
 check(buttons[0].attrs['aria-pressed']==='true' && buttons[8].attrs['aria-pressed']==='false', 'seleção única entre duas linhas');
 check(read('wrangler.toml').includes('yolanda-crm-dev') && read('wrangler.toml').includes('yolanda-imoveis-dev'), 'separação dos ambientes preservada');
 check(read('functions/_shared/access-auth.js').includes("redirect: 'manual'"), 'correção JWT mantida');

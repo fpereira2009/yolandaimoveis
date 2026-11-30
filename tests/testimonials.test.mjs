@@ -91,7 +91,7 @@ test('CRM valida e normaliza o depoimento, mantém consentimento na edição e l
   assert.equal(client.depoimento_autorizado_em, consentDate);
   assert.ok(client.depoimento_atualizado_em > '2000-01-01T00:00:00.000Z');
   const cleared = await patch({
-    depoimento_texto: null, depoimento_autorizado: false, depoimento_origem_autorizacao: null,
+    depoimento_texto: '', depoimento_autorizado: false,
   });
   assert.equal(cleared.status, 200);
   client = await cleared.json();
@@ -184,6 +184,27 @@ test('Controle do depoimento fica no modal e alterna rótulos ao editar e recolh
     toggle.listeners.click();
     assert.deepEqual([field.hidden, toggle.textContent, toggle.attributes['aria-expanded']], [true, label, 'false']);
   }
+  let saved;
+  context.api = async (path, options) => { saved = {path, ...options}; };
+  context.closeModal = () => {};
+  context.loadAll = async () => {};
+  context.showToast = message => assert.equal(message, 'Cliente atualizado!');
+  document.getElementById('crc-edit-id').value = '1';
+  context.setCrcTestimonial({
+    depoimento_texto: text, depoimento_autorizado: true,
+    depoimento_origem_autorizacao: 'Evidência sintética',
+  });
+  toggle.listeners.click();
+  const editor = elements.get('crc-testimonial-text');
+  editor.value = '';
+  editor.listeners.input();
+  await context.handleCreateCrc({preventDefault() {}});
+  assert.equal(saved.path, '/clients/1');
+  assert.equal(saved.method, 'PATCH');
+  assert.equal(saved.body.depoimento_texto, '');
+  assert.equal(saved.body.depoimento_autorizado, false);
+  assert.equal(Object.hasOwn(saved.body, 'depoimento_origem_autorizacao'), false);
+
   context.setCrcTestimonial();
   assert.equal(toggle.hidden, true);
   assert.equal(field.hidden, true);
