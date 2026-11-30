@@ -24,11 +24,17 @@
             evidence.hidden = !consent.checked;
         }
 
+        function syncCrcTestimonialToggle() {
+            const {toggle, field, text} = crcTestimonial;
+            const expanded = !field.hidden;
+            toggle.setAttribute('aria-expanded', String(expanded));
+            const collapsedLabel = text.value.trim() ? 'Mostrar depoimento' : 'Incluir depoimento';
+            toggle.textContent = expanded ? 'Recolher depoimento' : collapsedLabel;
+        }
+
         function setCrcTestimonial(client) {
             const {toggle, field, text, consent, origin, evidence, count} = crcTestimonial;
             toggle.hidden = !client;
-            if (testimonialTextRules) toggle.textContent = 'Incluir depoimento';
-            toggle.setAttribute('aria-expanded', 'false');
             field.hidden = true;
             field.disabled = true;
             text.value = client?.depoimento_texto || '';
@@ -37,6 +43,7 @@
             originalCrcTestimonial = {text: text.value, consent: consent.checked, origin: origin.value};
             evidence.hidden = !consent.checked;
             count.value = '0 / 500 caracteres';
+            if (testimonialTextRules) syncCrcTestimonialToggle();
             syncCrcTestimonial();
         }
 
@@ -44,17 +51,17 @@
             import('./testimonial-text.js?v=4.12.0').then(rules => {
                 testimonialTextRules = rules;
                 crcTestimonial.toggle.disabled = false;
+                syncCrcTestimonialToggle();
                 syncCrcTestimonial();
             }).catch(() => {
                 crcTestimonial.toggle.textContent = 'Depoimentos indisponíveis. Recarregue a página.';
             });
             crcTestimonial.toggle.addEventListener('click', () => {
-                const {toggle, field, text} = crcTestimonial;
+                const {field, text} = crcTestimonial;
                 if (!field.hidden && !text.reportValidity()) return;
                 field.hidden = !field.hidden;
                 field.disabled = false;
-                toggle.setAttribute('aria-expanded', String(!field.hidden));
-                toggle.textContent = field.hidden ? 'Incluir depoimento' : 'Recolher depoimento';
+                syncCrcTestimonialToggle();
             });
             crcTestimonial.text.addEventListener('input', syncCrcTestimonial);
             crcTestimonial.consent.addEventListener('change', syncCrcTestimonial);
@@ -161,8 +168,8 @@
                             <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-1.5 mb-1">
                                     ${getModalityBadge(c.modality)}
-                                    ${c.depoimento_autorizado ? '<span class="px-2 py-0.5 rounded-md bg-moss-soft text-moss text-xs font-bold">Depoimento no site</span>' : ''}
                                     <span class="px-2.5 py-0.5 rounded-md ${bucket.badgeClass} text-[11px] font-bold">${esc(bucket.label)}</span>
+                                    ${c.depoimento_autorizado ? '<span class="px-2 py-0.5 rounded-md bg-moss-soft text-moss text-xs font-bold">Depoimento no site</span>' : ''}
                                     ${c.pendingFollowup ? `<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">⏰ Follow-up</span>` : ''}
                                     ${nextFu ? (fuOverdue
                                         ? `<span class="crm-alert-badge px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 text-[11px]">Atrasado · ${dmyBR(nextFu)}</span>`

@@ -144,7 +144,8 @@ vm.runInNewContext(`
 `, crcCtx);
 crcCtx.confirm = () => true;
 search.focus = () => {};
-assert.match(grid.innerHTML, /Depoimento no site/);
+assert.match(grid.innerHTML, /Recentes \/ Ativos<\/span>\s*<span[^>]*>Depoimento no site<\/span>/);
+assert.doesNotMatch(grid.innerHTML, /Incluir depoimento|Mostrar depoimento|Recolher depoimento/);
 assert.match(grid.innerHTML, /Limpar depoimento/);
 await clearButton.listener();
 assert.deepEqual(JSON.parse(JSON.stringify(crcCtx.clearRequest)), {

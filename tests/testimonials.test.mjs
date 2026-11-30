@@ -144,6 +144,51 @@ test('API pública aceita só GET e projeta até 12 depoimentos atuais e autoriz
   assert.deepEqual(await failure.json(), {items: []});
 });
 
+test('Controle do depoimento fica no modal e alterna rótulos ao editar e recolher', async () => {
+  const app = read('public/app/index.html');
+  const modalStart = app.indexOf('id="new-crc-modal"');
+  const formEnd = app.indexOf('</form>', modalStart);
+  const control = 'id="crc-testimonial-toggle"';
+  assert.ok(modalStart >= 0 && formEnd > modalStart);
+  assert.equal(app.split(control).length, 2);
+  assert.ok(app.slice(modalStart, formEnd).includes(control));
+  assert.doesNotMatch(app.slice(0, modalStart), /Incluir depoimento|Mostrar depoimento|Recolher depoimento/);
+
+  const elements = new Map();
+  const document = {getElementById(id) {
+    if (!elements.has(id)) elements.set(id, {
+      value: '', hidden: true, attributes: {}, listeners: {},
+      setAttribute(name, value) { this.attributes[name] = value; },
+      addEventListener(name, listener) { this.listeners[name] = listener; },
+      setCustomValidity(message) { this.validationMessage = message; },
+      reportValidity() { return !this.validationMessage; },
+    });
+    return elements.get(id);
+  }};
+  const rules = await import('../public/js/testimonial-text.js');
+  const context = vm.createContext({document, rules});
+  const source = read('public/js/crm-clients.js').replace(
+    "import('./testimonial-text.js?v=4.12.0')", 'Promise.resolve(rules)'
+  );
+  vm.runInContext(source, context);
+  await Promise.resolve();
+  const toggle = elements.get('crc-testimonial-toggle');
+  const field = elements.get('crc-testimonial');
+  for (const [client, label] of [[{}, 'Incluir depoimento'], [{depoimento_texto: 'Texto sintético existente'}, 'Mostrar depoimento']]) {
+    context.setCrcTestimonial(client);
+    assert.deepEqual([toggle.hidden, field.hidden, toggle.textContent, toggle.attributes['aria-expanded']],
+      [false, true, label, 'false']);
+    toggle.listeners.click();
+    assert.deepEqual([field.hidden, toggle.textContent, toggle.attributes['aria-expanded']],
+      [false, 'Recolher depoimento', 'true']);
+    toggle.listeners.click();
+    assert.deepEqual([field.hidden, toggle.textContent, toggle.attributes['aria-expanded']], [true, label, 'false']);
+  }
+  context.setCrcTestimonial();
+  assert.equal(toggle.hidden, true);
+  assert.equal(field.hidden, true);
+});
+
 test('Analytics envia somente evento e direção permitida e fica bloqueado em EXP', () => {
   function tracker(hostname) {
     const window = {location: {hostname}};
