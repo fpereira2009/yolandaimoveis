@@ -1,0 +1,252 @@
+import assert from 'node:assert/strict';
+import {execFileSync, spawn} from 'node:child_process';
+import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {createServer} from 'node:http';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {once} from 'node:events';
+import {setTimeout as delay} from 'node:timers/promises';
+import test from 'node:test';
+import {onRequestGet} from '../functions/index.js';
+
+const chrome = [
+  process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome', '/usr/bin/chromium'
+].find(path => path && existsSync(path));
+const publicRoot = new URL('../public/', import.meta.url);
+const markup = readFileSync(new URL('index.html', publicRoot), 'utf8');
+const quote = 'Experiência sintética da negociação. '.repeat(12).trim();
+const types = {html: 'text/html; charset=utf-8', js: 'application/javascript', css: 'text/css',
+  webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', svg: 'image/svg+xml'};
+
+async function until(check) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const value = await check();
+    if (value) return value;
+    await delay(100);
+  }
+  assert.fail('O Chromium não atingiu o estado esperado');
+}
+
+test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e métricas locais', {
+  skip: !chrome && 'Chromium indisponível', timeout: 90000
+}, async t => {
+  let baseline;
+  try {
+    baseline = execFileSync('git', ['show', '51f7d5c:public/index.html'], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']});
+  } catch {
+    t.diagnostic('Base 4.11.10 indisponível no histórico local.');
+  }
+  const server = createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url, 'http://127.0.0.1');
+      res.setHeader('Cache-Control', 'no-store');
+      if (url.pathname === '/') {
+        const count = Number(url.searchParams.get('count'));
+        const rows = Array.from({length: count}, (_, i) => ({
+          id: i, name: 'Pessoa Sintética', depoimento_texto: i === 0 ? quote : 'Texto sintético.',
+          depoimento_autorizado_em: '2026-11-30T14:30:00.000Z'
+        }));
+        const page = url.searchParams.has('baseline') ? baseline : markup;
+        const response = await onRequestGet({
+          request: new Request('http://127.0.0.1/'),
+          next: async () => new Response(page, {headers: {'Content-Type': types.html}}),
+          env: {DB: {prepare: sql => ({all: async () => ({results: sql.includes('FROM clients') ? rows : []})})}},
+        });
+        res.setHeader('Content-Type', types.html);
+        res.end(await response.text());
+      } else if (url.pathname.startsWith('/api/')) {
+        res.setHeader('Content-Type', 'application/json');
+        res.end('{"items":[]}');
+      } else {
+        const file = new URL('.' + url.pathname, publicRoot);
+        assert.ok(file.href.startsWith(publicRoot.href));
+        res.setHeader('Content-Type', types[file.pathname.split('.').at(-1)] || 'application/octet-stream');
+        res.end(readFileSync(file));
+      }
+    } catch {
+      res.statusCode = 404;
+      res.end();
+    }
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const profile = mkdtempSync(join(tmpdir(), 'yti-testimonials-'));
+  const browser = spawn(chrome, [
+    '--headless', '--disable-gpu', '--disable-background-networking', '--no-first-run',
+    '--no-sandbox', '--remote-debugging-port=0', '--no-proxy-server',
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+    '--user-data-dir=' + profile, 'about:blank',
+  ], {windowsHide: true, stdio: 'ignore'});
+  t.after(async () => {
+    if (browser.exitCode == null && browser.signalCode == null) {
+      const exited = once(browser, 'exit');
+      browser.kill();
+      await exited;
+    }
+    rmSync(profile, {recursive: true, force: true, maxRetries: 10, retryDelay: 150});
+  });
+  const portFile = join(profile, 'DevToolsActivePort');
+  const port = await until(() => existsSync(portFile) && readFileSync(portFile, 'utf8').split('\n')[0]);
+  const [tab] = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const ws = new WebSocket(tab.webSocketDebuggerUrl);
+  await once(ws, 'open');
+  t.after(() => ws.close());
+  let sequence = 0;
+  const pending = new Map();
+  ws.addEventListener('message', ({data}) => {
+    const message = JSON.parse(data);
+    pending.get(message.id)?.(message);
+  });
+  const command = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++sequence;
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error('Tempo excedido: ' + method));
+    }, 5000);
+    pending.set(id, message => {
+      clearTimeout(timer);
+      pending.delete(id);
+      if (message.error) reject(new Error(message.error.message));
+      else resolve(message.result);
+    });
+    ws.send(JSON.stringify({id, method, params}));
+  });
+  const evaluate = async expression => {
+    const result = await command('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true});
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || expression);
+    return result.result.value;
+  };
+  await command('Page.enable');
+  await command('Network.enable');
+  await command('Network.setBlockedURLs', {urls: ['https://*']});
+  await command('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value: 'reduce'}]});
+  await command('Page.addScriptToEvaluateOnNewDocument', {source: `
+    window.metrics = {lcp: 0, cls: 0};
+    window.testimonialCalls = [];
+    Object.defineProperty(window, 'YTIAnalytics', {configurable: true, set(value) {
+      const track = value.trackTestimonial;
+      value.trackTestimonial = (...args) => {
+        testimonialCalls.push(args);
+        track(...args);
+      };
+      Object.defineProperty(window, 'YTIAnalytics', {value, writable: true, configurable: true});
+    }});
+    new PerformanceObserver(list => { for (const e of list.getEntries()) metrics.lcp = e.startTime; })
+      .observe({type: 'largest-contentful-paint', buffered: true});
+    new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) metrics.cls += e.value; })
+      .observe({type: 'layout-shift', buffered: true});
+  `});
+  const viewport = (width, mobile = false) => command('Emulation.setDeviceMetricsOverride', {
+    width, height: 850, deviceScaleFactor: 1, mobile,
+  });
+  async function load(query) {
+    await command('Page.navigate', {url: origin + '/?' + query});
+    await until(() => evaluate(`location.search === ${JSON.stringify('?' + query)} && document.readyState === 'complete'`));
+  }
+  const layout = () => evaluate(`(() => {
+    const track = document.querySelector('#testimonials-track');
+    const [first, second, third, fourth] = Array.from(track.children, element => element.getBoundingClientRect());
+    const box = track.getBoundingClientRect();
+    const buttons = [...document.querySelectorAll('.testimonial-nav button')];
+    return {
+      count: track.children.length, hidden: document.querySelector('#depoimentos').hidden,
+      links: [...document.querySelectorAll('[data-testimonials-link]')].map(link => link.hidden),
+      controls: document.querySelector('.testimonial-nav').hidden,
+      disabled: buttons.map(el => el.disabled),
+      targets: buttons.map(el => [el.offsetWidth, el.offsetHeight]),
+      pageFits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      cardHeight: [first?.height, second?.height],
+      visible: [first, second, third, fourth].map(el => el ? Math.min(el.right, box.right) - el.left : null),
+      width: first?.width, text: track.querySelector('blockquote')?.textContent,
+      colors: [getComputedStyle(document.querySelector('#testimonials-title')).color, getComputedStyle(document.querySelector('#depoimentos')).backgroundColor,
+        getComputedStyle(track.firstElementChild || track).color, getComputedStyle(track.firstElementChild || track).backgroundColor],
+      review: [...document.querySelectorAll('script[type="application/ld+json"]')].some(el => /AggregateRating|"Review"/i.test(el.textContent))
+    };
+  })()`);
+  await viewport(1280);
+  for (let count = 0; count <= 4; count++) {
+    await load('count=' + count);
+    const state = await layout();
+    assert.deepEqual([state.count, state.hidden, state.links, state.controls], [count, count === 0, [count === 0, count === 0], true]);
+  }
+  await evaluate("sessionStorage.removeItem('yti:testimonials-viewed')");
+  await load('count=8');
+  let state = await layout();
+  assert.deepEqual(state.disabled, [true, false]);
+  assert.deepEqual(state.targets, [[44, 44], [44, 44]]);
+  assert.equal(state.text, quote);
+  assert.equal(state.cardHeight[0], state.cardHeight[1]);
+  assert.ok(state.pageFits && !state.review && state.visible.every(width => Math.abs(width - state.width) < 1), JSON.stringify(state));
+  function luminance(rgb) {
+    const [r, g, b] = rgb.match(/\d+/g).map(Number).map(value => value / 255)
+      .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  const [moss, sand, charcoal, white] = state.colors.map(luminance);
+  const ratios = [(sand + 0.05) / (moss + 0.05), (white + 0.05) / (charcoal + 0.05)];
+  assert.ok(ratios.every(value => value >= 4.5));
+  t.diagnostic('Contrastes título/fundo e corpo/cartão: ' + ratios.map(value => value.toFixed(2)).join(', '));
+  const key = (type, key, code, windowsVirtualKeyCode, text) => command('Input.dispatchKeyEvent', {
+    type, key, code, windowsVirtualKeyCode, nativeVirtualKeyCode: windowsVirtualKeyCode, text,
+  });
+  await evaluate("document.querySelector('.testimonial-nav button:last-child').focus()");
+  await key('keyDown', 'Enter', 'Enter', 13, '\r');
+  await key('keyUp', 'Enter', 'Enter', 13);
+  await until(() => evaluate("document.querySelector('#testimonials-track').scrollLeft > 0"));
+  await key('rawKeyDown', 'Tab', 'Tab', 9);
+  await key('keyUp', 'Tab', 'Tab', 9);
+  assert.equal(await evaluate('document.activeElement.id'), 'testimonials-track');
+  await evaluate("document.querySelector('.testimonial-nav button').focus()");
+  assert.equal(await evaluate("document.activeElement.matches(':focus-visible')"), true);
+  await key('keyDown', ' ', 'Space', 32, ' ');
+  await key('keyUp', ' ', 'Space', 32);
+  await until(() => evaluate("document.querySelector('#testimonials-track').scrollLeft === 0"));
+  await until(() => evaluate("testimonialCalls.some(([name]) => name === 'testimonial_view')"));
+  assert.deepEqual(await evaluate("testimonialCalls.filter(([name]) => name === 'testimonial_nav')"), [
+    ['testimonial_nav', 'next'], ['testimonial_nav', 'prev'],
+  ]);
+  await evaluate("document.querySelector('#testimonials-track').scrollLeft = 100000");
+  await until(async () => (await layout()).disabled[1]);
+  assert.deepEqual(await evaluate(`(async () => ({
+    testimonialEvents: (window.dataLayer || []).filter(x => x.event?.startsWith('testimonial_')),
+    cacheNames: await caches.keys(),
+    storage: [...Object.values(localStorage), ...Object.values(sessionStorage)].some(value => value.includes('Experiência sintética'))
+  }))()`), {testimonialEvents: [], cacheNames: [], storage: false});
+  await viewport(800);
+  await load('count=8&tablet=1');
+  await evaluate("document.querySelector('#depoimentos').scrollIntoView()");
+  await delay(150);
+  assert.deepEqual(await evaluate('testimonialCalls'), []);
+  state = await layout();
+  assert.ok(state.visible.slice(0, 3).every(width => Math.abs(width - state.width) < 1));
+  assert.ok(state.visible[3] < 0 && state.pageFits);
+  await viewport(390, true);
+  await command('Emulation.setTouchEmulationEnabled', {enabled: true});
+  await load('count=8&mobile=1');
+  state = await layout();
+  assert.ok(state.pageFits && state.visible[1] > 0 && state.visible[1] < state.width);
+  await evaluate("document.querySelector('#testimonials-track').scrollIntoView({block: 'center', behavior: 'instant'})");
+  const y = await evaluate("Math.round(document.querySelector('#testimonials-track').getBoundingClientRect().top + 70)");
+  await command('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: 330, y}]});
+  for (const x of [280, 230, 180, 130, 80]) {
+    await command('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x, y}]});
+  }
+  await command('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  await until(() => evaluate("document.querySelector('#testimonials-track').scrollLeft > 0"));
+  const metrics = [[], []];
+  for (let repeat = 0; repeat < 3; repeat++) {
+    for (const [index, query] of ['baseline=1', 'count=8'].entries()) {
+      if (index === 0 && !baseline) continue;
+      await load(query + '&run=' + repeat);
+      await until(() => evaluate('window.metrics?.lcp > 0'));
+      await delay(300);
+      metrics[index].push(await evaluate('window.metrics'));
+    }
+  }
+  t.diagnostic('390 px, recursos externos bloqueados, sem throttling. Base e candidato: ' + JSON.stringify(metrics));
+  assert.ok(metrics[1].every(sample => sample.cls === 0 && sample.lcp <= 2500));
+});

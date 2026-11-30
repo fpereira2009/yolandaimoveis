@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict';
+import {readFileSync, readdirSync} from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import test from 'node:test';
+import vm from 'node:vm';
+import {onRequest as crm} from '../functions/_shared/api/router.js';
+import {onRequest as publicApi} from '../functions/api/depoimentos.js';
+import {authHeaders, configureTestAuth} from './helpers/access-fixture.mjs';
+
+const root = new URL('../', import.meta.url);
+const read = path => readFileSync(new URL(path, root), 'utf8');
+const text = 'Atendimento cuidadoso do começo ao fim.';
+
+function fixture(t) {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  for (const migration of readdirSync(new URL('migrations/', root)).filter(name => name.endsWith('.sql')).sort()) {
+    db.exec(read('migrations/' + migration));
+  }
+  const add = (id, name, quote = null, consent = 0, date = null, removed = null) => db.prepare(`
+    INSERT INTO clients (id, name, phone, modality, regions, preferences, created_at, updated_at,
+      depoimento_texto, depoimento_autorizado, depoimento_autorizado_em, deleted_at)
+    VALUES (?, ?, ?, 'Compra', 'Região reservada', 'Observação privada', '2026-11-01', '2026-11-01', ?, ?, ?, ?)
+  `).run(id, name, '552400000' + String(id).padStart(3, '0'), quote, consent, date, removed);
+  const env = configureTestAuth({DB: {
+    prepare(sql) {
+      const statement = db.prepare(sql);
+      const bind = (...args) => ({
+        bind,
+        first: async () => statement.get(...args),
+        all: async () => ({results: statement.all(...args)}),
+        run: async () => ({meta: statement.run(...args)}),
+      });
+      return bind();
+    },
+    async batch(stmts) {
+      db.exec('BEGIN');
+      try {
+        const results = [];
+        for (const stmt of stmts) results.push(await stmt.run());
+        db.exec('COMMIT');
+        return results;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
+  }});
+  const privateRequest = (method, body, authenticated = true) => crm({
+    request: new Request('http://localhost/api/clients/CRC-0001', {
+      method,
+      headers: {'Content-Type': 'application/json', ...(authenticated ? authHeaders() : {})},
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+    params: {route: ['clients', 'CRC-0001']}, env,
+  });
+  const publicRequest = (method = 'GET', bindings = env) => publicApi({
+    request: new Request('http://localhost/api/depoimentos', {method}), env: bindings,
+  });
+  return {db, add, privateRequest, publicRequest};
+}
+
+test('CRM valida e normaliza o depoimento, mantém consentimento na edição e limpa na revogação/exclusão', async t => {
+  const {db, add, privateRequest, publicRequest} = fixture(t);
+  add(1, 'Maria Sintética Teste');
+  const patch = body => privateRequest('PATCH', body);
+  assert.equal((await privateRequest('PATCH', {depoimento_texto: text}, false)).status, 401);
+  for (const body of [
+    {depoimento_texto: '👍'.repeat(501)}, {depoimento_texto: {}},
+    {depoimento_autorizado: 'true'}, {depoimento_origem_autorizacao: 2},
+  ]) assert.equal((await patch(body)).status, 400);
+  assert.equal((await patch({depoimento_texto: '👍'.repeat(500)})).status, 200);
+  let client = await (await patch({depoimento_texto: '<b>Curto</b> https://example.invalid', depoimento_autorizado: true})).json();
+  assert.equal(client.depoimento_texto, 'Curto');
+  assert.equal(client.depoimento_autorizado, false);
+  assert.equal(client.depoimento_autorizado_em, null);
+  const response = await patch({
+    depoimento_texto: `&lt;b&gt;${text}&lt;/b&gt;\r\n\n Recomendo. <script>descartar</script> www.example.invalid`,
+    depoimento_autorizado: true, depoimento_origem_autorizacao: '  Evidência sintética  ',
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  client = await response.json();
+  const consentDate = client.depoimento_autorizado_em;
+  assert.equal(new Date(consentDate).toISOString(), consentDate);
+  assert.equal(client.depoimento_texto, text + '\nRecomendo.');
+  assert.equal(client.depoimento_origem_autorizacao, 'Evidência sintética');
+  db.exec("UPDATE clients SET depoimento_atualizado_em = '2000-01-01T00:00:00.000Z'");
+  client = await (await patch({depoimento_texto: text + ' Recomendo muito.'})).json();
+  assert.equal(client.depoimento_autorizado, true);
+  assert.equal(client.depoimento_autorizado_em, consentDate);
+  assert.ok(client.depoimento_atualizado_em > '2000-01-01T00:00:00.000Z');
+  client = await (await patch({depoimento_texto: ''})).json();
+  assert.equal(client.depoimento_texto, null);
+  assert.equal(client.depoimento_autorizado, false);
+  assert.equal(client.depoimento_autorizado_em, null);
+  assert.equal(client.depoimento_origem_autorizacao, null);
+  assert.deepEqual(await (await publicRequest()).json(), {items: []});
+  await patch({depoimento_texto: text, depoimento_autorizado: true});
+  client = await (await patch({depoimento_autorizado: false})).json();
+  assert.equal(client.depoimento_texto, text);
+  assert.equal(client.depoimento_autorizado_em, null);
+  await patch({depoimento_autorizado: true});
+  assert.equal((await privateRequest('DELETE')).status, 200);
+  assert.ok(db.prepare('SELECT deleted_at FROM clients WHERE id=1').get().deleted_at);
+  assert.deepEqual(Object.values(db.prepare(`SELECT depoimento_texto, depoimento_autorizado,
+    depoimento_autorizado_em, depoimento_atualizado_em, depoimento_origem_autorizacao FROM clients WHERE id=1`).get()), [null, 0, null, null, null]);
+  assert.deepEqual(await (await publicRequest()).json(), {items: []});
+});
+
+test('API pública aceita só GET e projeta até 12 depoimentos atuais e autorizados', async t => {
+  const {add, publicRequest} = fixture(t);
+  for (let id = 1; id <= 14; id++) {
+    add(id, id === 14 ? 'Maria Souza Teste' : 'Pessoa', text + ' ' + id, 1, `2026-11-${String(id).padStart(2, '0')}T00:00:00.000Z`);
+  }
+  add(15, 'Oculta', 'Depoimento privado', 0, '2026-11-25');
+  add(16, 'Vazia', '   ', 1, '2026-11-25');
+  add(17, 'Excluída', 'Depoimento excluído', 1, '2026-11-25', '2026-11-30');
+  const response = await publicRequest();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  const {items} = await response.json();
+  assert.deepEqual(items.map(item => item.texto), Array.from({length: 12}, (_, i) => text + ' ' + (14 - i)));
+  assert.equal(items[0].nome_exibicao, 'Maria S.');
+  assert.equal(items[1].nome_exibicao, 'Pessoa');
+  for (const item of items) {
+    assert.deepEqual(Object.keys(item).sort(), ['id', 'nome_exibicao', 'texto']);
+    assert.match(item.id, /^[\da-f]{32}$/);
+  }
+  assert.equal((await (await publicRequest()).json()).items[0].id, items[0].id);
+  for (const method of ['HEAD', 'OPTIONS', 'POST', 'PATCH', 'DELETE']) {
+    const invalid = await publicRequest(method);
+    assert.equal(invalid.status, 405);
+    assert.equal(invalid.headers.get('Allow'), 'GET');
+  }
+  const failure = await publicRequest('GET', {});
+  assert.equal(failure.status, 503);
+  assert.deepEqual(await failure.json(), {items: []});
+});
+
+test('Analytics envia somente evento e direção permitida e fica bloqueado em EXP', () => {
+  function tracker(hostname) {
+    const window = {location: {hostname}};
+    vm.runInNewContext(read('public/js/analytics.js'), {window, document: {addEventListener() {}}});
+    return window;
+  }
+  const live = tracker('yolandaimoveis.com.br');
+  live.YTIAnalytics.trackTestimonial('testimonial_view', text);
+  live.YTIAnalytics.trackTestimonial('testimonial_nav', 'next', text);
+  live.YTIAnalytics.trackTestimonial('testimonial_nav', text);
+  assert.equal(JSON.stringify(live.dataLayer), '[{"event":"testimonial_view"},{"event":"testimonial_nav","direction":"next"}]');
+  const local = tracker('localhost');
+  local.YTIAnalytics.trackTestimonial('testimonial_view');
+  assert.equal(local.dataLayer, undefined);
+  assert.match(read('public/js/crm-core.js'), /cache: 'no-store'/);
+  assert.match(read('public/js/testimonials.js'), /cache: 'no-store'/);
+  assert.doesNotMatch(read('public/app/sw.js'), /['"]fetch['"]|\bcaches\b/);
+});

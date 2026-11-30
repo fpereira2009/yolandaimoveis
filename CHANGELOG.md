@@ -7,6 +7,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 Nenhuma alteração pendente registrada.
 
+## [4.12.0] — 2026-11-30
+
+- Adiciona ao CRM edição, autorização e filtro de depoimentos. A exclusão do cliente limpa o conteúdo e os campos de autorização.
+- Exibe na home até 12 depoimentos autorizados com nome abreviado, navegação acessível e eventos sem conteúdo pessoal. A política de privacidade informa como solicitar a remoção.
+- A migration incremental `0015_clients_depoimento.sql` vem após a `0014` e preserva clientes e vínculos existentes. Cadastros existentes começam sem autorização.
+- Para recuperação após a aplicação da migration, o código anterior pode voltar a operar com as colunas adicionais presentes. Preserve a migration e os dados para eventual retomada.
+
 ## [4.11.10]
 
 - Carrega o manifesto do CRM com credenciais e captura cedo a oferta de instalação do PWA.

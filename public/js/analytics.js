@@ -28,7 +28,15 @@
     });
     (window.dataLayer = window.dataLayer || []).push(payload);
   }
-  window.YTIAnalytics = {track};
+  const testimonialHosts = new Set(['yolandaimoveis.com.br', 'www.yolandaimoveis.com.br', 'dev.yolanda-site.pages.dev', 'teste.yolanda-site.pages.dev']);
+  function trackTestimonial(event, direction) {
+    if (!testimonialHosts.has(window.location.hostname)) return;
+    const payload = {event};
+    if (event === 'testimonial_nav' && ['prev', 'next'].includes(direction)) payload.direction = direction;
+    else if (event !== 'testimonial_view') return;
+    (window.dataLayer = window.dataLayer || []).push(payload);
+  }
+  window.YTIAnalytics = {track, trackTestimonial};
   document.addEventListener('click', e => {
     const link = e.target?.closest?.('a[data-contact-origin]');
     if (link) track(link.getAttribute('href')?.startsWith('tel:') ? 'phone_click' : 'whatsapp_click', window.YTIProperty || null, link.dataset.contactOrigin);

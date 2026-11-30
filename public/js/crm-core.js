@@ -67,6 +67,7 @@
                 r = await fetch('/api' + path, {
                     method,
                     credentials: 'same-origin',
+                    cache: 'no-store',
                     headers: {
                         'Accept': 'application/json',
                         ...(body || method !== 'GET' ? { 'Content-Type': 'application/json' } : {})
