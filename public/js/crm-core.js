@@ -93,11 +93,15 @@
             let data = null;
             try { data = await r.json(); } catch (e) {}
             if (!r.ok) {
-                const err = new Error((data && data.error) || 'Erro ' + r.status);
+                const err = new Error(crmDisplayText((data && data.error) || 'Erro ' + r.status));
                 err.status = r.status;
                 throw err;
             }
             return data;
+        }
+
+        function crmDisplayText(value) {
+            return String(value ?? '').replace(/(\b(?:no|do) )CRC\b/g, '$1CRM');
         }
 
         function esc(s) {
@@ -112,6 +116,10 @@
         const addDaysBR = (days = 1) => new Date(Date.now() + days * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
         const todayBR = () => addDaysBR(0);
         const tomorrowBR = () => addDaysBR(1);
+
+        function crmFirstName(name) {
+            return String(name ?? '').trim().split(/\s+/)[0];
+        }
 
         function normPhone(p) {
             const digits = String(p || '').replace(/\D/g, '');
@@ -157,7 +165,7 @@
         function logoutApp() { location.href = '/cdn-cgi/access/logout'; }
 
         // UI State
-        let currentMainTab = 'funil';
+        let currentMainTab = 'dia';
         let funnelViewMode = 'tabs';
         let funnelModalityFilter = 'Todos';
         let funnelCategoryFilter = 'Todas';

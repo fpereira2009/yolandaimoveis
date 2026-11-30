@@ -1,25 +1,20 @@
         // 2. NAVIGATION BETWEEN MAIN TABS
         function switchMainTab(tab) {
             currentMainTab = tab;
-            ['funil', 'crc', 'imoveis', 'exportar'].forEach(t => {
-                document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
-            });
-
-            document.querySelectorAll('.nav-tab-mobile').forEach(btn => {
-                const isTarget = btn.dataset.tab === tab;
-                btn.className = isTarget
-                    ? 'nav-tab-mobile flex-1 flex flex-col items-center justify-center py-2 rounded-xl text-moss font-bold bg-sand/70'
-                    : 'nav-tab-mobile flex-1 flex flex-col items-center justify-center py-2 rounded-xl text-charcoal/60 font-medium';
-            });
-
-            document.querySelectorAll('.nav-tab-desktop').forEach(btn => {
-                const isTarget = btn.dataset.tab === tab;
-                btn.className = isTarget
-                    ? 'nav-tab-desktop w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-white text-moss font-heading font-bold text-sm transition-all'
-                    : 'nav-tab-desktop w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sand/85 hover:bg-white/10 font-heading font-semibold text-sm transition-all';
+            const report = tab === 'inteligencia';
+            document.body.dataset.crmTab = tab;
+            document.getElementById('view-analytics').classList.toggle('hidden', !report);
+            for (const view of ['dia','funil','crc','imoveis']) {
+                document.getElementById('view-'+view).classList.toggle('hidden', view !== tab);
+            }
+            document.querySelectorAll('[data-crm-module]').forEach(button => {
+                if (button.dataset.crmModule === tab) button.setAttribute('aria-current','page');
+                else button.removeAttribute('aria-current');
             });
 
             const headerCta = document.getElementById('header-primary-cta');
+            headerCta.title = tab === 'imoveis' ? 'Cadastrar novo imóvel' :
+                tab === 'crc' ? 'Cadastrar novo cliente' : 'Criar novo lead';
             if (tab === 'imoveis') {
                 headerCta.onclick = openNewPropertyModal;
                 headerCta.innerHTML = `<i data-lucide="building-2" class="w-4 h-4"></i><span>Novo Imóvel</span>`;
@@ -32,6 +27,8 @@
             }
 
             lucide.createIcons();
+            if (report) window.loadCrmReport();
+            if (tab === 'dia') window.loadCrmToday();
         }
 
         // 3. KPI CALCULATIONS & CLICKABLE HANDLERS
@@ -60,7 +57,6 @@
             document.getElementById('kpi-visits').textContent = visits.length;
             document.getElementById('kpi-proposals').textContent = proposals.length;
             document.getElementById('kpi-commission').textContent = formatBRL(comm.total);
-
             document.getElementById('sidebar-leads-badge').textContent = active.length;
             document.getElementById('sidebar-crc-badge').textContent = crcClients.length;
         }
@@ -112,3 +108,5 @@
                 showToast(`Comissão ponderada: ${formatBRL(comm.salesWeighted)} (vendas 5%) + ${formatBRL(comm.rentalWeighted)} (1º aluguel).`);
             }
         }
+        const crmGreeting = 'Olá, ' + crmFirstName(document.getElementById('crm-profile-name').textContent);
+        document.getElementById('crm-greeting').textContent = crmGreeting;

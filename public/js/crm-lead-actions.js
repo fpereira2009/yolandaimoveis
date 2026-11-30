@@ -184,13 +184,13 @@
                 }
                 selectedStage = created.stage;
                 closeModal('new-lead-modal'); event.target.reset(); await loadAll();
-                showToast(`Lead ${created.name} adicionado ao funil` + (created.clientCreated ? ' e cadastrado no CRC!' : ' (já estava no CRC).'));
+                showToast(`Lead ${created.name} adicionado ao funil` + (created.clientCreated ? ' e cadastrado no CRM!' : ' (já estava no CRM).'));
             } catch (e) { showToast(e.message); }
         }
 
         async function deleteLead() {
             const id = document.getElementById('lead-edit-id').value;
-            if (!id || !confirm('Excluir este lead? O cliente no CRC continua cadastrado.')) return;
+            if (!id || !confirm('Excluir este lead? O cliente no CRM continua cadastrado.')) return;
             try { await api('/leads/' + id, { method: 'DELETE' }); closeModal('new-lead-modal'); await loadAll(); showToast('Lead excluído.'); }
             catch (e) { showToast(e.message); }
         }
