@@ -90,7 +90,13 @@ test('CRM valida e normaliza o depoimento, mantém consentimento na edição e l
   assert.equal(client.depoimento_autorizado, true);
   assert.equal(client.depoimento_autorizado_em, consentDate);
   assert.ok(client.depoimento_atualizado_em > '2000-01-01T00:00:00.000Z');
-  client = await (await patch({depoimento_texto: ''})).json();
+  const cleared = await patch({
+    depoimento_texto: null, depoimento_autorizado: false, depoimento_origem_autorizacao: null,
+  });
+  assert.equal(cleared.status, 200);
+  client = await cleared.json();
+  assert.deepEqual(Object.values(db.prepare(`SELECT depoimento_texto, depoimento_autorizado,
+    depoimento_autorizado_em, depoimento_origem_autorizacao FROM clients WHERE id=1`).get()), [null, 0, null, null]);
   assert.equal(client.depoimento_texto, null);
   assert.equal(client.depoimento_autorizado, false);
   assert.equal(client.depoimento_autorizado_em, null);

@@ -1,4 +1,5 @@
         const crcTestimonial = {
+            toggle: document.getElementById('crc-testimonial-toggle'),
             field: document.getElementById('crc-testimonial'),
             text: document.getElementById('crc-testimonial-text'),
             consent: document.getElementById('crc-testimonial-consent'),
@@ -24,9 +25,12 @@
         }
 
         function setCrcTestimonial(client) {
-            const {field, text, consent, origin, evidence, count} = crcTestimonial;
-            field.hidden = !client;
-            field.disabled = !client || !testimonialTextRules;
+            const {toggle, field, text, consent, origin, evidence, count} = crcTestimonial;
+            toggle.hidden = !client;
+            if (testimonialTextRules) toggle.textContent = 'Incluir depoimento';
+            toggle.setAttribute('aria-expanded', 'false');
+            field.hidden = true;
+            field.disabled = true;
             text.value = client?.depoimento_texto || '';
             consent.checked = Boolean(client?.depoimento_autorizado);
             origin.value = client?.depoimento_origem_autorizacao || '';
@@ -39,10 +43,18 @@
         if (crcTestimonial.field) {
             import('./testimonial-text.js?v=4.12.0').then(rules => {
                 testimonialTextRules = rules;
-                crcTestimonial.field.disabled = crcTestimonial.field.hidden;
+                crcTestimonial.toggle.disabled = false;
                 syncCrcTestimonial();
             }).catch(() => {
-                crcTestimonial.count.value = 'Edição de depoimentos indisponível. Recarregue a página.';
+                crcTestimonial.toggle.textContent = 'Depoimentos indisponíveis. Recarregue a página.';
+            });
+            crcTestimonial.toggle.addEventListener('click', () => {
+                const {toggle, field, text} = crcTestimonial;
+                if (!field.hidden && !text.reportValidity()) return;
+                field.hidden = !field.hidden;
+                field.disabled = false;
+                toggle.setAttribute('aria-expanded', String(!field.hidden));
+                toggle.textContent = field.hidden ? 'Incluir depoimento' : 'Recolher depoimento';
             });
             crcTestimonial.text.addEventListener('input', syncCrcTestimonial);
             crcTestimonial.consent.addEventListener('change', syncCrcTestimonial);
@@ -179,6 +191,10 @@
                         </div>
                     </div>
 
+                    ${c.depoimento_texto || c.depoimento_autorizado ? `<div class="flex justify-end">
+                        <button type="button" title="Limpar o depoimento e sua autorização" data-clear-testimonial="${esc(c.id)}"
+                                class="min-h-[44px] px-3 rounded-xl bg-sand text-moss text-xs font-bold hover:bg-moss hover:text-white">Limpar depoimento</button>
+                    </div>` : ''}
                     <div class="pt-3 border-t border-sand-border flex items-center gap-2 flex-wrap sm:flex-nowrap">
                         <a href="${esc(getCrcWhatsAppUrl(c))}" target="_blank" rel="noopener noreferrer"
                            aria-label="Abrir conversa no WhatsApp" title="Abrir conversa no WhatsApp"
@@ -198,7 +214,30 @@
                 </article>
             `}).join('');
 
+            grid.querySelectorAll('[data-clear-testimonial]').forEach(button => {
+                button.addEventListener('click', () => clearCrcTestimonial(button));
+            });
             lucide.createIcons();
+        }
+
+        async function clearCrcTestimonial(button) {
+            if (!confirm('Limpar o depoimento e remover a autorização de publicação?')) return;
+            const id = button.dataset.clearTestimonial;
+            button.disabled = true;
+            try {
+                const client = await api('/clients/' + encodeURIComponent(id), {
+                    method: 'PATCH',
+                    body: { depoimento_texto: null, depoimento_autorizado: false, depoimento_origem_autorizacao: null }
+                });
+                upsert(crcClients, client);
+                renderCrc();
+                const focusTarget = document.getElementById('crc-card-' + id)?.querySelector('[aria-label="Editar cliente"]');
+                (focusTarget || document.getElementById('crc-search')).focus();
+                showToast('Depoimento limpo.');
+            } catch (error) {
+                button.disabled = false;
+                showToast(error.message);
+            }
         }
 
         function crcBody() {

@@ -71,11 +71,11 @@
     <!-- Google Fonts: Plus Jakarta Sans & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 
     <!-- CSS compilado e servido localmente pelo Cloudflare Pages -->
     <link rel="stylesheet" href="/css/tailwind.min.css">
-    <link rel="stylesheet" href="/css/property-features.css?v=4.9.0&amp;rev=3">
+    <link rel="stylesheet" href="/css/property-features.css?v=4.9.0&amp;rev=4">
 
     <!-- Lucide Icons -->
     <script src="/js/lucide-vitrine-472.js?v=4.7.2" defer></script>
@@ -118,18 +118,16 @@
         #property-gallery-swipe.is-zoomed:active { cursor: grabbing; }
         #depoimentos { background: #F5F2EB; scroll-margin-top: 5rem; }
         [data-testimonials-link][hidden], #depoimentos [hidden], #depoimentos[hidden] { display: none; }
-        .testimonial-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-        .testimonial-nav { display: flex; gap: 8px; }
-        .testimonial-nav button { width: 44px; height: 44px; border: 1px solid #2C4A3E; border-radius: 50%; color: #2C4A3E; background: #fff; font-size: 22px; }
-        .testimonial-nav button:disabled { opacity: .55; cursor: default; }
-        .testimonial-nav button:focus-visible, #testimonials-track:focus-visible { outline: 2px solid #2C4A3E; outline-offset: 2px; }
+        .testimonial-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: .5rem; }
+        .testimonial-nav { margin-inline-start: auto; }
+        #testimonials-track:focus-visible { outline: 2px solid #2C4A3E; outline-offset: 2px; }
         #testimonials-track { display: grid; grid-auto-flow: column; grid-auto-columns: 86%; gap: 16px; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; margin: 0; padding: 0 0 8px; list-style: none; }
         #testimonials-track[data-single] { grid-auto-columns: 100%; }
         #testimonials-track[data-dragging] { scroll-snap-type: none; cursor: grabbing; user-select: none; }
-        .testimonial-card { min-width: 0; display: flex; flex-direction: column; scroll-snap-align: start; background: #fff; border: 1px solid #e2dcd2; border-radius: 1.5rem; padding: 16px 20px; color: #232825; font: 15px/1.6 Inter, sans-serif; overflow-wrap: anywhere; }
-        .testimonial-card blockquote { white-space: pre-line; margin: 0 0 12px; }
-        .testimonial-card strong { margin-top: auto; color: #2C4A3E; }
-        .testimonial-quote { color: #C86D51; font: 700 42px/1 Georgia, serif; }
+        .testimonial-card { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; scroll-snap-align: start; background: #fff; border: 1px solid #e2dcd2; border-radius: 1.5rem; padding: 16px 20px; color: #232825; font: 15px/1.6 Inter, sans-serif; overflow-wrap: anywhere; }
+        .testimonial-card blockquote { white-space: pre-line; margin: 0; font: 500 23px/1.25 Caveat, "Segoe Print", "Bradley Hand", cursive; }
+        .testimonial-card strong { color: #2C4A3E; }
+        .testimonial-quote { color: #C86D51; font: 700 42px/.75 Georgia, serif; }
         @media (min-width: 768px) { #testimonials-track:not([data-single]) { grid-auto-columns: calc((100% - 32px) / 3); } }
         @media (min-width: 1024px) { #testimonials-track:not([data-single]) { grid-auto-columns: calc((100% - 48px) / 4); } }
     </style>
@@ -451,20 +449,6 @@
         </div>
     </section>
 
-    <section id="depoimentos" aria-labelledby="testimonials-title" hidden class="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-t border-sand-border">
-        <div class="max-w-7xl mx-auto space-y-5">
-            <div class="testimonial-heading">
-                <h2 id="testimonials-title" class="font-heading font-extrabold text-moss text-2xl sm:text-3xl">Quem negociou com a Iêda conta como foi</h2>
-                <div class="testimonial-nav" hidden>
-                    <button type="button" aria-controls="testimonials-track" aria-label="Depoimentos anteriores" disabled><span aria-hidden="true">←</span></button>
-                    <button type="button" aria-controls="testimonials-track" aria-label="Próximos depoimentos"><span aria-hidden="true">→</span></button>
-                </div>
-            </div>
-            <ul id="testimonials-track" aria-labelledby="testimonials-title"></ul>
-        </div>
-    </section>
-    <!-- testimonials-seed -->
-
     <!-- ==================== 4. SOBRE A CORRETORA ==================== -->
     <section id="sobre" class="py-12 sm:py-16 px-4 sm:px-6 lg:px-8">
         <div class="max-w-7xl mx-auto bg-moss text-sand rounded-3xl p-6 sm:p-10 lg:p-12 shadow-soft relative overflow-hidden">
@@ -547,6 +531,20 @@
             </div>
         </div>
     </section>
+
+    <section id="depoimentos" aria-labelledby="testimonials-title" hidden class="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-t border-sand-border">
+        <div class="max-w-7xl mx-auto space-y-5">
+            <div class="testimonial-heading">
+                <h2 id="testimonials-title" class="font-heading font-extrabold text-moss text-2xl sm:text-3xl">Quem negociou com a Iêda conta como foi</h2>
+                <div class="testimonial-nav property-type-controls" hidden>
+                    <button type="button" aria-controls="testimonials-track" aria-label="Depoimentos anteriores" disabled><span aria-hidden="true">&lt;</span></button>
+                    <button type="button" aria-controls="testimonials-track" aria-label="Próximos depoimentos"><span aria-hidden="true">&gt;</span></button>
+                </div>
+            </div>
+            <ul id="testimonials-track" aria-labelledby="testimonials-title"></ul>
+        </div>
+    </section>
+    <!-- testimonials-seed -->
 
     <!-- ==================== 5. ANUNCIE SEU IMÓVEL (CAPTAÇÃO DE PROPRIETÁRIOS) ==================== -->
     <section id="anunciar" class="py-12 sm:py-16 px-4 sm:px-6 lg:px-8">

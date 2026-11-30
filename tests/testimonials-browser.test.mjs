@@ -151,8 +151,20 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     const track = document.querySelector('#testimonials-track');
     const [first, second, third, fourth] = Array.from(track.children, element => element.getBoundingClientRect());
     const box = track.getBoundingClientRect();
+    const section = track.closest('section');
+    const quote = track.querySelector('blockquote');
+    const author = track.querySelector('strong');
+    const navBox = section.querySelector('.testimonial-nav').getBoundingClientRect();
     const buttons = [...document.querySelectorAll('.testimonial-nav button')];
     return {
+      sectionOrder: [section.previousElementSibling.id, section.nextElementSibling.id],
+      navOnRight: Math.abs(navBox.right - box.right) < 1,
+      buttonStyles: buttons.map(button => {
+        const css = getComputedStyle(button);
+        return [button.textContent, css.backgroundColor, css.color, css.borderRadius];
+      }),
+      typography: quote && [getComputedStyle(quote).fontFamily, getComputedStyle(author).fontFamily,
+        getComputedStyle(quote).textAlign, getComputedStyle(author).textAlign],
       count: track.children.length, hidden: document.querySelector('#depoimentos').hidden,
       links: [...document.querySelectorAll('[data-testimonials-link]')].map(link => link.hidden),
       controls: document.querySelector('.testimonial-nav').hidden,
@@ -179,6 +191,15 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   assert.deepEqual(state.disabled, [true, false]);
   assert.deepEqual(state.targets, [[44, 44], [44, 44]]);
   assert.equal(state.text, quote);
+  assert.deepEqual(state.sectionOrder, ['sobre', 'anunciar']);
+  assert.equal(state.navOnRight, true);
+  assert.deepEqual(state.buttonStyles, [
+    ['<', 'rgb(245, 242, 235)', 'rgb(44, 74, 62)', '12px'],
+    ['>', 'rgb(44, 74, 62)', 'rgb(255, 255, 255)', '12px'],
+  ]);
+  assert.match(state.typography[0], /Caveat/);
+  assert.match(state.typography[1], /Inter/);
+  assert.deepEqual(state.typography.slice(2), ['center', 'center']);
   assert.equal(state.cardHeight[0], state.cardHeight[1]);
   assert.ok(state.pageFits && !state.review && state.visible.every(width => Math.abs(width - state.width) < 1), JSON.stringify(state));
   function luminance(rgb) {
