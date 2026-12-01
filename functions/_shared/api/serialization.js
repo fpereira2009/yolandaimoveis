@@ -23,6 +23,11 @@ const clientOut = (r) => ({
   budget: r.budget, preferences: r.preferences, lastInteraction: r.last_interaction, nextAction: r.next_action,
   pendingFollowup: !!r.pending_followup, birthdayMonth: !!r.birthday_month, source: r.source,
   createdAt: r.created_at, updatedAt: r.updated_at,
+  depoimento_texto: r.depoimento_texto ?? null,
+  depoimento_autorizado: Boolean(r.depoimento_autorizado),
+  depoimento_autorizado_em: r.depoimento_autorizado_em ?? null,
+  depoimento_atualizado_em: r.depoimento_atualizado_em ?? null,
+  depoimento_origem_autorizacao: r.depoimento_origem_autorizacao ?? null,
   lastContactAt: [r.last_contact_at, r.last_lead_contact_at].filter(Boolean).sort().at(-1) || r.created_at,
 });
 // CRC: ordena pelo follow-up em aberto mais antigo dos leads do cliente; sem follow-up por último
