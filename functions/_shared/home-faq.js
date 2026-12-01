@@ -46,10 +46,10 @@ const questions = [
 export function faqMarkup() {
   const rows = questions.map(([id, question, answer]) =>
     '<div class="bg-white rounded-2xl border border-sand-border px-4">' +
-    '<button type="button" class="min-h-[44px] text-left w-full font-semibold text-moss py-3" data-faq="' + id +
-    '" aria-expanded="false" aria-controls="faq-' + id + '">' + escapeHtml(question) + '</button>' +
-    '<p id="faq-' + id + '" hidden class="pb-4">' + escapeHtml(answer) + '</p></div>').join('');
+    '<button type="button" class="min-h-[44px] flex items-center justify-between gap-3 text-left w-full font-semibold text-moss py-3" data-faq="' + id +
+    '" aria-expanded="false" aria-controls="faq-' + id + '">' + '<span>' + escapeHtml(question) + '</span><span class="faq-sign" aria-hidden="true"></span></button>' +
+    '<p id="faq-' + id + '" hidden class="pb-4">' + escapeHtml('R. ' + answer) + '</p></div>').join('');
   const schema = {'@context':'https://schema.org','@type':'FAQPage',mainEntity:questions.map(([,name,text]) =>
-    ({'@type':'Question',name,acceptedAnswer:{'@type':'Answer',text}}))};
+    ({'@type':'Question',name,acceptedAnswer:{'@type':'Answer',text:'R. ' + text}}))};
   return rows + '<script type="application/ld+json">' + jsonLd(schema) + '</script>';
 }

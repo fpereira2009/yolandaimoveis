@@ -13,7 +13,17 @@
     function navigate(direction) {
       const button = direction < 0 ? prev : next;
       if (controls.hidden || button.getAttribute('aria-disabled') === 'true') return;
-      track.scrollBy({left:direction * step(), behavior:reduced.matches ? 'instant' : 'smooth'});
+      const behavior = reduced.matches ? 'instant' : 'smooth';
+      if (!report) {
+        track.scrollBy({left:direction * step(), behavior});
+        return;
+      }
+      const left = track.scrollLeft;
+      const start = track.firstElementChild.offsetLeft;
+      const offsets = Array.from(track.children, card => card.offsetLeft - start);
+      const target = direction > 0 ? offsets.find(offset => offset > left + 1)
+        : offsets.findLast(offset => offset < left - 1);
+      if (target !== undefined) track.scrollTo({left:target, behavior});
     }
     track.toggleAttribute('data-three',track.children.length === 3);
     prev.addEventListener('click', () => navigate(-1));

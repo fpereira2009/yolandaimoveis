@@ -371,6 +371,51 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       await command('Page.navigate',{url:origin+path});
       await until(() => evaluate('document.readyState === "complete" && location.pathname + location.search === ' + JSON.stringify(path)));
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,width+'px '+path);
+      if (path.startsWith('/?')) {
+        const geometry = await evaluate(`(() => {
+          const clear = document.querySelector('button[onclick="resetFilters()"]');
+          const buttons = ['#faq [data-contact-origin="faq"]','#blog [data-cta-origin="blog"]','#como-funciona [data-contact-origin="como_funciona"]'].map(selector => document.querySelector(selector));
+          const style = element => {
+            const css = getComputedStyle(element);
+            return [element.offsetHeight,css.padding,css.border,css.borderRadius,css.fontFamily,css.fontSize,css.fontWeight,css.backgroundColor,css.color];
+          };
+          const questions = [...document.querySelectorAll('[data-faq]')];
+          const faq = questions[0].parentElement.parentElement;
+          const track = document.getElementById('how-track');
+          const cards = [...track.children];
+          const connectors = [...track.querySelectorAll('.how-connector')];
+          const gap = parseFloat(getComputedStyle(track).columnGap)/4;
+          const rect = element => element.getBoundingClientRect();
+          const next = document.querySelector('[aria-controls="how-track"][data-step="1"]');
+          next.click();
+          return {
+            buttons: buttons.map(style), clear:style(clear),
+            faqWidth:rect(faq).width/rect(faq.parentElement).width,
+            signs:questions.map(button=>getComputedStyle(button.querySelector('.faq-sign'),'::before').content),
+            answers:questions.map(button=>document.getElementById(button.getAttribute('aria-controls')).textContent),
+            width:rect(cards[0]).width, expectedWidth:.7*(track.clientWidth-(innerWidth>=768?3:1)*gap)/(innerWidth>=768?3.15:1.15),
+            numberSize:parseFloat(getComputedStyle(cards[0].firstElementChild).fontSize),
+            gap, connectors:connectors.map((arrow,i)=>[rect(arrow).width,rect(arrow).height,rect(cards[i]).height,rect(arrow).left-rect(cards[i]).right,rect(cards[i+1]).left-rect(arrow).right,arrow.textContent,arrow.getAttribute('aria-hidden')]),
+            scroll:track.scrollLeft, stride:cards[1].offsetLeft-cards[0].offsetLeft,
+          };
+        })()`);
+        assert.ok(geometry.clear[0] >= 44);
+        for (const button of geometry.buttons) assert.deepEqual(button,geometry.clear);
+        assert.ok(Math.abs(geometry.faqWidth-(width>=768?.75:1))<.01);
+        assert.equal(geometry.signs.length,8);
+        assert.ok(geometry.signs.every(sign=>sign.includes('+')));
+        assert.ok(geometry.answers.every(answer=>answer.startsWith('R. ')));
+        assert.ok(Math.abs(geometry.width-geometry.expectedWidth)<1);
+        assert.ok(geometry.numberSize>=24);
+        assert.equal(geometry.connectors.length,5);
+        for (const [w,h,cardH,left,right,glyph,hidden] of geometry.connectors) {
+          assert.ok(Math.abs(w-2*geometry.gap)<1 && Math.abs(h-cardH)<1);
+          assert.ok(Math.abs(left-geometry.gap)<1 && Math.abs(right-geometry.gap)<1);
+          assert.deepEqual([glyph,hidden],['>','true']);
+        }
+        assert.ok(Math.abs(geometry.scroll-geometry.stride)<2);
+        t.diagnostic(width+'px: botões '+geometry.clear[0]+'px, FAQ '+(geometry.faqWidth*100).toFixed(0)+'%, card '+geometry.width.toFixed(1)+'px, conector '+geometry.connectors[0][0].toFixed(1)+'px');
+      }
       if (path === '/app/') {
         assert.equal(await evaluate("Boolean(document.querySelector('[data-crm-module=blog]')) && !window.YTIConsent"),true);
         await evaluate("document.querySelector('[data-crm-module=blog]').click()");

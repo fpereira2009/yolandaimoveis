@@ -13,3 +13,26 @@
 .blog-prose blockquote{border-inline-start:4px solid #c86d51;padding-inline-start:1rem}
 @media(min-width:768px){.editorial-track{grid-auto-columns:calc((100% - 3 * var(--editorial-gap))/3.15)}.editorial-track[data-three]{grid-auto-columns:calc((100% - 2 * var(--editorial-gap))/3)}}
 @media(prefers-reduced-motion:reduce){html.scroll-smooth{scroll-behavior:auto}}
+
+#how-track {
+  grid-auto-columns: calc((100% - var(--editorial-gap)) / 1.15 * .7);
+  column-gap: calc(4 * var(--editorial-gap));
+}
+#how-track > li {position:relative}
+.how-connector {
+  position:absolute;
+  inset-block:-1px;
+  inset-inline-start:calc(100% + var(--editorial-gap) + 1px);
+  width:calc(2 * var(--editorial-gap));
+  display:grid;
+  place-items:center;
+  color:#2c4a3e;
+  font:800 1.5rem 'Plus Jakarta Sans',sans-serif;
+  pointer-events:none;
+}
+.faq-sign {flex:none;font-size:1.25rem;font-weight:800}
+.faq-sign::before {content:'+'}
+[data-faq][aria-expanded="true"] .faq-sign::before {content:'−'}
+@media(min-width:768px) {
+  #how-track {grid-auto-columns:calc((100% - 3 * var(--editorial-gap)) / 3.15 * .7)}
+}

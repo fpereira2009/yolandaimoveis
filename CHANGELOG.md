@@ -8,7 +8,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 ## [4.13.0] — 2026-12-01
 
 - Contador SSR da carteira, mínimo de três depoimentos ou artigos na home, aviso no CRM e navegação da vitrine revisada.
-- Diferenciais, etapas do atendimento, FAQ com FAQPage e CTA final. Atendimento por WhatsApp com hora marcada.
+- Diferenciais, etapas do atendimento, FAQ com FAQPage e CTA final. Botões secundários seguem Limpar filtros. O FAQ tem sinais de expansão e ocupa 75% no desktop. As etapas têm cartões mais estreitos, numeração em destaque e conectores. Atendimento por WhatsApp com hora marcada.
 - Consentimento explícito antes de carregar GTM ou empilhar analytics. Preferências locais versionadas, revogação e política de privacidade atualizada.
 - Otimização de fotos compartilhada entre Imóveis e Blog, com WebP e fallback JPEG para o par completo.
 - Blog editorial no CRM, categorias, Markdown seguro, mídia isolada em `blog/`, páginas SSR, API pública e sitemap.
