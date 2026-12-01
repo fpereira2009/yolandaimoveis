@@ -167,7 +167,13 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     window.metrics = {lcp: 0, cls: 0};
     window.testimonialCalls = [];
     window.propertyNavigation = [];
+    window.howNavigation = [];
     Object.defineProperty(window, 'YTIAnalytics', {configurable: true, set(value) {
+      const trackEditorial = value.trackEditorial;
+      value.trackEditorial = (event, payload) => {
+        if (event === 'how_it_works_step') howNavigation.push(payload);
+        trackEditorial(event,payload);
+      };
       const trackProperty = value.track;
       value.track = (...args) => {
         if (args[0] === 'property_nav') propertyNavigation.push(args[3].direction);
@@ -367,11 +373,18 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   await command('Emulation.setTouchEmulationEnabled', {enabled:false});
   for (const width of [360,768,1280]) {
     await viewport(width);
-    for (const path of ['/?count=3&articles=4','/blog','/blog/guia-sintetico-1','/app/']) {
+    for (const path of ['/?count=4&articles=4&properties=1','/blog','/blog/guia-sintetico-1','/app/']) {
       await command('Page.navigate',{url:origin+path});
       await until(() => evaluate('document.readyState === "complete" && location.pathname + location.search === ' + JSON.stringify(path)));
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,width+'px '+path);
       if (path.startsWith('/?')) {
+        const shelves = await evaluate(`['.property-type-track','#testimonials-track','#how-track','#blog-track'].map(selector=>{
+          const element=document.querySelector(selector);
+          const css=getComputedStyle(element);
+          const webkit=getComputedStyle(element,'::-webkit-scrollbar');
+          return [css.scrollbarWidth,webkit.display,webkit.width,webkit.height,css.overflowX,css.scrollSnapType,element.scrollWidth>element.clientWidth];
+        })`);
+        for (const shelf of shelves) assert.deepEqual(shelf,['none','none','0px','0px','auto','x mandatory',true]);
         const geometry = await evaluate(`(() => {
           const clear = document.querySelector('button[onclick="resetFilters()"]');
           const buttons = ['#faq [data-contact-origin="faq"]','#blog [data-cta-origin="blog"]','#como-funciona [data-contact-origin="como_funciona"]'].map(selector => document.querySelector(selector));
@@ -434,6 +447,13 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           assert.deepEqual([glyph,hidden],['>','true']);
         }
         assert.ok(Math.abs(geometry.scroll-geometry.stride)<2);
+        await until(() => evaluate("howNavigation.some(event=>event.direction==='next' && event.step_number>=2 && event.step_number<=6)"));
+        await evaluate("document.querySelector('[aria-controls=how-track][data-step=\"-1\"]').click()");
+        await until(() => evaluate("howNavigation.some(event=>event.direction==='prev' && event.step_number===1)"));
+        await evaluate("document.querySelector('[aria-controls=blog-track][data-step=\"1\"]').click()");
+        await until(() => evaluate("document.getElementById('blog-track').scrollLeft>0"));
+        await evaluate("document.querySelector('[aria-controls=blog-track][data-step=\"-1\"]').click()");
+        await until(() => evaluate("document.getElementById('blog-track').scrollLeft===0"));
         t.diagnostic(width+'px: botões '+geometry.clear[0]+'px, FAQ '+(geometry.faqWidth*100).toFixed(0)+'%, card '+geometry.width.toFixed(1)+'px, conector '+geometry.connectors[0][0].toFixed(1)+'px');
       }
       if (path === '/app/') {
