@@ -44,7 +44,6 @@
     const index = track.scrollLeft / distance;
     const target = direction === 'prev' ? Math.ceil(index - 0.02) - 1 : Math.floor(index + 0.02) + 1;
     track.scrollTo({left: target * distance, behavior: reducedMotion.matches ? 'instant' : 'smooth'});
-    window.YTIAnalytics?.trackTestimonial('testimonial_nav', direction);
   }
 
   function observeView() {
@@ -59,6 +58,7 @@
     observer.observe(section);
   }
 
+  let scheduleNavigation;
   function render(items) {
     const visible = Array.isArray(items) && items.length > 0;
     links.forEach(link => { link.hidden = !visible; });
@@ -68,6 +68,9 @@
     track.replaceChildren(...items.map(card));
     section.hidden = false;
     updateControls();
+    scheduleNavigation = window.YTIAnalytics?.observeHorizontalNavigation?.(track, direction => {
+      window.YTIAnalytics?.trackTestimonial('testimonial_nav', direction);
+    });
     new ResizeObserver(updateControls).observe(track);
     observeView();
   }
@@ -100,6 +103,7 @@
     if (!drag || drag.id !== event.pointerId) return;
     drag = null;
     track.removeAttribute('data-dragging');
+    scheduleNavigation?.();
   }
   track.addEventListener('lostpointercapture', finishDrag);
   track.addEventListener('pointercancel', finishDrag);
