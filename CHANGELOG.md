@@ -6,7 +6,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 ## [Unreleased]
 
 - Recolhe os campos de depoimento ao abrir a edição do cliente e concentra a limpeza na edição do cliente. O botão de edição alterna entre Incluir, Mostrar e Recolher depoimento. A tag Depoimento no site vem após a tag de atividade no cartão.
-- Reposiciona os depoimentos entre Sobre e Anunciar, adota os controles do carrossel de imóveis e exibe três cartões completos e 15% do quarto quando há mais de três depoimentos. O texto citado usa fonte manuscrita e fica à esquerda, com o nome à direita e o conjunto centralizado na vertical.
+- Reposiciona os depoimentos entre Sobre e Anunciar, adota os controles do carrossel de imóveis e exibe um cartão completo e 15% do seguinte no mobile quando há mais de um depoimento. A partir de 768 px, exibe três cartões completos e 15% do quarto quando há mais de três depoimentos. O texto citado usa fonte manuscrita e fica à esquerda, com o nome à direita e o conjunto centralizado na vertical.
 
 ## [4.12.0] — 2026-11-30
 

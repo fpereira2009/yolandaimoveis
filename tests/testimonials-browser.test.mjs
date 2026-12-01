@@ -181,10 +181,10 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       review: [...document.querySelectorAll('script[type="application/ld+json"]')].some(el => /AggregateRating|"Review"/i.test(el.textContent))
     };
   })()`);
-  function assertPartialNext(state) {
+  function assertPartialNext(state, fullCards = 3) {
     assert.ok(state.pageFits, 'A página deve caber na viewport');
-    assert.ok(state.visible.slice(0, 3).every(width => Math.abs(width - state.width) < 1));
-    assert.ok(Math.abs(state.visible[3] / state.width - 0.15) < 0.01, JSON.stringify(state));
+    assert.ok(state.visible.slice(0, fullCards).every(width => Math.abs(width - state.width) < 1));
+    assert.ok(Math.abs(state.visible[fullCards] / state.width - 0.15) < 0.01, JSON.stringify(state));
   }
   await viewport(1280);
   for (let count = 0; count <= 4; count++) {
@@ -256,11 +256,22 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   assert.deepEqual(await evaluate('testimonialCalls'), []);
   state = await layout();
   assertPartialNext(state);
+  await viewport(768);
+  await load('count=4&boundary=desktop');
+  assertPartialNext(await layout());
+  await viewport(767);
+  await load('count=4&boundary=mobile');
+  assertPartialNext(await layout(), 1);
   await viewport(390, true);
   await command('Emulation.setTouchEmulationEnabled', {enabled: true});
-  await load('count=8&mobile=1');
+  await load('count=1&mobile=1');
   state = await layout();
-  assertPartialNext(state);
+  assert.ok(state.pageFits && state.controls && Math.abs(state.visible[0] - state.width) < 1);
+  assert.equal(await evaluate("document.querySelector('#testimonials-track').scrollWidth - document.querySelector('#testimonials-track').clientWidth"), 0);
+  await load('count=2&mobile=1');
+  assertPartialNext(await layout(), 1);
+  await load('count=8&mobile=1');
+  assertPartialNext(await layout(), 1);
   await evaluate("document.querySelector('#testimonials-track').scrollIntoView({block: 'center', behavior: 'instant'})");
   const y = await evaluate("(() => { const {top, bottom} = document.querySelector('#testimonials-track').getBoundingClientRect(); return Math.round((Math.max(0, top) + Math.min(innerHeight, bottom)) / 2); })()");
   await command('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: 330, y}]});
