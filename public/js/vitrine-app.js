@@ -543,6 +543,11 @@
             function observePropertyTracks(grid) {
                 const tracks = Array.from(grid.querySelectorAll?.('[data-property-track]') ?? []);
                 if (!tracks.length) return;
+                tracks.forEach(track => {
+                    window.YTIAnalytics?.observeHorizontalNavigation?.(track, direction => {
+                        window.YTIAnalytics?.track('property_nav', null, null, {direction});
+                    });
+                });
                 if (typeof ResizeObserver !== 'function') {
                     tracks.map(readPropertyTrack).forEach(updatePropertyTrack);
                     return;

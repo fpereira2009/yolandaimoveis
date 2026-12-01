@@ -33,4 +33,20 @@ values['filter-type']='Casa';apply();assert.equal(rendered.length,1);assert.equa
 let n=window.dataLayer.length;apply();assert.equal(window.dataLayer.length,n);
 values['filter-search']='pis';search();values['filter-search']='piscina';search();assert.equal(window.dataLayer.length,n);pending();assert.equal(window.dataLayer.length,n+1);assert.equal(window.dataLayer.at(-1).event,'property_search');
 values['filter-search']='private@example.com';search();pending();assert.equal(window.dataLayer.at(-1).no_results,true);assert.ok(!JSON.stringify(window.dataLayer).includes('private@example.com'));
+// Navigation drops any supplied property, contact and filter context.
+window.location = {hostname:'dev.yolanda-site.pages.dev'};
+track('property_nav', {codigo:'YTI-001',titulo:'private@example.com',valor:250000}, 'card', {...filters,direction:'next'});
+p = window.dataLayer.at(-1);
+assert.deepEqual(JSON.parse(JSON.stringify(p)), {
+  event:'property_nav', direction:'next', contact_origin:null,
+  property_code:null, property_name:null, property_type:null, property_city:null,
+  property_neighborhood:null, property_price:null, property_purpose:null,
+  filter_purpose:null, filter_type:null, filter_location:null, filter_bedrooms:null,
+  filter_price_min:null, filter_price_max:null, search_used:null, results_count:null, no_results:null
+});
+n = window.dataLayer.length;
+track('property_nav', null, null, {direction:'private@example.com'});
+window.location.hostname = 'localhost';
+track('property_nav', null, null, {direction:'prev'});
+assert.equal(window.dataLayer.length, n);
 console.log('Analytics 4.7.9: testes de payload, filtros, privacidade, debounce e duplicidade aprovados.');

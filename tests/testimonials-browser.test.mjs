@@ -48,11 +48,15 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           id: i, name: 'Pessoa Sintética', depoimento_texto: i === 0 ? quote : 'Texto sintético.',
           depoimento_autorizado_em: '2026-11-30T14:30:00.000Z'
         }));
+        const properties = url.searchParams.has('properties') ? Array.from({length: 8}, (_, i) => ({
+          id: i + 1, slug: 'casa-sintetica-' + (i + 1), title: 'Casa sintética',
+          type: 'Casa', purpose: 'Comprar', price: 100000, city: 'Resende - RJ', neighborhood: 'Centro',
+        })) : [];
         const page = url.searchParams.has('baseline') ? baseline : markup;
         const response = await onRequestGet({
           request: new Request('http://127.0.0.1/'),
           next: async () => new Response(page, {headers: {'Content-Type': types.html}}),
-          env: {DB: {prepare: sql => ({all: async () => ({results: sql.includes('FROM clients') ? rows : []})})}},
+          env: {DB: {prepare: sql => ({all: async () => ({results: sql.includes('FROM clients') ? rows : sql.includes('FROM properties') ? properties : []})})}},
         });
         res.setHeader('Content-Type', types.html);
         res.end(await response.text());
@@ -127,7 +131,13 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   await command('Page.addScriptToEvaluateOnNewDocument', {source: `
     window.metrics = {lcp: 0, cls: 0};
     window.testimonialCalls = [];
+    window.propertyNavigation = [];
     Object.defineProperty(window, 'YTIAnalytics', {configurable: true, set(value) {
+      const trackProperty = value.track;
+      value.track = (...args) => {
+        if (args[0] === 'property_nav') propertyNavigation.push(args[3].direction);
+        trackProperty(...args);
+      };
       const track = value.trackTestimonial;
       value.trackTestimonial = (...args) => {
         testimonialCalls.push(args);
@@ -222,6 +232,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   const ratios = [(sand + 0.05) / (moss + 0.05), (white + 0.05) / (charcoal + 0.05)];
   assert.ok(ratios.every(value => value >= 4.5));
   t.diagnostic('Contrastes título/fundo e corpo/cartão: ' + ratios.map(value => value.toFixed(2)).join(', '));
+  const navigation = () => evaluate("testimonialCalls.filter(([name]) => name === 'testimonial_nav')");
   const key = (type, key, code, windowsVirtualKeyCode, text) => command('Input.dispatchKeyEvent', {
     type, key, code, windowsVirtualKeyCode, nativeVirtualKeyCode: windowsVirtualKeyCode, text,
   });
@@ -230,6 +241,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   await key('keyDown', 'Enter', 'Enter', 13, '\r');
   await key('keyUp', 'Enter', 'Enter', 13);
   await until(() => evaluate("document.querySelector('#testimonials-track').scrollLeft > 0"));
+  await until(async () => (await navigation()).length === 1);
   await key('rawKeyDown', 'Tab', 'Tab', 9);
   await key('keyUp', 'Tab', 'Tab', 9);
   assert.equal(await evaluate('document.activeElement.id'), 'testimonials-track');
@@ -239,11 +251,25 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   await key('keyUp', ' ', 'Space', 32);
   await until(() => evaluate("document.querySelector('#testimonials-track').scrollLeft === 0"));
   await until(() => evaluate("testimonialCalls.some(([name]) => name === 'testimonial_view')"));
-  assert.deepEqual(await evaluate("testimonialCalls.filter(([name]) => name === 'testimonial_nav')"), [
+  await until(async () => (await navigation()).length === 2);
+  assert.deepEqual(await navigation(), [
     ['testimonial_nav', 'next'], ['testimonial_nav', 'prev'],
   ]);
+  await evaluate("document.querySelector('#testimonials-track').scrollIntoView({block: 'center', behavior: 'instant'})");
+  const dragY = await evaluate("Math.round(document.querySelector('#testimonials-track').getBoundingClientRect().top + 40)");
+  await command('Input.dispatchMouseEvent', {type:'mousePressed', x:720, y:dragY, button:'left', buttons:1, clickCount:1});
+  await command('Input.dispatchMouseEvent', {type:'mouseMoved', x:420, y:dragY, button:'left', buttons:1});
+  await until(() => evaluate("document.querySelector('#testimonials-track').hasAttribute('data-dragging')"));
+  await delay(250);
+  assert.equal((await navigation()).length, 2);
+  await command('Input.dispatchMouseEvent', {type:'mouseMoved', x:180, y:dragY, button:'left', buttons:1});
+  await command('Input.dispatchMouseEvent', {type:'mouseReleased', x:180, y:dragY, button:'left', buttons:0, clickCount:1});
+  await until(async () => (await navigation()).length === 3);
+  assert.deepEqual((await navigation()).at(-1), ['testimonial_nav', 'next']);
   await evaluate("document.querySelector('#testimonials-track').scrollLeft = 100000");
   await until(async () => (await layout()).disabled[1]);
+  await until(async () => (await navigation()).length === 4);
+  assert.deepEqual((await navigation()).at(-1), ['testimonial_nav', 'next']);
   assert.deepEqual(await evaluate(`(async () => ({
     testimonialEvents: (window.dataLayer || []).filter(x => x.event?.startsWith('testimonial_')),
     cacheNames: await caches.keys(),
@@ -280,6 +306,17 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   }
   await command('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
   await until(() => evaluate("document.querySelector('#testimonials-track').scrollLeft > 0"));
+  await until(async () => (await navigation()).length === 1);
+  assert.deepEqual(await navigation(), [['testimonial_nav', 'next']]);
+  await load('properties=1&mobile=1');
+  await until(() => evaluate("document.querySelector('[data-property-scroll=\"1\"]')?.getAttribute('aria-disabled') === 'false'"));
+  await evaluate("document.querySelector('[data-property-scroll=\"1\"]').click()");
+  await until(() => evaluate('propertyNavigation.length === 1'));
+  assert.deepEqual(await evaluate('propertyNavigation'), ['next']);
+  await evaluate("document.querySelector('[data-property-scroll=\"-1\"]').click()");
+  await until(() => evaluate('propertyNavigation.length === 2'));
+  assert.deepEqual(await evaluate('propertyNavigation'), ['next', 'prev']);
+  assert.equal(await evaluate("(window.dataLayer || []).some(entry => entry.event === 'property_nav')"), false);
   const metrics = [[], []];
   for (let repeat = 0; repeat < 3; repeat++) {
     for (const [index, query] of ['baseline=1', 'count=8'].entries()) {
