@@ -18,11 +18,26 @@
   grid-auto-columns: calc((100% - var(--editorial-gap)) / 1.15 * .7);
   column-gap: calc(4 * var(--editorial-gap));
 }
-#how-track > li {position:relative}
+#how-track > li {display:grid;position:relative}
+.how-card {position:relative;overflow:hidden}
+.how-watermark {
+  position:absolute;
+  inset:0;
+  z-index:0;
+  container-type:size;
+  display:grid;
+  place-items:center end;
+  padding-inline-end:.5rem;
+  pointer-events:none;
+  user-select:none;
+  color:rgb(44 74 62 / 9%);
+}
+.how-watermark > span {font:800 90cqh/.9 'Plus Jakarta Sans',sans-serif}
+.how-copy {position:relative;z-index:10}
 .how-connector {
   position:absolute;
-  inset-block:-1px;
-  inset-inline-start:calc(100% + var(--editorial-gap) + 1px);
+  inset-block:0;
+  inset-inline-start:calc(100% + var(--editorial-gap));
   width:calc(2 * var(--editorial-gap));
   display:grid;
   place-items:center;

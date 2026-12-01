@@ -394,7 +394,19 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
             signs:questions.map(button=>getComputedStyle(button.querySelector('.faq-sign'),'::before').content),
             answers:questions.map(button=>document.getElementById(button.getAttribute('aria-controls')).textContent),
             width:rect(cards[0]).width, expectedWidth:.7*(track.clientWidth-(innerWidth>=768?3:1)*gap)/(innerWidth>=768?3.15:1.15),
-            numberSize:parseFloat(getComputedStyle(cards[0].firstElementChild).fontSize),
+            watermarks:cards.map(card=>{
+              const panel=card.firstElementChild;
+              const watermark=panel.querySelector('.how-watermark');
+              const number=watermark.firstElementChild;
+              const copy=panel.querySelector('.how-copy');
+              const css=getComputedStyle(watermark);
+              return {number:number.textContent,ratio:parseFloat(getComputedStyle(number).fontSize)/watermark.clientHeight,
+                color:css.color,hidden:watermark.getAttribute('aria-hidden'),pointer:css.pointerEvents,select:css.userSelect,
+                position:css.position,overflow:getComputedStyle(panel).overflow,
+                layers:[css.zIndex,getComputedStyle(copy).zIndex],heading:getComputedStyle(copy.querySelector('h3')).color,
+                description:getComputedStyle(copy.querySelector('p')).color,
+                top:rect(copy).top-rect(panel).top,previousBadge:Boolean(panel.querySelector('.text-2xl.font-extrabold'))};
+            }),
             gap, connectors:connectors.map((arrow,i)=>[rect(arrow).width,rect(arrow).height,rect(cards[i]).height,rect(arrow).left-rect(cards[i]).right,rect(cards[i+1]).left-rect(arrow).right,arrow.textContent,arrow.getAttribute('aria-hidden')]),
             scroll:track.scrollLeft, stride:cards[1].offsetLeft-cards[0].offsetLeft,
           };
@@ -406,7 +418,15 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         assert.ok(geometry.signs.every(sign=>sign.includes('+')));
         assert.ok(geometry.answers.every(answer=>answer.startsWith('R. ')));
         assert.ok(Math.abs(geometry.width-geometry.expectedWidth)<1);
-        assert.ok(geometry.numberSize>=24);
+        assert.deepEqual(geometry.watermarks.map(item=>item.number),['1','2','3','4','5','6']);
+        for(const item of geometry.watermarks) {
+          assert.ok(item.ratio >= .89 && item.ratio <= .91);
+          assert.deepEqual([item.color,item.hidden,item.pointer,item.select,item.position,item.overflow],
+            ['rgba(44, 74, 62, 0.09)','true','none','none','absolute','hidden']);
+          assert.deepEqual(item.layers,['0','10']);
+          assert.deepEqual([item.heading,item.description],['rgb(44, 74, 62)','rgb(35, 40, 37)']);
+          assert.ok(item.top>=16 && item.top<=18 && !item.previousBadge);
+        }
         assert.equal(geometry.connectors.length,5);
         for (const [w,h,cardH,left,right,glyph,hidden] of geometry.connectors) {
           assert.ok(Math.abs(w-2*geometry.gap)<1 && Math.abs(h-cardH)<1);
