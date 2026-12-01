@@ -1,5 +1,6 @@
         function closeModal(id) {
             document.getElementById(id).classList.add('hidden');
+            if (id === 'new-crc-modal') setCrcTestimonial();
         }
 
         function refreshAll() {

@@ -54,7 +54,7 @@
   color: #fff;
   font-weight: 700;
 }
-.property-type-controls button[aria-disabled="true"] {
+.property-type-controls button:is([aria-disabled="true"], :disabled) {
   background: #f5f2eb;
   color: #2c4a3e;
   cursor: default;

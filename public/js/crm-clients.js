@@ -1,3 +1,72 @@
+        const crcTestimonial = {
+            toggle: document.getElementById('crc-testimonial-toggle'),
+            field: document.getElementById('crc-testimonial'),
+            text: document.getElementById('crc-testimonial-text'),
+            consent: document.getElementById('crc-testimonial-consent'),
+            evidence: document.getElementById('crc-testimonial-evidence'),
+            origin: document.getElementById('crc-testimonial-origin'),
+            count: document.getElementById('crc-testimonial-count'),
+        };
+        let testimonialTextRules;
+        let originalCrcTestimonial;
+
+        function syncCrcTestimonial() {
+            const {text, consent, evidence, count} = crcTestimonial;
+            if (!testimonialTextRules) return;
+            const {testimonialLength, normalizeTestimonial} = testimonialTextRules;
+            const length = testimonialLength(text.value);
+            const validLength = testimonialLength(normalizeTestimonial(text.value));
+            const tooLong = length > 500 || validLength > 500;
+            count.value = `${length} / 500 caracteres`;
+            text.setCustomValidity(tooLong ? 'Use até 500 caracteres.' : '');
+            consent.disabled = tooLong || validLength < 20;
+            if (consent.disabled) consent.checked = false;
+            evidence.hidden = !consent.checked;
+        }
+
+        function syncCrcTestimonialToggle() {
+            const {toggle, field, text} = crcTestimonial;
+            const expanded = !field.hidden;
+            toggle.setAttribute('aria-expanded', String(expanded));
+            const collapsedLabel = text.value.trim() ? 'Mostrar depoimento' : 'Incluir depoimento';
+            toggle.textContent = expanded ? 'Recolher depoimento' : collapsedLabel;
+        }
+
+        function setCrcTestimonial(client) {
+            const {toggle, field, text, consent, origin, evidence, count} = crcTestimonial;
+            toggle.hidden = !client;
+            field.hidden = true;
+            field.disabled = true;
+            text.value = client?.depoimento_texto || '';
+            consent.checked = Boolean(client?.depoimento_autorizado);
+            origin.value = client?.depoimento_origem_autorizacao || '';
+            originalCrcTestimonial = {text: text.value, consent: consent.checked, origin: origin.value};
+            evidence.hidden = !consent.checked;
+            count.value = '0 / 500 caracteres';
+            if (testimonialTextRules) syncCrcTestimonialToggle();
+            syncCrcTestimonial();
+        }
+
+        if (crcTestimonial.field) {
+            import('./testimonial-text.js?v=4.12.0').then(rules => {
+                testimonialTextRules = rules;
+                crcTestimonial.toggle.disabled = false;
+                syncCrcTestimonialToggle();
+                syncCrcTestimonial();
+            }).catch(() => {
+                crcTestimonial.toggle.textContent = 'Depoimentos indisponíveis. Recarregue a página.';
+            });
+            crcTestimonial.toggle.addEventListener('click', () => {
+                const {field, text} = crcTestimonial;
+                if (!field.hidden && !text.reportValidity()) return;
+                field.hidden = !field.hidden;
+                field.disabled = false;
+                syncCrcTestimonialToggle();
+            });
+            crcTestimonial.text.addEventListener('input', syncCrcTestimonial);
+            crcTestimonial.consent.addEventListener('change', syncCrcTestimonial);
+        }
+
         // 5. CRM RENDERING & BUCKETS DE ÚLTIMO CONTATO / FOLLOW-UP
         function getCrcContactBucket(client) {
             const minus30Iso = addDaysBR(-30);
@@ -69,6 +138,7 @@
                 else if (activeCrcFilter === 'Venda') matchFilter = c.modality === 'Venda';
                 else if (activeCrcFilter === 'Aluguel') matchFilter = c.modality === 'Aluguel';
                 else if (activeCrcFilter === 'Follow-up') matchFilter = c.pendingFollowup;
+                else if (activeCrcFilter === 'Depoimento') matchFilter = c.depoimento_autorizado;
                 else if (activeCrcFilter === 'recent' || activeCrcFilter === 'inactive_recent' || activeCrcFilter === 'inactive_old') {
                     matchFilter = bucket.key === activeCrcFilter;
                 }
@@ -99,6 +169,7 @@
                                 <div class="flex flex-wrap items-center gap-1.5 mb-1">
                                     ${getModalityBadge(c.modality)}
                                     <span class="px-2.5 py-0.5 rounded-md ${bucket.badgeClass} text-[11px] font-bold">${esc(bucket.label)}</span>
+                                    ${c.depoimento_autorizado ? '<span class="px-2 py-0.5 rounded-md bg-moss-soft text-moss text-xs font-bold">Depoimento no site</span>' : ''}
                                     ${c.pendingFollowup ? `<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">⏰ Follow-up</span>` : ''}
                                     ${nextFu ? (fuOverdue
                                         ? `<span class="crm-alert-badge px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 text-[11px]">Atrasado · ${dmyBR(nextFu)}</span>`
@@ -165,6 +236,7 @@
         function openNewCrcModal() {
             const f = document.getElementById('crc-name').closest('form');
             f.reset();
+            setCrcTestimonial();
             document.getElementById('crc-edit-id').value = '';
             document.getElementById('crc-modal-title').textContent = 'Novo Contato no CRM';
             document.getElementById('crc-delete-btn').classList.add('hidden');
@@ -185,6 +257,7 @@
             document.getElementById('crc-preferences').value = c.preferences;
             document.getElementById('crc-next-action').value = c.nextAction;
             document.getElementById('crc-birthday').value = c.birthdayMonth ? 'true' : 'false';
+            setCrcTestimonial(c);
             document.getElementById('new-crc-modal').classList.remove('hidden');
             lucide.createIcons();
         }
@@ -194,7 +267,16 @@
             const editId = document.getElementById('crc-edit-id').value;
             try {
                 if (editId) {
-                    await api('/clients/' + editId, { method: 'PATCH', body: crcBody() });
+                    const body = crcBody();
+                    const {field, text, consent, origin} = crcTestimonial;
+                    if (!field.disabled) {
+                        syncCrcTestimonial();
+                        if (!text.reportValidity()) return;
+                        if (text.value !== originalCrcTestimonial.text) body.depoimento_texto = text.value;
+                        if (consent.checked !== originalCrcTestimonial.consent) body.depoimento_autorizado = consent.checked;
+                        if (consent.checked && origin.value !== originalCrcTestimonial.origin) body.depoimento_origem_autorizacao = origin.value;
+                    }
+                    await api('/clients/' + editId, { method: 'PATCH', body });
                     closeModal('new-crc-modal'); await loadAll(); showToast('Cliente atualizado!');
                     return;
                 }

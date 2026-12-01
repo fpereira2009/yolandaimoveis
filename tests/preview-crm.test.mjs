@@ -96,6 +96,7 @@ function uiEl(id) {
     const classes = new Set();
     const el = {
       value: '', textContent: '', innerHTML: '', required: false,
+      addEventListener() {},
       classList: {
         add: name => classes.add(name), remove: name => classes.delete(name),
         contains: name => classes.has(name), toggle: (name, force) => {
