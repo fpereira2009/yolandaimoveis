@@ -1,6 +1,7 @@
 import {HttpError,nowIso,todayBR,clientCode,leadCode,str,normPhone,oneOf,dateOrNull,intIn,CLIENT_MODALITIES,isUnique} from './common.js';
 import {ensureClient,openLeadFor,insertLead} from './leads.js';
-import {clientOut,CLIENTS_SQL} from './serialization.js';
+import {clientOut} from './serialization.js';
+import {testimonialUpdates} from './testimonials.js';
 // ---------- CRC (clientes) ----------
 async function createClient(env, b) {
   const name = str(b.name, 'nome', { min: 2, max: 120, required: true });
@@ -50,11 +51,25 @@ async function patchClient(env, id, b) {
     set('last_interaction', 'Hoje • Contato de relacionamento realizado');
     set('last_contact_at', nowIso());
   }
+  const now = nowIso();
+  const testimonial = Object.entries(testimonialUpdates(b, cur, now));
+  for (const [column, value] of testimonial) set(column, value);
   if (!sets.length) throw new HttpError(400, 'Nada para atualizar.');
-  set('updated_at', nowIso());
-  const stmts = [env.DB.prepare(`UPDATE clients SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, id)];
-  if (leadSets.length) stmts.push(env.DB.prepare(`UPDATE leads SET ${leadSets.join(', ')} WHERE client_id = ?`).bind(...leadVals, id));
-  try { await env.DB.batch(stmts); }
+  set('updated_at', now);
+  const current = ['id = ?', 'deleted_at IS NULL', ...testimonial.map(([column]) => `${column} IS ?`)].join(' AND ');
+  const snapshot = [id, ...testimonial.map(([column]) => cur[column] ?? null)];
+  const stmts = [];
+  if (leadSets.length) stmts.push(env.DB.prepare(`UPDATE leads SET ${leadSets.join(', ')} WHERE client_id = ?
+    AND EXISTS (SELECT 1 FROM clients WHERE ${current})`).bind(...leadVals, id, ...snapshot));
+  stmts.push(env.DB.prepare(`UPDATE clients SET ${sets.join(', ')} WHERE ${current}`).bind(...vals, ...snapshot));
+  try {
+    const result = (await env.DB.batch(stmts))?.at(-1);
+    if (result?.meta?.changes === 0) {
+      const active = await env.DB.prepare('SELECT 1 FROM clients WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!active) throw new HttpError(404, 'Cliente não encontrado.');
+      throw new HttpError(409, 'O depoimento mudou durante a edição. Reabra o cadastro antes de salvar.');
+    }
+  }
   catch (e) { if (isUnique(e)) throw new HttpError(409, 'Já existe um cliente com este telefone no CRM.'); throw e; }
   return clientOut(await env.DB.prepare(
     `SELECT c.*, (SELECT MAX(e.created_at) FROM lead_events e JOIN leads l ON l.id = e.lead_id
