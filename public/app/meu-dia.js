@@ -4,9 +4,8 @@
     const sheet=byId('meu-dia-sheet'), form=byId('meu-dia-sheet-form'), fields=byId('meu-dia-sheet-fields');
     const error=byId('meu-dia-sheet-error');
     const contactActions=byId('meu-dia-contact-actions');
-    const [call,whatsapp]=contactActions.querySelectorAll('a');
+    const whatsapp=contactActions.querySelector('a');
     const submit=form.querySelector('[type=submit]');
-    const smartphone=matchMedia('(max-width:767px)');
     const mobile=matchMedia('(max-width:1023px)');
     const compact=matchMedia('(max-width:599px)');
     const cacheKey='yolanda-meu-dia-v2';
@@ -136,13 +135,6 @@
         date.setUTCDate(date.getUTCDate()+Number(n));
         return date.toISOString().slice(0,10);
     };
-    function updateCall() {
-        const enabled=smartphone.matches && !contactActions.hidden;
-        call.setAttribute('aria-disabled',String(!enabled));
-        if(enabled)call.href='tel:+'+normPhone(selected.phone);
-        else call.removeAttribute('href');
-    }
-    smartphone.addEventListener('change',updateCall);
     function openSheet(kind,row) {
         if(!row||offline||!navigator.onLine)return;
         action=kind;
@@ -153,7 +145,6 @@
         submit.disabled=kind==='registrar-retorno';
         const phone=kind==='registrar-retorno'?normPhone(row.phone):'';
         contactActions.hidden=!/^55\d{10,11}$/.test(phone);
-        updateCall();
         whatsapp.removeAttribute('href');
         if(!contactActions.hidden){
             const name=crmFirstName(row.name);
@@ -189,7 +180,6 @@
     function showCaptureMessage() {
         sheet.classList.remove('crm-overdue-card');
         contactActions.hidden=true;
-        updateCall();
         byId('meu-dia-sheet-title').textContent='Mensagem de captação';
         error.textContent='';
         fields.innerHTML='<p>Olá! Aqui é a Iêda, da Yolanda Imobiliária. Estamos buscando imóveis para clientes da região. Se você pensa em vender ou alugar seu imóvel, podemos conversar?</p>';

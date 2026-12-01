@@ -38,29 +38,19 @@
 }
 </script>
 
-    <!-- Google Tag Manager -->
-    <script>
-    (function(w,d,s,l,i){w[l]=w[l]||[];
-    w[l].push({'gtm.start': new Date().getTime(),event:'gtm.js'});
-    var f=d.getElementsByTagName(s)[0],
-    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';
-    j.async=true;
-    j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;
-    f.parentNode.insertBefore(j,f);
-    })(window,document,'script','dataLayer','GTM-PT6FQG5R');
-    </script>
-    <!-- End Google Tag Manager -->
+    <link rel="stylesheet" href="/css/editorial.css?v=4.13.0">
+    <link rel="stylesheet" href="/css/consent.css?v=4.13.0"><script src="/js/consent.js?v=4.13.0" defer></script>
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Imóveis em Resende e Região | Yolanda — CRECI-RJ 112406</title>
-    <meta name="description" content="Compra, venda e locação de imóveis em Resende, Itatiaia, Penedo, Quatis e Porto Real com atendimento personalizado por Iêda Holanda (CRECI-RJ 112406).">
+    <meta name="description" content="Compra, venda e locação de imóveis em Resende, Itatiaia (incluindo o distrito de Penedo), Quatis e Porto Real com atendimento personalizado por Iêda Holanda (CRECI-RJ 112406).">
     <link rel="canonical" href="https://yolandaimoveis.com.br/">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="pt_BR">
     <meta property="og:site_name" content="Yolanda Transações Imobiliárias">
     <meta property="og:title" content="Imóveis em Resende e Região | Yolanda — CRECI-RJ 112406">
-    <meta property="og:description" content="Compra, venda e locação de imóveis em Resende, Itatiaia, Penedo, Quatis e Porto Real com atendimento personalizado por Iêda Holanda (CRECI-RJ 112406).">
+    <meta property="og:description" content="Compra, venda e locação de imóveis em Resende, Itatiaia (incluindo o distrito de Penedo), Quatis e Porto Real com atendimento personalizado por Iêda Holanda (CRECI-RJ 112406).">
     <meta property="og:url" content="https://yolandaimoveis.com.br/">
     <meta property="og:image" content="https://yolandaimoveis.com.br/img/logo.png">
     <meta name="twitter:card" content="summary">
@@ -122,14 +112,13 @@
         .testimonial-nav { margin-inline-start: auto; }
         #testimonials-track:focus-visible { outline: 2px solid #2C4A3E; outline-offset: 2px; }
         #testimonials-track { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - var(--testimonial-gap)) / 1.15); --testimonial-gap: clamp(8px, 2vw, 16px); gap: var(--testimonial-gap); overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; margin: 0; padding: 0 0 8px; list-style: none; }
-        #testimonials-track[data-single] { grid-auto-columns: 100%; }
         #testimonials-track[data-dragging] { scroll-snap-type: none; cursor: grabbing; user-select: none; }
         .testimonial-card { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; scroll-snap-align: start; background: #fff; border: 1px solid #e2dcd2; border-radius: 1.5rem; padding: 16px clamp(8px, 2vw, 20px); color: #232825; font: 15px/1.6 Inter, sans-serif; overflow-wrap: anywhere; }
         .testimonial-card blockquote { white-space: pre-line; margin: 0; text-align: left; font: 500 clamp(17px, 3.5vw, 23px)/1.25 Caveat, "Segoe Print", "Bradley Hand", cursive; }
         .testimonial-card strong { color: #2C4A3E; text-align: right; }
         .testimonial-quote { color: #C86D51; font: 700 42px/.75 Georgia, serif; }
         @media (min-width: 768px) {
-            #testimonials-track:not([data-single]) { grid-auto-columns: calc((100% - 2 * var(--testimonial-gap)) / 3); }
+            #testimonials-track { grid-auto-columns: calc((100% - 2 * var(--testimonial-gap)) / 3); }
             /* Three full cards, three gaps and 15% of the next card. */
             #testimonials-track[data-partial-next] { grid-auto-columns: calc((100% - 3 * var(--testimonial-gap)) / 3.15); }
         }
@@ -137,16 +126,7 @@
 </head>
 <body class="antialiased selection:bg-moss selection:text-white overflow-x-hidden">
 
-    <!-- Google Tag Manager (noscript) -->
-    <noscript>
-    <iframe
-        src="https://www.googletagmanager.com/ns.html?id=GTM-PT6FQG5R"
-        height="0"
-        width="0"
-        style="display:none;visibility:hidden">
-    </iframe>
-    </noscript>
-<!-- End Google Tag Manager (noscript) -->
+
 
     <!-- ==================== 1. NAVBAR FIXA ==================== -->
     <header class="sticky top-0 z-40 bg-sand/95 backdrop-blur-md border-b border-sand-border">
@@ -170,9 +150,11 @@
             <!-- Links de Navegação (Desktop) -->
             <nav class="hidden md:flex items-center gap-7 text-sm font-semibold text-charcoal/85">
                 <a href="#imoveis" class="hover:text-terracotta transition-colors">Imóveis</a>
-                <a href="#depoimentos" data-testimonials-link hidden class="text-moss hover:underline">Depoimentos</a>
                 <a href="#sobre" class="hover:text-terracotta transition-colors">Sobre</a>
+                <a href="#depoimentos" data-testimonials-link hidden class="text-moss hover:underline">Depoimentos</a>
+                <a href="#como-funciona" class="hidden lg:inline hover:text-terracotta transition-colors">Como funciona</a>
                 <a href="#anunciar" class="hover:text-terracotta transition-colors">Anunciar</a>
+                <a href="/blog" data-blog-link hidden class="hidden lg:inline hover:text-terracotta transition-colors">Blog</a>
             </nav>
 
             <!-- Botões de Ação -->
@@ -195,9 +177,11 @@
         <!-- Menu Mobile Expansível -->
         <div id="mobile-menu" class="hidden md:hidden bg-white border-t border-sand-border px-4 py-3 space-y-2">
             <a href="#imoveis" onclick="toggleMobileMenu()" class="block py-2.5 px-3 rounded-xl font-heading font-bold text-sm text-moss hover:bg-sand">Imóveis Disponíveis</a>
-            <a href="#depoimentos" data-testimonials-link hidden onclick="toggleMobileMenu()" class="block py-2.5 px-3 rounded-xl font-heading font-bold text-sm text-moss hover:bg-sand">Depoimentos</a>
             <a href="#sobre" onclick="toggleMobileMenu()" class="block py-2.5 px-3 rounded-xl font-heading font-bold text-sm text-moss hover:bg-sand">Sobre Iêda Holanda</a>
+            <a href="#depoimentos" data-testimonials-link hidden onclick="toggleMobileMenu()" class="block py-2.5 px-3 rounded-xl font-heading font-bold text-sm text-moss hover:bg-sand">Depoimentos</a>
+            <a href="#como-funciona" onclick="toggleMobileMenu()" class="block py-2.5 px-3 rounded-xl font-heading font-bold text-sm text-moss hover:bg-sand">Como funciona</a>
             <a href="#anunciar" onclick="toggleMobileMenu()" class="block py-2.5 px-3 rounded-xl font-heading font-bold text-sm text-moss hover:bg-sand">Anuncie seu Imóvel</a>
+            <a href="/blog" data-blog-link hidden onclick="toggleMobileMenu()" class="block py-2.5 px-3 rounded-xl font-heading font-bold text-sm text-moss hover:bg-sand">Blog</a>
         </div>
     </header>
 
@@ -307,7 +291,7 @@
     </section>
 
     <!-- ==================== 3. PORTFÓLIO DE IMÓVEIS & FILTROS ==================== -->
-    <section id="imoveis" class="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-t border-sand-border/80">
+    <section id="imoveis" class="editorial-anchor py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-t border-sand-border/80">
         <div class="max-w-7xl mx-auto space-y-6">
 
             <!-- Cabeçalho da Seção + Barra Sutil de Status & Acesso da Corretora -->
@@ -354,7 +338,7 @@
                     </div>
 
                     <span id="results-counter" class="text-xs font-bold text-moss">
-                        Exibindo 4 imóveis
+                        <!-- results-counter -->
                     </span>
                 </div>
 
@@ -453,7 +437,7 @@
     </section>
 
     <!-- ==================== 4. SOBRE A CORRETORA ==================== -->
-    <section id="sobre" class="py-12 sm:py-16 px-4 sm:px-6 lg:px-8">
+    <section id="sobre" class="editorial-anchor py-12 sm:py-16 px-4 sm:px-6 lg:px-8">
         <div class="max-w-7xl mx-auto bg-moss text-sand rounded-3xl p-6 sm:p-10 lg:p-12 shadow-soft relative overflow-hidden">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
 
@@ -487,38 +471,11 @@
 
                     <div class="space-y-4 text-sand/90 text-sm sm:text-base leading-relaxed">
                         <p>
-                            À frente da <strong class="text-white">Yolanda Transações Imobiliárias</strong>, atuo com foco total na realização segura de negócios imobiliários em <strong class="text-white">Resende, Itatiaia, Penedo, Quatis e Porto Real</strong>.
+                            Sou corretora independente à frente da <strong class="text-white">Yolanda Transações Imobiliárias</strong> e atuo exclusivamente em <strong class="text-white">Resende, Itatiaia (incluindo o distrito de Penedo), Quatis e Porto Real</strong>.
                         </p>
                         <p>
-                            Acredito que comprar, vender ou alugar um imóvel vai muito além de metros quadrados: trata-se de ouvir a história de cada família, entender seu momento de vida e conduzir cada etapa — da visita à escritura — com clareza, ética e agilidade.
+                            Acredito que comprar, vender ou alugar um imóvel vai muito além de metros quadrados: trata-se de ouvir a história de cada família, entender seu momento de vida e conduzir cada etapa — da visita à escritura — com clareza e ética. Atendo com hora marcada, presencialmente ou por videochamada.
                         </p>
-                    </div>
-
-                    <!-- Cards de Destaque -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                        <div class="bg-moss-dark/80 p-4 rounded-2xl border border-white/10 flex items-start gap-3">
-                            <div class="p-2.5 rounded-xl bg-white/10 text-terracotta shrink-0">
-                                <i data-lucide="shield-check" class="w-5 h-5"></i>
-                            </div>
-                            <div>
-                                <h3 class="font-heading font-bold text-white text-sm">Segurança Documental</h3>
-                                <p class="text-xs text-sand/75 mt-1 leading-relaxed">
-                                    Análise criteriosa de certidões e suporte completo no financiamento bancário.
-                                </p>
-                            </div>
-                        </div>
-
-                        <div class="bg-moss-dark/80 p-4 rounded-2xl border border-white/10 flex items-start gap-3">
-                            <div class="p-2.5 rounded-xl bg-white/10 text-terracotta shrink-0">
-                                <i data-lucide="map-pin" class="w-5 h-5"></i>
-                            </div>
-                            <div>
-                                <h3 class="font-heading font-bold text-white text-sm">Conhecimento Local</h3>
-                                <p class="text-xs text-sand/75 mt-1 leading-relaxed">
-                                    Avaliação realista de mercado nos principais bairros e condomínios da região.
-                                </p>
-                            </div>
-                        </div>
                     </div>
 
                     <div class="pt-2">
@@ -535,6 +492,10 @@
         </div>
     </section>
 
+        <section id="diferenciais" class="editorial-section py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-t border-sand-border/80">
+        <div class="max-w-7xl mx-auto space-y-6"><div><p class="text-xs font-bold uppercase tracking-wider text-moss">Por que a Yolanda</p><h2 class="font-heading text-2xl sm:text-3xl font-extrabold text-moss">Um atendimento feito para você decidir com segurança</h2><p class="mt-2">Do primeiro contato à entrega das chaves, você conta com a mesma pessoa e com clareza em cada etapa.</p></div><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"><article class="bg-white rounded-2xl border border-sand-border shadow-soft p-4"><i data-lucide="shield-check" class="w-5 h-5 text-moss" aria-hidden="true"></i><h3 class="font-heading font-bold text-moss mt-2">Segurança documental</h3><p class="mt-1">Análise criteriosa de certidões e da documentação antes de cada negociação.</p></article><article class="bg-white rounded-2xl border border-sand-border shadow-soft p-4"><i data-lucide="map-pin" class="w-5 h-5 text-moss" aria-hidden="true"></i><h3 class="font-heading font-bold text-moss mt-2">Conhecimento local</h3><p class="mt-1">Avaliação realista de mercado nos principais bairros e condomínios de Resende e região.</p></article><article class="bg-white rounded-2xl border border-sand-border shadow-soft p-4"><i data-lucide="message-circle" class="w-5 h-5 text-moss" aria-hidden="true"></i><h3 class="font-heading font-bold text-moss mt-2">Atenção exclusiva</h3><p class="mt-1">Atendimento direto com a Iêda, sem repasse para terceiros.</p></article><article class="bg-white rounded-2xl border border-sand-border shadow-soft p-4"><i data-lucide="shield-check" class="w-5 h-5 text-moss" aria-hidden="true"></i><h3 class="font-heading font-bold text-moss mt-2">Apoio no financiamento</h3><p class="mt-1">Suporte completo no financiamento bancário, da simulação à assinatura.</p></article><article class="bg-white rounded-2xl border border-sand-border shadow-soft p-4"><i data-lucide="check-circle-2" class="w-5 h-5 text-moss" aria-hidden="true"></i><h3 class="font-heading font-bold text-moss mt-2">Transparência</h3><p class="mt-1">Você acompanha cada etapa e sabe o que vem a seguir.</p></article><article class="bg-white rounded-2xl border border-sand-border shadow-soft p-4"><i data-lucide="message-circle" class="w-5 h-5 text-moss" aria-hidden="true"></i><h3 class="font-heading font-bold text-moss mt-2">Atendimento flexível</h3><p class="mt-1">Hora marcada, presencial ou por videochamada.</p></article></div></div>
+    </section>
+
     <section id="depoimentos" aria-labelledby="testimonials-title" hidden class="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-t border-sand-border">
         <div class="max-w-7xl mx-auto space-y-5">
             <div class="testimonial-heading">
@@ -548,9 +509,13 @@
         </div>
     </section>
     <!-- testimonials-seed -->
+    <section id="como-funciona" class="editorial-section py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-t border-sand-border/80">
+        <div class="max-w-7xl mx-auto space-y-6"><div class="testimonial-heading"><div><p class="text-xs font-bold uppercase tracking-wider text-moss">Como funciona</p><h2 class="font-heading text-2xl sm:text-3xl font-extrabold text-moss">Seu negócio, passo a passo</h2><p class="mt-2">Um processo claro, com acompanhamento em cada etapa.</p></div><div class="property-type-controls editorial-controls" hidden><button type="button" aria-controls="how-track" aria-label="Rolar para a esquerda" data-step="-1">&lt;</button><button type="button" aria-controls="how-track" aria-label="Rolar para a direita" data-step="1">&gt;</button></div></div><ol id="how-track" class="editorial-track" tabindex="0" aria-label="Etapas do atendimento"><li class="bg-white rounded-2xl border border-sand-border shadow-soft p-4"><span class="text-xs font-bold text-moss">1</span><h3 class="font-heading font-bold text-moss">Conversa inicial</h3><p class="mt-1">Ouvimos seu momento, objetivo, prazo e orçamento.</p></li><li class="bg-white rounded-2xl border border-sand-border shadow-soft p-4"><span class="text-xs font-bold text-moss">2</span><h3 class="font-heading font-bold text-moss">Avaliação ou seleção</h3><p class="mt-1">Avaliamos o seu imóvel pelo mercado local ou selecionamos opções que combinam com seu perfil.</p></li><li class="bg-white rounded-2xl border border-sand-border shadow-soft p-4"><span class="text-xs font-bold text-moss">3</span><h3 class="font-heading font-bold text-moss">Divulgação e visitas</h3><p class="mt-1">O imóvel é divulgado e as visitas são agendadas com hora marcada.</p></li><li class="bg-white rounded-2xl border border-sand-border shadow-soft p-4"><span class="text-xs font-bold text-moss">4</span><h3 class="font-heading font-bold text-moss">Proposta e negociação</h3><p class="mt-1">Conduzimos a negociação buscando o melhor equilíbrio entre as partes.</p></li><li class="bg-white rounded-2xl border border-sand-border shadow-soft p-4"><span class="text-xs font-bold text-moss">5</span><h3 class="font-heading font-bold text-moss">Documentação e financiamento</h3><p class="mt-1">Conferência das certidões e apoio em todo o processo bancário.</p></li><li class="bg-white rounded-2xl border border-sand-border shadow-soft p-4"><span class="text-xs font-bold text-moss">6</span><h3 class="font-heading font-bold text-moss">Entrega das chaves</h3><p class="mt-1">Acompanhamos até a conclusão do negócio.</p></li></ol><a class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-moss px-4 py-3 font-heading font-bold bg-white text-moss" data-contact-origin="como_funciona" href="https://wa.me/5524999040775?text=Ol%C3%A1%20I%C3%AAda%20Holanda!%20Gostaria%20de%20entender%20como%20come%C3%A7ar%20meu%20atendimento." target="_blank" rel="noopener noreferrer">Quero começar</a></div>
+    </section>
+
 
     <!-- ==================== 5. ANUNCIE SEU IMÓVEL (CAPTAÇÃO DE PROPRIETÁRIOS) ==================== -->
-    <section id="anunciar" class="py-12 sm:py-16 px-4 sm:px-6 lg:px-8">
+    <section id="anunciar" class="editorial-anchor py-12 sm:py-16 px-4 sm:px-6 lg:px-8">
         <div class="max-w-5xl mx-auto bg-white rounded-3xl border border-sand-border shadow-soft p-6 sm:p-10">
             <div class="max-w-2xl mb-7">
                 <span class="text-xs font-bold uppercase tracking-widest text-terracotta">Proprietários</span>
@@ -621,7 +586,17 @@
         </div>
     </section>
 
-    </main>
+        <section id="blog" class="editorial-section py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-t border-sand-border/80" hidden>
+        <div class="max-w-7xl mx-auto space-y-6"><div class="testimonial-heading"><div><p class="text-xs font-bold uppercase tracking-wider text-moss">Blog</p><h2 class="font-heading text-2xl sm:text-3xl font-extrabold text-moss">Artigos da Iêda</h2></div><div class="property-type-controls editorial-controls" hidden><button type="button" aria-controls="blog-track" aria-label="Rolar para a esquerda" data-step="-1">&lt;</button><button type="button" aria-controls="blog-track" aria-label="Rolar para a direita" data-step="1">&gt;</button></div></div><ul id="blog-track" class="editorial-track" tabindex="0" aria-label="Artigos"></ul><a data-cta-origin="blog" class="inline-flex min-h-[44px] items-center rounded-xl border border-moss text-moss px-4 font-bold" href="/blog">Ver todos os artigos</a></div>
+    </section>
+    <!-- blog-seed -->
+    <section id="faq" class="editorial-section py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-t border-sand-border/80">
+        <div class="max-w-7xl mx-auto space-y-6"><div><p class="text-xs font-bold uppercase tracking-wider text-moss">Dúvidas frequentes</p><h2 class="font-heading text-2xl sm:text-3xl font-extrabold text-moss">Respostas para as perguntas mais comuns</h2></div><div class="space-y-2"><!-- faq-content --></div><div class="flex flex-wrap items-center gap-4"><p>Não encontrou sua dúvida?</p><a class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-moss px-4 py-3 font-heading font-bold bg-white text-moss" data-contact-origin="faq" href="https://wa.me/5524999040775?text=Ol%C3%A1%20I%C3%AAda%20Holanda!%20Tenho%20uma%20d%C3%BAvida%20sobre%20o%20atendimento%20imobili%C3%A1rio." target="_blank" rel="noopener noreferrer">Perguntar no WhatsApp</a></div></div>
+    </section>
+    <section id="fale-com-a-ieda" class="editorial-section py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-t border-sand-border/80">
+        <div class="max-w-7xl mx-auto space-y-6"><div class="bg-white rounded-3xl border border-sand-border shadow-soft p-6 space-y-4"><h2 class="font-heading text-2xl sm:text-3xl font-extrabold text-moss">Pronto para dar o próximo passo?</h2><p>Conte para a Iêda o que você procura ou o que deseja anunciar. A conversa é simples e sem compromisso.</p><div class="flex flex-wrap gap-2"><a class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-moss px-4 py-3 font-heading font-bold bg-moss text-white" data-contact-origin="cta_final" href="https://wa.me/5524999040775?text=Ol%C3%A1%20I%C3%AAda%20Holanda!%20Vim%20pelo%20site%20da%20Yolanda%20Transa%C3%A7%C3%B5es%20Imobili%C3%A1rias%20e%20gostaria%20de%20um%20atendimento." target="_blank" rel="noopener noreferrer">Falar no WhatsApp</a><a data-cta-origin="cta_final" href="#imoveis" class="inline-flex min-h-[44px] items-center px-4 py-3 rounded-xl border border-moss font-bold text-moss">Ver imóveis disponíveis</a></div></div></div>
+    </section>
+</main>
 
     <!-- ==================== 6. FOOTER ==================== -->
     <footer class="bg-moss-dark text-sand/85 pt-12 pb-24 sm:pb-12 px-4 sm:px-6 lg:px-8 border-t border-white/10">
@@ -639,14 +614,14 @@
                     </div>
                 </div>
                 <p class="text-xs text-sand/70 leading-relaxed">
-                    Compra, venda e locação de imóveis residenciais, comerciais e terrenos em Resende, Itatiaia, Penedo, Quatis e Porto Real.
+                    Compra, venda e locação de imóveis residenciais, comerciais e terrenos em Resende, Itatiaia (incluindo o distrito de Penedo), Quatis e Porto Real.
                 </p>
             </div>
 
             <div class="space-y-2 text-xs">
                 <p class="font-heading font-bold text-white text-sm mb-2">Regiões de Atuação</p>
                 <p>Resende (Manejo, Campos Elíseos, Jardim Jalisco, Cidade Alegria, Boa Vista I e II, Mirante da Serra, Mirante da Colina e outros )</p>
-                <p>Penedo & Itatiaia</p>
+                <p>Itatiaia, incluindo o distrito de Penedo</p>
                 <p>Porto Real & Quatis</p>
             </div>
 
@@ -654,7 +629,7 @@
                 <p class="font-heading font-bold text-white text-sm mb-2">Contato Direto</p>
                 <a data-contact-origin="footer" href="https://wa.me/5524999040775" target="_blank" rel="noopener noreferrer"
                    class="inline-flex items-center gap-2 text-white font-bold hover:text-terracotta-on-dark transition-colors">
-                    <i data-lucide="phone" class="w-4 h-4 text-whatsapp"></i>
+                    <i data-lucide="message-circle" class="w-4 h-4 text-whatsapp"></i>
                     <span>(24) 99904-0775</span>
                 </a>
                 <p class="text-sand/70">Atendimento com hora marcada presencial ou por videochamada.</p>
@@ -662,9 +637,12 @@
 
         </div>
 
-        <div class="max-w-7xl mx-auto pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-sand/60">
+        <div class="max-w-7xl mx-auto pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-sand/60">
             <p>© <span id="current-year">2026</span> Yolanda Transações Imobiliárias — Iêda Holanda Ferreira Sousa (CRECI-RJ 112406).</p>
             <nav aria-label="Links do rodapé" class="flex flex-wrap justify-center items-center gap-4">
+                <a href="/blog" class="min-h-[44px] inline-flex items-center hover:underline">Blog</a>
+                <a href="#faq" class="min-h-[44px] inline-flex items-center hover:underline">Dúvidas frequentes</a>
+                <button type="button" data-cookie-preferences class="min-h-[44px] hover:underline">Preferências de cookies</button>
                 <a href="/privacidade" class="hover:text-white underline-offset-2 hover:underline transition-colors">Política de Privacidade</a>
                 <a href="/termos" class="hover:text-white underline-offset-2 hover:underline transition-colors">Termos de Serviço</a>
                 <a href="https://crc.yolandaimoveis.com.br" target="_blank" rel="noopener noreferrer" class="hover:text-white hover:underline"><i data-lucide="lock" class="w-3 h-3 inline-block" aria-hidden="true"></i> Área da Corretora</a>
@@ -698,8 +676,10 @@
     <!-- ==================== JAVASCRIPT ==================== -->
     <script src="/js/property-description.js?v=4.8.0" defer></script>
     <script src="/js/crm-input-masks.js?v=4.9.0" defer></script>
-    <script src="/js/analytics.js?v=4.12.0&amp;rev=2" defer></script>
-    <script src="/js/testimonials.js?v=4.12.0&amp;rev=3" defer></script>
+    <script src="/js/analytics.js?v=4.13.0" defer></script>
+    <script src="/js/editorial.js?v=4.13.0" defer></script>
+    <script src="/js/blog-client.js?v=4.13.0" defer></script>
+    <script type="module" src="/js/testimonials.js?v=4.13.0"></script>
     <script src="/js/vitrine-app.js?v=4.9.0&amp;rev=6" defer></script>
 </body>
 </html>

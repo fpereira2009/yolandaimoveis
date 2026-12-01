@@ -47,7 +47,8 @@ function fakeDOM(initial) {
 }
 
 test('subconjunto inclui todos os ícones estáticos e dinâmicos da homepage', () => {
-  assert.ok(iconNames.length >= 15, 'esperados os ícones da homepage e da galeria');
+  assert.ok(iconNames.includes('message-circle') && iconNames.includes('share-2'));
+  assert.ok(!iconNames.includes('phone'));
   for (const name of iconNames) {
     assert.ok(bundle.includes(`'${name}':`), `ícone faltando: ${name}`);
   }

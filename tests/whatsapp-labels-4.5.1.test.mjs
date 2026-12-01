@@ -18,7 +18,7 @@ check(vitrine.includes("'<span>Tenho Interesse</span>'"), 'property card interes
 check(vitrine.includes("'<span>Enviar e chamar no WhatsApp</span>'"), 'property detail submission text');
 for (const source of [clients,funnel,detail]) {
  check(!/<span>(?:Chamar no WhatsApp|WhatsApp|Ligar)<\/span>/.test(source), 'CRM contact actions use icons only');
- check(source.includes('title="Abrir conversa no WhatsApp"') && source.includes('title="Ligar para o contato"'), 'CRM contact titles');
+ check(source.includes('title="Abrir conversa no WhatsApp"') && !source.includes('title="Ligar para o contato"'), 'CRM contact titles');
 }
 // Retain all functionality from prior release.
 check(vitrine.includes('openCardInterestWhatsApp(event,'), 'card direct WhatsApp handler');
@@ -26,7 +26,7 @@ check(vitrine.includes('event.preventDefault()') && vitrine.includes('event.stop
 check(vitrine.includes('propertyDeepLink(prop)'), 'shareable property deep link');
 check(vitrine.includes('property_code: codigo'), 'lead-to-property association');
 for (const [name,code] of [['clients',clients],['funnel',funnel],['detail',detail]]) {
- check(code.includes('href="tel:+${esc(normPhone('), `${name} mobile phone link`);
+ check(!code.includes('href="tel:+${esc(normPhone('), `${name} no mobile phone link`);
  check(code.includes('aria-label='), `${name} accessible WhatsApp action`);
 }
 check(home.includes('crm-input-masks.js?v=4.9.0') && crm.includes('?v=4.5.3'), 'cache-busting release version');

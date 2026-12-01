@@ -1,3 +1,5 @@
+import {MIN_TESTIMONIALS} from './testimonial-text.js?v=4.13.0';
+
 (() => {
   const section = document.getElementById('depoimentos');
   const track = document.getElementById('testimonials-track');
@@ -60,10 +62,9 @@
 
   let scheduleNavigation;
   function render(items) {
-    const visible = Array.isArray(items) && items.length > 0;
+    const visible = Array.isArray(items) && items.length >= MIN_TESTIMONIALS;
     links.forEach(link => { link.hidden = !visible; });
     if (!visible) return;
-    track.toggleAttribute('data-single', items.length === 1);
     track.toggleAttribute('data-partial-next', items.length > 3);
     track.replaceChildren(...items.map(card));
     section.hidden = false;

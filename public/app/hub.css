@@ -13,6 +13,7 @@
 .crm-report-grid li + li { margin-top:.4rem; }
 .crm-report-grid button { min-height:44px; }
 body:not([data-crm-tab="funil"]):not([data-crm-tab="crc"]):not([data-crm-tab="imoveis"]) :is(#crm-kpis,#header-primary-cta) { display:none; }
+body[data-crm-tab="blog"]:not([data-crm-tab="funil"]):not([data-crm-tab="crc"]):not([data-crm-tab="imoveis"]) #header-primary-cta { display:inline-flex; }
 @media (min-width:640px) { .crm-report-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 
 #crm-sidebar { position:fixed; z-index:30; }
@@ -49,7 +50,9 @@ body:not([data-crm-tab="funil"]):not([data-crm-tab="crc"]):not([data-crm-tab="im
   body[data-crm-tab="dia"] #crm-top-header { display:none; }
   body[data-crm-tab="dia"] .crm-menu {
     display:grid;
-    grid-template-columns:repeat(5,minmax(0,1fr));
+    grid-template-columns:none;
+    grid-auto-flow:column;
+    grid-auto-columns:minmax(64px,1fr);
     gap:8px;
     padding:.25rem .5rem calc(.25rem + env(safe-area-inset-bottom));
   }
@@ -155,7 +158,6 @@ body:not([data-crm-tab="funil"]):not([data-crm-tab="crc"]):not([data-crm-tab="im
 .crm-whatsapp-action:is(:hover,:active) { filter:brightness(.9); }
 .crm-contact-button:focus-visible { outline:2px solid #2c4a3e; outline-offset:2px; }
 .crm-contact-button[aria-disabled=true] { pointer-events:none; opacity:.55; }
-@media (min-width:768px) { .crm-phone-action,a[href^="tel:"] { display:none !important; } }
 @media (prefers-reduced-motion:reduce) { :is(.crm-create-action,.crm-contact-button,.crm-contrast-action,.crm-action) { transition:none; } }
 .crm-contrast-action:focus-visible,#meu-dia-sheet :is(a,button,input,select,textarea):focus-visible {
   outline:2px solid #2c4a3e; outline-offset:2px;

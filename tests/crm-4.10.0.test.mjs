@@ -162,7 +162,7 @@ test('Meu dia, barra rolável e PWA preservam as rotas operacionais',()=>{
   const menu = sidebar.match(/<nav[^>]*>([\s\S]*?)<\/nav>/)[1];
   assert.doesNotMatch(menu,/<details/);
   assert.deepEqual([...menu.matchAll(/data-crm-module="([^"]+)"/g)].map(match=>match[1]),[
-    'dia','funil','crc','imoveis','inteligencia'
+    'dia','funil','crc','imoveis','blog','inteligencia'
   ]);
   assert.match(sidebar,/Iêda Holanda F\. Sousa[\s\S]*CRECI-RJ 112406/);
   assert.match(read('public/app/hub.css'),/@media \(min-width:1024px\) \{\s*#crm-sidebar \{ inset:0 auto 0 0/);
@@ -238,18 +238,14 @@ test('Meu dia apresenta saudação, ações de retorno e status do funil com lay
   assert.match(read('public/js/crm-navigation.js'),/crmFirstName\(document\.getElementById\('crm-profile-name'\)\.textContent\)/);
   assert.match(today,/'desistiu'\?'Desistiu'/);
   const contacts=app.split('id="meu-dia-contact-actions"')[1].split('</div>')[0];
-  assert.match(contacts,/aria-label="Ligar para o contato".*?data-lucide="phone"/);
+  assert.doesNotMatch(contacts,/Ligar para o contato|crm-phone-action/);
   assert.match(contacts,/aria-label="Abrir conversa no WhatsApp".*?data-lucide="message-circle"/);
   assert.doesNotMatch(contacts,/<span>/);
-  assert.match(today,/matchMedia\('\(max-width:767px\)'\)/);
-  assert.match(today,/if\(enabled\)call\.href='tel:\+'.*?\n\s*else call\.removeAttribute\('href'\)/);
   assert.match(today,/<select name="result" required title="[^"]+"><option value="" selected><\/option>/);
   assert.match(today,/submit\.disabled=!event\.target\.value/);
-  assert.match(contacts,/class="crm-contact-button crm-phone-action"[^>]*aria-disabled="true"/);
   assert.match(css,/\.crm-contact-button,\.crm-contrast-action\s*\{[^}]*background:#f5f2eb/);
   assert.match(css,/:is\(:hover,:active\)\s*\{[^}]*background:#2c4a3e/);
   assert.match(css,/\.crm-overdue-card[^\n]*\{[^}]*background:#e6e0d4; border-color:#c9c0b0; color:#1f352c/);
-  assert.match(css,/@media \(min-width:768px\)[^\n]*\.crm-phone-action[^\n]*display:none !important/);
   assert.match(css,/\.crm-whatsapp-action[^\n]*\{[^}]*background:#25d366[^}]*color:#fff[^}]*border-radius:9999px/);
   for(const path of ['public/js/crm-funnel.js','public/js/crm-clients.js','public/app/meu-dia.js']){
     assert.match(read(path),/crm-overdue-card/);
@@ -311,7 +307,7 @@ test('CRM renderiza SVGs do catálogo completo e abre o Funil sem filtro Meu dia
   const sources=[app,...['crm-navigation','crm-funnel','crm-clients'].map(name=>read('public/js/'+name+'.js'))];
   const names=[...new Set(sources.flatMap(source=>[...source.matchAll(/data-lucide="([a-z0-9-]+)"/g)].map(match=>match[1])))];
   for(const name of ['kanban','users','building-2','calendar','bar-chart-3','plus','user-plus','flame',
-    'bell-ring','calendar-check','file-signature','wallet','smartphone','columns-3','user-check','arrow-right-left','file-text','phone','pencil']){
+    'bell-ring','calendar-check','file-signature','wallet','smartphone','columns-3','user-check','arrow-right-left','file-text','pencil']){
     assert.ok(names.includes(name),name);
   }
   const rendered=new Map();

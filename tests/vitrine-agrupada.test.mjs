@@ -131,13 +131,19 @@ test('home entrega links reais sem JS e usa fallback quando D1 falha', async () 
   }};
   const response = await onRequestGet({request,next,env:{DB}});
   const html = await response.text();
+  assert.match(html, /id="results-counter"[^>]*>\s*Exibindo 1 imóvel\s*<\/span>/);
   assert.match(html,/<noscript>\s*<ul[\s\S]*?href="\/imoveis\/casa-teste-yti-0001"[\s\S]*?href="https:\/\/wa\.me\/[\s\S]*?<\/noscript>/);
   assert.match(html,/type="application\/json" id="catalog-initial-data"/);
   assert.doesNotMatch(html,/<script>alert\(1\)<\/script>/);
   assert.equal(response.headers.get('x-content-type-options'),'nosniff');
+  for (const count of [0, 3]) {
+    const result = await onRequestGet({request,next,env:{DB:{prepare(sql){return {all:async()=>({results:sql.includes('FROM properties') ? Array(count).fill(row) : []})};}}}});
+    assert.match(await result.text(), new RegExp('id="results-counter"[^>]*>\\s*Exibindo '+count+' imóveis\\s*<'));
+  }
   const degraded = await onRequestGet({request,next,env:{DB:{prepare(){throw new Error('offline');}}}});
   const fallback = await degraded.text();
   assert.match(fallback,/Catálogo temporariamente indisponível/);
+  assert.match(fallback, /id="results-counter"[^>]*>\s*<\/span>/);
   assert.match(fallback,/href="\/sitemap.xml"/);
   assert.doesNotMatch(fallback,/id="catalog-initial-data"/);
 });

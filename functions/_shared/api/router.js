@@ -1,3 +1,4 @@
+import {respondBlog} from './blog.js';
 import {HttpError,json,parseId,isUnique} from './common.js';
 import {authenticate} from '../access-auth.js';
 import {verifyWriteOrigin,readJson} from '../request-guards.js';
@@ -14,6 +15,8 @@ export async function onRequest({ request, env, params }) {
   try {
     const method = request.method;
     const parts = [].concat(params.route || []);
+    const blog = ['blog-posts','blog-categories'].includes(parts[0]);
+    if (blog) await authenticate(request, env);
     if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) verifyWriteOrigin(request);
     const body = method === 'GET' || method === 'HEAD' || method === 'DELETE'
       ? {} : await readJson(request, parts[0] === 'public' ? 8192 : 1024 * 1024);
@@ -24,7 +27,7 @@ export async function onRequest({ request, env, params }) {
       throw new HttpError(404, 'Rota não encontrada.');
     }
 
-    await authenticate(request, env);
+    if (!blog) await authenticate(request, env);
     if(parts[0]==='crm' && parts[1]==='meu-dia'){
       if(method==='GET'&&parts.length===2) return await respondMeuDia(env,request);
       if(method==='POST'&&parts.length===4) return await respondMeuDia(env,request,parts[3],parseId(parts[2],100,'LD'),body);
@@ -34,11 +37,12 @@ export async function onRequest({ request, env, params }) {
       if (['overview','funnel','demand','showcase'].includes(parts[2])) return await crmAnalytics(env,request);
     }
     const [res, id, sub] = parts;
+    if (blog && parts.length <= 2) return await respondBlog(env, res, id, method, body, request);
     // Diagnóstico autenticado: mesma regra de disputa para ambos os ambientes;
     // MEDIA_ENV controla apenas a disponibilidade da integração R2.
     if (res === 'diagnostics' && id === 'disputes' && !sub && method === 'GET') {
       return json({
-        apiVersion: '4.12.0',
+        apiVersion: '4.13.0',
         mediaEnv: env.MEDIA_ENV || null,
         disputeRulesEnabled: true,
         mediaEnabled: mediaEnabled(env),

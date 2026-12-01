@@ -1,1 +1,1 @@
-{"version":1,"include":["/","/app","/app/*","/api/*","/imoveis/*","/sitemap.xml","/robots.txt"],"exclude":[]}
+{"version":1,"include":["/","/app","/app/*","/api/*","/imoveis/*","/blog","/blog/*","/sitemap.xml","/robots.txt"],"exclude":[]}

@@ -5,6 +5,29 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.0] — 2026-12-01
+
+- Contador SSR da carteira, mínimo de três depoimentos ou artigos na home, aviso no CRM e navegação da vitrine revisada.
+- Diferenciais, etapas do atendimento, FAQ com FAQPage e CTA final. Atendimento por WhatsApp com hora marcada.
+- Consentimento explícito antes de carregar GTM ou empilhar analytics. Preferências locais versionadas, revogação e política de privacidade atualizada.
+- Otimização de fotos compartilhada entre Imóveis e Blog, com WebP e fallback JPEG para o par completo.
+- Blog editorial no CRM, categorias, Markdown seguro, mídia isolada em `blog/`, páginas SSR, API pública e sitemap.
+- Contrato de analytics v9 com parâmetros validados e testes de privacidade.
+
+### Referência visual
+
+- Cores de superfície e borda: Areia `#F5F2EB`, Areia quente `#FCFBF8`, borda `#E5DFD3`, branco e tons opacos derivados. Musgo `#2C4A3E`, claro `#3B6152`, escuro `#1E352C` e suave `#EAF0ED`. Terracota `#C86D51`, hover `#B55C41` e suave `#F8EBE7`. Carvão `#232825`; WhatsApp `#25D366`.
+- Tipografia: Plus Jakarta Sans em títulos e botões, Inter no corpo e metadados, Caveat exclusivamente no texto citado. Tamanho mínimo de 15 px no corpo e 12 px em texto secundário.
+- Contêiner `max-w-7xl`; seções `py-12 sm:py-16 px-4 sm:px-6 lg:px-8`; âncoras com 5 rem; `space-y-6`; grades e lacunas de 4 a 8 unidades; carrosséis com 8 a 16 px; alvos de 44 px.
+- Breakpoints Tailwind `sm` 640 px, `md` 768 px, `lg` 1024 px, `xl` 1280 px e `2xl` 1536 px. Ações de consentimento empilham abaixo de 600 px.
+- Raios `rounded-lg`, `rounded-xl`, `rounded-2xl`, `rounded-3xl` e `rounded-full`. Sombras `soft` (0 10px 30px -10px, Musgo 8%), `card` (0 4px 20px -2px, Musgo 7%), `float` (0 12px 28px, WhatsApp 34%) e sombras Tailwind padrão.
+- Componentes: seção delimitada, rótulo/H2/subtítulo, cartão branco e bordado, CTA primário e secundário, controles de carrossel com encaixe, acordeão de abertura única e ícones Lucide locais.
+
+### Dados e promoção
+
+- O endpoint `GET /api/depoimentos` e a migration `0015_clients_depoimento.sql` já pertencem à 4.12.0.
+- A migration incremental `0016_blog.sql` cria tabelas de artigos, categorias, imagens e registros de órfãos. A aplicação anterior continua compatível com as adições. Os objetos em `blog/` ficam no bucket configurado por ambiente, com registro de órfãos para remoção manual. A promoção e a aplicação em D1 remoto dependem de autorização própria.
+
 - Mede a navegação horizontal estabilizada em depoimentos e nas filas de imóveis. Os eventos enviam direção validada e dispensam texto livre ou dados pessoais.
 
 - Recolhe os campos de depoimento ao abrir a edição do cliente e concentra a limpeza na edição do cliente. O botão de edição alterna entre Incluir, Mostrar e Recolher depoimento. A tag Depoimento no site vem após a tag de atividade no cartão.

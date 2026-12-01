@@ -8,6 +8,7 @@ import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import test from 'node:test';
 import {onRequestGet} from '../functions/index.js';
+import {articlePage,listPage} from '../functions/_shared/blog-pages.js';
 
 const chrome = [
   process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -42,7 +43,37 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     try {
       const url = new URL(req.url, 'http://127.0.0.1');
       res.setHeader('Cache-Control', 'no-store');
-      if (url.pathname === '/') {
+      const articleCount = Number(url.searchParams.get('articles') ?? 4);
+      const blog = Array.from({length:articleCount},(_,i) => ({
+        slug:'guia-sintetico-'+(i+1), titulo:'Guia sintético de compra', resumo:'Resumo sintético',
+        capa_alt:'Paisagem sintética', publicado_em:'2026-12-01T10:00:00Z', atualizado_em:'2026-12-01T10:00:00Z',
+        tempo_leitura_min:2, categoria:'Compra', categoria_slug:'compra',
+        object_key:'blog/1/12345678-1234-4234-a234-1234567890ab.webp',
+        thumb_key:'blog/1/12345678-1234-4234-a234-1234567890ab-thumb.webp',
+        corpo_html:'<h2>Compra planejada</h2><p>Texto sintético para leitura.</p>',
+        imoveis_relacionados:'[]',
+      }));
+      const DB = {prepare(sql) {
+        const get = args => sql.includes('FROM blog_posts p') ?
+          (sql.includes('p.slug=?') ? blog.filter(item => item.slug === args[0]) : blog) :
+          sql.includes('FROM blog_categories') ? [{nome:'Compra',slug:'compra',artigos:articleCount}] : [];
+        const bind = (...args) => ({bind,all:async()=>({results:get(args)}),first:async()=>get(args)[0]});
+        return bind();
+      }};
+      if (url.pathname === '/blog' || url.pathname.startsWith('/blog/')) {
+        const handler = url.pathname === '/blog' ? listPage : articlePage;
+        const response = await handler({env:{DB,MEDIA_ENV:'preview'},request:new Request(url),
+          params:{slug:url.pathname.split('/').at(-1)}});
+        res.statusCode = response.status;
+        res.setHeader('Content-Type', types.html);
+        res.end(await response.text());
+      } else if (url.pathname === '/app/') {
+        const app = readFileSync(new URL('app/index.html',publicRoot),'utf8')
+          .replace(/<script src="https:[^"]*cdn[.]tailwindcss[.]com[^"]*"><[/]script>/,
+            '<link rel="stylesheet" href="/css/tailwind.min.css">');
+        res.setHeader('Content-Type',types.html);
+        res.end(app);
+      } else if (url.pathname === '/') {
         const count = Number(url.searchParams.get('count'));
         const rows = Array.from({length: count}, (_, i) => ({
           id: i, name: 'Pessoa Sintética', depoimento_texto: i === 0 ? quote : 'Texto sintético.',
@@ -56,7 +87,11 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         const response = await onRequestGet({
           request: new Request('http://127.0.0.1/'),
           next: async () => new Response(page, {headers: {'Content-Type': types.html}}),
-          env: {DB: {prepare: sql => ({all: async () => ({results: sql.includes('FROM clients') ? rows : sql.includes('FROM properties') ? properties : []})})}},
+          env: {DB:{prepare(sql) {
+            if (sql.includes('FROM clients')) return {all:async()=>({results:rows})};
+            if (sql.includes('FROM properties')) return {all:async()=>({results:properties})};
+            return DB.prepare(sql);
+          }}},
         });
         res.setHeader('Content-Type', types.html);
         res.end(await response.text());
@@ -200,7 +235,8 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   for (let count = 0; count <= 4; count++) {
     await load('count=' + count);
     const state = await layout();
-    assert.deepEqual([state.count, state.hidden, state.links, state.controls], [count, count === 0, [count === 0, count === 0], count <= 3]);
+    const hidden = count < 3;
+    assert.deepEqual([state.count, state.hidden, state.links, state.controls], [hidden ? 0 : count, hidden, [hidden, hidden], count <= 3]);
     if (count === 4) assertPartialNext(state);
   }
   await evaluate("sessionStorage.removeItem('yti:testimonials-viewed')");
@@ -209,7 +245,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   assert.deepEqual(state.disabled, [true, false]);
   assert.deepEqual(state.targets, [[44, 44], [44, 44]]);
   assert.equal(state.text, quote);
-  assert.deepEqual(state.sectionOrder, ['sobre', 'anunciar']);
+  assert.deepEqual(state.sectionOrder, ['diferenciais', 'como-funciona']);
   assert.equal(state.navOnRight, true);
   assert.deepEqual(state.buttonStyles, [
     ['<', 'rgb(245, 242, 235)', 'rgb(44, 74, 62)', '12px'],
@@ -292,10 +328,11 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   await command('Emulation.setTouchEmulationEnabled', {enabled: true});
   await load('count=1&mobile=1');
   state = await layout();
-  assert.ok(state.pageFits && state.controls && Math.abs(state.visible[0] - state.width) < 1);
+  assert.ok(state.pageFits && state.controls && state.hidden);
   assert.equal(await evaluate("document.querySelector('#testimonials-track').scrollWidth - document.querySelector('#testimonials-track').clientWidth"), 0);
   await load('count=2&mobile=1');
-  assertPartialNext(await layout(), 1);
+  assert.equal((await layout()).hidden, true);
+  assert.deepEqual(await evaluate('testimonialCalls'), []);
   await load('count=8&mobile=1');
   assertPartialNext(await layout(), 1);
   await evaluate("document.querySelector('#testimonials-track').scrollIntoView({block: 'center', behavior: 'instant'})");
@@ -327,6 +364,47 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       metrics[index].push(await evaluate('window.metrics'));
     }
   }
+  await command('Emulation.setTouchEmulationEnabled', {enabled:false});
+  for (const width of [360,768,1280]) {
+    await viewport(width);
+    for (const path of ['/?count=3&articles=4','/blog','/blog/guia-sintetico-1','/app/']) {
+      await command('Page.navigate',{url:origin+path});
+      await until(() => evaluate('document.readyState === "complete" && location.pathname + location.search === ' + JSON.stringify(path)));
+      assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,width+'px '+path);
+      if (path === '/app/') {
+        assert.equal(await evaluate("Boolean(document.querySelector('[data-crm-module=blog]')) && !window.YTIConsent"),true);
+        await evaluate("document.querySelector('[data-crm-module=blog]').click()");
+        assert.equal(await evaluate("!document.getElementById('view-blog').classList.contains('hidden')"),true);
+        assert.ok(await evaluate("document.getElementById('header-primary-cta').offsetHeight>=44"));
+        await evaluate("document.getElementById('header-primary-cta').click()");
+        await until(() => evaluate("document.getElementById('blog-editor').open"));
+        assert.ok(await evaluate("document.getElementById('blog-editor').getBoundingClientRect().width <= innerWidth"));
+        await evaluate("document.getElementById('blog-editor').close()");
+      } else {
+        assert.equal(await evaluate("Boolean(document.querySelector('.cookie-banner:not([hidden])'))"),true);
+        if (path.startsWith('/blog')) assert.match(await evaluate("document.querySelector('main h1').textContent"),path === '/blog' ? /^Blog$/ : /^Guia sintético/);
+        assert.ok(await evaluate("[...document.querySelectorAll('.cookie-actions button')].filter(el=>el.getClientRects().length).every(el=>el.offsetHeight>=44)"));
+      }
+    }
+  }
+  await load('count=3&articles=2');
+  assert.equal(await evaluate("document.querySelector('#blog').hidden && [...document.querySelectorAll('[data-blog-link]')].every(el=>el.hidden)"),true);
+  await load('count=3&articles=3');
+  assert.equal(await evaluate("document.querySelector('#blog-track').children.length"),3);
+  const faq = await evaluate(`(()=>{const [first,second]=document.querySelectorAll('[data-faq]');
+    first.click();second.click();
+    const schema=[...document.querySelectorAll('script[type="application/ld+json"]')].map(el=>JSON.parse(el.textContent)).find(item=>item['@type']==='FAQPage');
+    return [first.getAttribute('aria-expanded'),second.getAttribute('aria-expanded'),schema.mainEntity.length,
+      schema.mainEntity[1].acceptedAnswer.text===document.getElementById(second.getAttribute('aria-controls')).textContent];
+  })()`);
+  assert.deepEqual(faq,['false','true',8,true]);
+  assert.equal(await evaluate("typeof dataLayer === 'undefined'"),true);
+  await evaluate("document.querySelector('.cookie-banner [data-cookie-accept]').click()");
+  assert.equal(await evaluate("window.YTIConsent.allowsAnalytics()"),true);
+  await evaluate("document.cookie='_ga=synthetic; Path=/'; document.cookie='_ga_TEST=synthetic; Path=/'; document.querySelector('footer [data-cookie-preferences]').click()");
+  assert.equal(await evaluate("document.querySelector('.cookie-dialog').open"),true);
+  await evaluate("document.querySelector('[data-cookie-refuse]').click()");
+  assert.equal(await evaluate("!window.YTIConsent.allowsAnalytics() && !document.cookie.includes('_ga') && JSON.parse(localStorage.getItem('yti:cookie-preferences:v1')).analytics===false"),true);
   t.diagnostic('390 px, recursos externos bloqueados, sem throttling. Base e candidato: ' + JSON.stringify(metrics));
   assert.ok(metrics[1].every(sample => sample.cls === 0 && sample.lcp <= 2500));
 });

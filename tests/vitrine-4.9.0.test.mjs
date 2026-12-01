@@ -45,7 +45,7 @@ test('faixa inclusiva, limites independentes, invalidez, limpeza e privacidade',
     'price-filter-status':{textContent:''}
   };
   let rendered;
-  const window = {};
+  const window = {YTIConsent:{allowsAnalytics:()=>true}};
   const context = vm.createContext({
     window, document:{addEventListener(){}, querySelectorAll:()=>[], getElementById:id=>nodes[id]},
     activeFinalidade:'Todos', properties:[0, 100000, 200000.10, 400000, null].map((valor, i)=>({

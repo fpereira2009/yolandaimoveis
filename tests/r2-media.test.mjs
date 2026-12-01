@@ -53,7 +53,7 @@ async function call(handler, method, pathname, data = null, expected = 200, opts
   const body = opts.binary ? data : data == null ? undefined : JSON.stringify(data);
   const headers = (body || (handler === main && method !== 'GET')) ? { 'Content-Type':opts.binary ? 'image/webp' : 'application/json', ...(opts.headers || {}) } : (opts.headers || {});
   const request = new Request(`https://preview.example.test/api/${pathname}`, {method, body, headers:{ ...(!opts.unauthenticated ? authHeaders() : {}), ...headers }});
-  const params = handler === main ? {route:pathname.split('/')} : {path:pathname.replace(/^media\//,'').split('/')};
+  const params = handler === main ? {route:pathname.split('?')[0].split('/')} : {path:pathname.replace(/^media\//,'').split('/')};
   const response = await handler({request, env:opts.env || env, params});
   const result = (response.headers.get('content-type') || '').includes('json') ? await response.json() : response;
   assert.equal(response.status, expected, `${method} ${pathname}: ${JSON.stringify(result)}`);
@@ -235,3 +235,64 @@ for (const file of [crm, site]) {
   }
 }
 console.log(`PASSOU: ${tests} verificações de mídia R2/galeria, CRUD, limite 10, auth, preview/produção e compatibilidade.`);
+
+const categories = await call(main,'GET','blog-categories');
+assert.equal(categories.items.length,6);
+await call(main,'GET','blog-posts',null,401,{unauthenticated:true});
+await call(main,'POST','blog-categories',{nome:'DOCUMENTAÇAO'},409);
+const category = await call(main,'POST','blog-categories',{nome:'Guias locais'},201);
+const rename = await call(main,'PATCH','blog-categories/'+category.id,{nome:'Guias de imóveis'});
+assert.equal(rename.slug,category.slug);
+const draft = await call(main,'POST','blog-posts',{titulo:'Guia sintético de compra',categoria_id:category.id},201);
+const body = new FormData();
+body.set('main',new Blob([tinyWebp],{type:'image/webp'}),'full.webp');
+body.set('thumb',new Blob([tinyWebp],{type:'image/webp'}),'thumb.webp');
+for (const key of ['width','height','thumbWidth','thumbHeight']) body.set(key,'1');
+const uploaded = await media({env,params:{path:['blog',String(draft.id),'images']},request:new Request(
+  'https://preview.example.test/api/media/blog/'+draft.id+'/images?alt=Imagem+sint%C3%A9tica&legenda=Legenda',
+  {method:'PUT',headers:authHeaders(),body})});
+const upload = await uploaded.json();
+assert.equal(uploaded.status,201, JSON.stringify(upload));
+assert.match(upload.item.url,/^\/api\/media\/file\/blog\/\d+\/[a-f0-9-]+\.webp$/);
+const delivery = authenticated => media({env,params:{path:upload.item.url.split('/').slice(3)},request:new Request(
+  'https://preview.example.test'+upload.item.url,{headers:authenticated ? authHeaders() : {}})});
+assert.equal((await delivery(false)).status,404);
+assert.match((await delivery(true)).headers.get('cache-control'),/private/);
+const {articlePage,listPage} = await import('../functions/_shared/blog-pages.js');
+const {onRequestGet: articles} = await import('../functions/api/artigos.js');
+const {onRequestGet: sitemap} = await import('../functions/sitemap.xml.js');
+assert.equal((await articlePage({env,params:{slug:draft.slug}})).status,404);
+await call(main,'PATCH','blog-posts/'+draft.id,{status:'publicado'},400);
+const markdown = '## Guia local\n\nTexto sintético. '.repeat(24) +
+  '\n\n<script>inofensivo</script> [inválido](javascript:alert) ![externa](https://example.invalid/a.jpg)\n\n![Imagem]('+upload.item.url+')';
+const published = await call(main,'PATCH','blog-posts/'+draft.id,{status:'publicado',resumo:'Resumo sintético',
+  capa_image_id:upload.item.id,capa_alt:'Capa sintética',corpo_md:markdown});
+assert.match(published.corpo_html,/&lt;script&gt;/);
+assert.doesNotMatch(published.corpo_html,/<script|href="javascript:|src="https:/);
+assert.match(published.corpo_html, /<figure><img/);
+assert.match((await delivery(false)).headers.get('cache-control'),/immutable/);
+const article = await articlePage({env,params:{slug:draft.slug}});
+assert.equal(article.status,200);
+assert.match(await article.text(), /BlogPosting/);
+assert.match(article.headers.get('x-robots-tag'),/noindex/);
+assert.match(await (await listPage({env,request:new Request('http://localhost/blog')})).text(), /Guia sintético de compra/);
+assert.equal((await (await articles({env,request:new Request('http://localhost/api/artigos?limit=6')})).json()).items.length,1);
+const production = {...env,MEDIA_ENV:'production'};
+assert.match(await (await sitemap({env:production})).text(), new RegExp('/blog/'+draft.slug));
+await call(main,'DELETE','blog-categories/'+category.id,null,409);
+await call(main,'DELETE','blog-categories/'+category.id+'?mover_para=1',null,200);
+await call(main,'PATCH','blog-posts/'+draft.id,{status:'rascunho',titulo:'Título atualizado de compra'});
+assert.equal((await articlePage({env,params:{slug:draft.slug}})).status,404);
+assert.doesNotMatch(await (await sitemap({env:production})).text(), new RegExp('/blog/'+draft.slug));
+const keysBefore = bucket.size;
+await call(main,'DELETE','blog-posts/'+draft.id);
+assert.equal(bucket.size,keysBefore);
+assert.equal(db.prepare('SELECT COUNT(*) AS n FROM blog_orphan_images').get().n,1);
+const orphanResponse = await media({env,params:{path:['blog-orphans']},request:new Request(
+  'https://preview.example.test/api/media/blog-orphans?key=' + encodeURIComponent(upload.item.url.slice('/api/media/file/'.length)),
+  {method:'DELETE',headers:authHeaders()})});
+assert.equal(orphanResponse.status,200);
+assert.equal(bucket.size,keysBefore-2);
+assert.equal(db.prepare('SELECT COUNT(*) AS n FROM blog_orphan_images').get().n,0);
+assert.equal(db.prepare('PRAGMA quick_check').get().quick_check,'ok');
+assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);

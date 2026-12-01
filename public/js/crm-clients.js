@@ -121,6 +121,8 @@
         }
 
         function renderCrc() {
+            const testimonialTotal = document.getElementById('crc-testimonial-total');
+            if (testimonialTotal) testimonialTotal.textContent = crcClients.filter(client => client.depoimento_autorizado).length;
             const query = document.getElementById('crc-search').value.trim().toLowerCase();
             const grid = document.getElementById('crc-cards-grid');
 
@@ -203,10 +205,6 @@
                            aria-label="Abrir conversa no WhatsApp" title="Abrir conversa no WhatsApp"
                            class="crm-contact-button crm-whatsapp-action">
                             <i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>
-                        </a>
-                        <a href="tel:+${esc(normPhone(c.phone))}" aria-label="Ligar para o contato" title="Ligar para o contato"
-                           class="crm-contact-button crm-phone-action">
-                            <i data-lucide="phone" class="w-4 h-4" aria-hidden="true"></i>
                         </a>
                         <button onclick="markCrcContactDone('${esc(c.id)}')" title="Marcar contato como feito"
                                 class="crm-contrast-action crm-nowrap-action crm-contact-done">
