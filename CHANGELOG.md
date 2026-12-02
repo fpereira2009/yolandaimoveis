@@ -8,7 +8,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 ## [4.13.0] — 2026-12-01
 
 - Contador SSR da carteira, mínimo de três depoimentos ou artigos na home, aviso no CRM e navegação da vitrine revisada.
-- Diferenciais, etapas do atendimento, FAQ com FAQPage e CTA final. Botões secundários seguem Limpar filtros. O FAQ tem sinais de expansão e ocupa 75% no desktop. As etapas usam blocos chevron com encaixe no desktop, espaço de 10 px no mobile e numeração em marca d’água Musgo atrás do texto. As prateleiras da vitrine ocultam a barra de rolagem e mantêm os gestos, setas e encaixe. Atendimento por WhatsApp com hora marcada.
+- Diferenciais, etapas do atendimento, FAQ com FAQPage e CTA final. Os botões do CTA têm larguras iguais, com Ver imóveis disponíveis em Terracota. No mobile, a prateleira Como Funciona mostra 1,15 bloco em cartões mais largos e baixos. Botões secundários seguem Limpar filtros. O FAQ tem sinais de expansão e ocupa 75% no desktop. As etapas usam blocos chevron com encaixe no desktop, espaço de 10 px no mobile e numeração em marca d’água Musgo atrás do texto. As prateleiras da vitrine ocultam a barra de rolagem e mantêm os gestos, setas e encaixe. Atendimento por WhatsApp com hora marcada.
 - Consentimento explícito antes de carregar GTM ou empilhar analytics. Preferências locais versionadas, revogação e política de privacidade atualizada.
 - Otimização de fotos compartilhada entre Imóveis e Blog, com WebP e fallback JPEG para o par completo.
 - Blog editorial no CRM, categorias, Markdown seguro, mídia isolada em `blog/`, páginas SSR, API pública e sitemap.

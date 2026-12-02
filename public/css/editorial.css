@@ -16,7 +16,8 @@
 
 #how-track {
   --chevron-tip:22px;
-  --how-width:calc((100% - var(--editorial-gap)) / 1.15 * .7);
+  --how-width:calc((100% - 10px) / 1.15);
+  --how-padding-block:.75rem;
   display:flex;
   gap:10px;
 }
@@ -29,6 +30,7 @@
   position:relative;
   overflow:hidden;
   padding-inline:calc(1rem + var(--chevron-tip));
+  padding-block:var(--how-padding-block);
   clip-path:polygon(0 0, calc(100% - var(--chevron-tip)) 0, 100% 50%, calc(100% - var(--chevron-tip)) 100%, 0 100%, var(--chevron-tip) 50%);
 }
 #how-track > li:first-child .how-card {
@@ -59,7 +61,21 @@
 @media(min-width:768px) {
   #how-track {
     --how-width:calc((100% - 3 * var(--editorial-gap)) / 3.15 * .7);
+    --how-padding-block:1rem;
     gap:0;
   }
   #how-track > li + li {margin-inline-start:-10px}
 }
+
+.final-cta-actions {display:grid}
+@media(min-width:600px) {
+  .final-cta-actions {
+    width:fit-content;
+    max-width:100%;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
+
+/* O texto em 20 px e negrito mantém contraste no tom Terracota oficial. */
+#fale-com-a-ieda [data-cta-origin='cta_final'] {background-color:#c86d51}
+#fale-com-a-ieda [data-cta-origin='cta_final']:hover {background-color:#b55c41}

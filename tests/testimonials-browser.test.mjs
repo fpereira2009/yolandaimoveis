@@ -371,7 +371,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     }
   }
   await command('Emulation.setTouchEmulationEnabled', {enabled:false});
-  for (const width of [360,768,1280]) {
+  for (const width of [360,390,768,1280]) {
     await viewport(width);
     for (const path of ['/?count=4&articles=4&properties=1','/blog','/blog/guia-sintetico-1','/app/']) {
       await command('Page.navigate',{url:origin+path});
@@ -398,6 +398,19 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           const cards = [...track.children];
           const gap = Math.max(8,Math.min(innerWidth*.02,16));
           const rect = element => element.getBoundingClientRect();
+          const mobile = innerWidth < 768;
+          const initialWidth = rect(cards[0]).width;
+          const initialHeight = rect(cards[0]).height;
+          const preview = (rect(track).right-rect(cards[1]).left)/rect(cards[1]).width;
+          let baseline;
+          if (mobile) {
+            track.style.setProperty('--how-width','calc((100% - var(--editorial-gap)) / 1.15 * .7)');
+            track.style.setProperty('--how-padding-block','1rem');
+            baseline = {width:rect(cards[0]).width,height:rect(cards[0]).height};
+            track.style.removeProperty('--how-width');
+            track.style.removeProperty('--how-padding-block');
+          }
+          const cta = [...document.querySelectorAll('.final-cta-actions a')];
           const next = document.querySelector('[aria-controls="how-track"][data-step="1"]');
           next.click();
           return {
@@ -405,7 +418,11 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
             faqWidth:rect(faq).width/rect(faq.parentElement).width,
             signs:questions.map(button=>getComputedStyle(button.querySelector('.faq-sign'),'::before').content),
             answers:questions.map(button=>document.getElementById(button.getAttribute('aria-controls')).textContent),
-            width:rect(cards[0]).width, expectedWidth:.7*(track.clientWidth-(innerWidth>=768?3:1)*gap)/(innerWidth>=768?3.15:1.15),
+            width:initialWidth, height:initialHeight, preview, baseline,
+            expectedWidth:mobile?(track.clientWidth-10)/1.15:.7*(track.clientWidth-3*gap)/3.15,
+            cta:cta.map(link=>[rect(link).width,rect(link).height,rect(link).top,getComputedStyle(link).backgroundColor,
+              getComputedStyle(link).color,getComputedStyle(link).fontSize,getComputedStyle(link).fontWeight,link.getAttribute('href'),
+              link.dataset.ctaOrigin,link.dataset.contactOrigin]),
             watermarks:cards.map(card=>{
               const panel=card.firstElementChild;
               const watermark=panel.querySelector('.how-watermark');
@@ -445,6 +462,16 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         assert.ok(geometry.signs.every(sign=>sign.includes('+')));
         assert.ok(geometry.answers.every(answer=>answer.startsWith('R. ')));
         assert.ok(Math.abs(geometry.width-geometry.expectedWidth)<1,width + "px: " + geometry.width + " vs " + geometry.expectedWidth);
+        if(width<768) {
+          assert.ok(geometry.width>geometry.baseline.width && geometry.height<geometry.baseline.height);
+          assert.ok(Math.abs(geometry.preview-.15)<.01);
+        }
+        const [whatsapp,properties]=geometry.cta;
+        assert.equal(whatsapp[0],properties[0]);
+        assert.ok(whatsapp[1]>=44 && properties[1]>=44);
+        assert.equal(whatsapp[2]===properties[2],width>=600);
+        assert.deepEqual(properties.slice(3),['rgb(200, 109, 81)','rgb(255, 255, 255)','20px','700','#imoveis','cta_final',null]);
+        assert.equal(whatsapp[9],'cta_final');
         assert.deepEqual(geometry.watermarks.map(item=>item.number),['1','2','3','4','5','6']);
         for(const item of geometry.watermarks) {
           assert.ok(item.ratio >= .89 && item.ratio <= .91);
@@ -452,7 +479,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
             ['rgba(44, 74, 62, 0.09)','true','none','none','absolute','hidden']);
           assert.deepEqual(item.layers,['0','10']);
           assert.deepEqual([item.heading,item.description],['rgb(44, 74, 62)','rgb(35, 40, 37)']);
-          assert.ok(item.top>=16 && item.top<=18 && !item.previousBadge);
+          assert.ok(Math.abs(item.top-(width<768?12:16))<=1 && !item.previousBadge);
         }
         assert.equal(geometry.separators,0);
         assert.equal(geometry.chevrons.length,6);
@@ -490,7 +517,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           await until(async () => (await howPosition()) > 0);
           await command('Emulation.setTouchEmulationEnabled',{enabled:false});
         }
-        t.diagnostic(width+'px: seis chevrons de '+geometry.width.toFixed(1)+'px, espaçamento '+geometry.chevrons[1].gap.toFixed(0)+'px');
+        t.diagnostic(width+'px: CTA '+properties[0].toFixed(1)+'px por botão, chevrons '+geometry.width.toFixed(1)+' × '+geometry.height.toFixed(1)+'px'+(width<768?', próximos '+(geometry.preview*100).toFixed(1)+'%, altura anterior '+geometry.baseline.height.toFixed(1)+'px':''));
       }
       if (path === '/app/') {
         assert.equal(await evaluate("Boolean(document.querySelector('[data-crm-module=blog]')) && !window.YTIConsent"),true);
