@@ -396,8 +396,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           const faq = questions[0].parentElement.parentElement;
           const track = document.getElementById('how-track');
           const cards = [...track.children];
-          const connectors = [...track.querySelectorAll('.how-connector')];
-          const gap = parseFloat(getComputedStyle(track).columnGap)/4;
+          const gap = Math.max(8,Math.min(innerWidth*.02,16));
           const rect = element => element.getBoundingClientRect();
           const next = document.querySelector('[aria-controls="how-track"][data-step="1"]');
           next.click();
@@ -420,8 +419,23 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
                 description:getComputedStyle(copy.querySelector('p')).color,
                 top:rect(copy).top-rect(panel).top,previousBadge:Boolean(panel.querySelector('.text-2xl.font-extrabold'))};
             }),
-            gap, connectors:connectors.map((arrow,i)=>[rect(arrow).width,rect(arrow).height,rect(cards[i]).height,rect(arrow).left-rect(cards[i]).right,rect(cards[i+1]).left-rect(arrow).right,arrow.textContent,arrow.getAttribute('aria-hidden')]),
-            scroll:track.scrollLeft, stride:cards[1].offsetLeft-cards[0].offsetLeft,
+            separators:track.querySelectorAll('.how-connector').length,
+            chevrons:cards.map((card,i)=>{
+              const panel=card.firstElementChild;
+              const css=getComputedStyle(panel);
+              const bounds=rect(panel);
+              const content=panel.querySelector('.how-copy');
+              const copy=rect(content);
+              const range=document.createRange();
+              range.selectNodeContents(content);
+              const contentFits=[...range.getClientRects()].every(line=>
+                line.left>=copy.left-1 && line.right<=copy.right+1 && line.top>=bounds.top && line.bottom<=bounds.bottom);
+              return {clip:css.clipPath, shadow:getComputedStyle(card).filter, background:css.backgroundColor,
+                gap:i ? rect(card).left-rect(cards[i-1]).right : null,
+                left:copy.left-bounds.left,right:bounds.right-copy.right,
+                contentFits};
+            }),
+            scroll:track.scrollLeft, stride:Math.min(cards[1].offsetLeft-cards[0].offsetLeft,track.scrollWidth-track.clientWidth),
           };
         })()`);
         assert.ok(geometry.clear[0] >= 44);
@@ -430,7 +444,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         assert.equal(geometry.signs.length,8);
         assert.ok(geometry.signs.every(sign=>sign.includes('+')));
         assert.ok(geometry.answers.every(answer=>answer.startsWith('R. ')));
-        assert.ok(Math.abs(geometry.width-geometry.expectedWidth)<1);
+        assert.ok(Math.abs(geometry.width-geometry.expectedWidth)<1,width + "px: " + geometry.width + " vs " + geometry.expectedWidth);
         assert.deepEqual(geometry.watermarks.map(item=>item.number),['1','2','3','4','5','6']);
         for(const item of geometry.watermarks) {
           assert.ok(item.ratio >= .89 && item.ratio <= .91);
@@ -440,11 +454,17 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           assert.deepEqual([item.heading,item.description],['rgb(44, 74, 62)','rgb(35, 40, 37)']);
           assert.ok(item.top>=16 && item.top<=18 && !item.previousBadge);
         }
-        assert.equal(geometry.connectors.length,5);
-        for (const [w,h,cardH,left,right,glyph,hidden] of geometry.connectors) {
-          assert.ok(Math.abs(w-2*geometry.gap)<1 && Math.abs(h-cardH)<1);
-          assert.ok(Math.abs(left-geometry.gap)<1 && Math.abs(right-geometry.gap)<1);
-          assert.deepEqual([glyph,hidden],['>','true']);
+        assert.equal(geometry.separators,0);
+        assert.equal(geometry.chevrons.length,6);
+        const first = 'polygon(0px 0px, calc(100% - 22px) 0px, 100% 50%, calc(100% - 22px) 100%, 0px 100%)';
+        const middle = first.slice(0,-1)+', 22px 50%)';
+        const last = 'polygon(0px 0px, 100% 0px, 100% 100%, 0px 100%, 22px 50%)';
+        for (const [i,card] of geometry.chevrons.entries()) {
+          assert.equal(card.clip,i===0?first:i===5?last:middle);
+          assert.match(card.shadow,/drop-shadow/);
+          assert.equal(card.background,'rgb(255, 255, 255)');
+          assert.ok(card.contentFits && card.left >= (i===0 ? 16 : 38) && card.right >= (i===5 ? 16 : 38),JSON.stringify(card));
+          if (i) assert.ok(Math.abs(card.gap-(width<768 ? 10 : -10))<1);
         }
         assert.ok(Math.abs(geometry.scroll-geometry.stride)<2);
         await until(() => evaluate("howNavigation.some(event=>event.direction==='next' && event.step_number>=2 && event.step_number<=6)"));
@@ -454,7 +474,23 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         await until(() => evaluate("document.getElementById('blog-track').scrollLeft>0"));
         await evaluate("document.querySelector('[aria-controls=blog-track][data-step=\"-1\"]').click()");
         await until(() => evaluate("document.getElementById('blog-track').scrollLeft===0"));
-        t.diagnostic(width+'px: botões '+geometry.clear[0]+'px, FAQ '+(geometry.faqWidth*100).toFixed(0)+'%, card '+geometry.width.toFixed(1)+'px, conector '+geometry.connectors[0][0].toFixed(1)+'px');
+        const howPosition = () => evaluate("document.getElementById('how-track').scrollLeft");
+        await evaluate("document.getElementById('how-track').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}))");
+        await until(async () => (await howPosition()) > 0);
+        await until(() => evaluate("document.querySelector('[aria-controls=how-track][data-step=\"-1\"]').getAttribute('aria-disabled')==='false'"));
+        await evaluate("document.getElementById('how-track').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'}))");
+        await until(async () => (await howPosition()) === 0);
+        if (width === 360) {
+          await command('Emulation.setTouchEmulationEnabled',{enabled:true});
+          await evaluate("document.getElementById('how-track').scrollIntoView({block:'center',behavior:'instant'})");
+          const y = await evaluate("Math.round(document.getElementById('how-track').getBoundingClientRect().top + 30)");
+          await command('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:285,y}]});
+          for (const x of [245,200,155,110,65]) await command('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y}]});
+          await command('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+          await until(async () => (await howPosition()) > 0);
+          await command('Emulation.setTouchEmulationEnabled',{enabled:false});
+        }
+        t.diagnostic(width+'px: seis chevrons de '+geometry.width.toFixed(1)+'px, espaçamento '+geometry.chevrons[1].gap.toFixed(0)+'px');
       }
       if (path === '/app/') {
         assert.equal(await evaluate("Boolean(document.querySelector('[data-crm-module=blog]')) && !window.YTIConsent"),true);
