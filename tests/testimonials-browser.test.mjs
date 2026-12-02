@@ -379,7 +379,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,width+'px '+path);
       if (path.startsWith('/?')) {
         const footer = await evaluate("document.querySelector('footer').textContent");
-        assert.match(footer,/Regiões de Atuação\s+Resende\s+Itatiaia, incluindo o distrito de Penedo\s+Quatis e Porto Real/);
+        assert.match(footer,/Regiões de Atuação\s+Atendimento em Resende, Itatiaia \(incluindo o distrito de Penedo\), Quatis e Porto Real\./);
         const shelves = await evaluate(`['.property-type-track','#testimonials-track','#how-track','#blog-track'].map(selector=>{
           const element=document.querySelector(selector);
           const css=getComputedStyle(element);
@@ -413,6 +413,12 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
             track.style.removeProperty('--how-padding-block');
           }
           const cta = [...document.querySelectorAll('.final-cta-actions a')];
+          const service = document.querySelector('.footer-service-area');
+          const lineCount = element => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return new Set([...range.getClientRects()].map(box=>box.top)).size;
+          };
           const next = document.querySelector('[aria-controls="how-track"][data-step="1"]');
           next.click();
           return {
@@ -422,6 +428,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
             answers:questions.map(button=>document.getElementById(button.getAttribute('aria-controls')).textContent),
             width:initialWidth, height:initialHeight, preview, baseline,
             expectedWidth:mobile?(track.clientWidth-10)/1.15:.7*(track.clientWidth-3*gap)/3.15,
+            footerLines:lineCount(service), ctaLines:cta.map(lineCount), ctaStyles:cta.map(link=>[getComputedStyle(link).fontFamily,getComputedStyle(link).lineHeight,getComputedStyle(link).fontSize,getComputedStyle(link).fontWeight]),
             cta:cta.map(link=>[rect(link).width,rect(link).height,rect(link).top,getComputedStyle(link).backgroundColor,
               getComputedStyle(link).color,getComputedStyle(link).fontSize,getComputedStyle(link).fontWeight,link.getAttribute('href'),
               link.dataset.ctaOrigin,link.dataset.contactOrigin]),
@@ -470,9 +477,15 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         }
         const [whatsapp,properties]=geometry.cta;
         assert.equal(whatsapp[0],properties[0]);
-        assert.ok(whatsapp[1]>=44 && properties[1]>=44);
+        assert.equal(whatsapp[1],properties[1]);
+        assert.ok(whatsapp[1]>=44 && whatsapp[1]<=48);
+        assert.deepEqual(geometry.ctaLines,[1,1]);
+        assert.deepEqual(geometry.ctaStyles[0],geometry.ctaStyles[1]);
+        assert.match(geometry.ctaStyles[0][0],/Plus Jakarta Sans/);
+        assert.deepEqual(geometry.ctaStyles[0].slice(1),['14px','14px','700']);
+        if (width>=768) assert.equal(geometry.footerLines,1);
         assert.equal(whatsapp[2]===properties[2],width>=600);
-        assert.deepEqual(properties.slice(3),['rgb(200, 109, 81)','rgb(255, 255, 255)','20px','700','#imoveis','cta_final',null]);
+        assert.deepEqual(properties.slice(3),['rgb(200, 109, 81)','rgb(0, 0, 0)','14px','700','#imoveis','cta_final',null]);
         assert.equal(whatsapp[9],'cta_final');
         assert.deepEqual(geometry.watermarks.map(item=>item.number),['1','2','3','4','5','6']);
         for(const item of geometry.watermarks) {
@@ -519,7 +532,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           await until(async () => (await howPosition()) > 0);
           await command('Emulation.setTouchEmulationEnabled',{enabled:false});
         }
-        t.diagnostic(width+'px: CTA '+properties[0].toFixed(1)+'px por botão, chevrons '+geometry.width.toFixed(1)+' × '+geometry.height.toFixed(1)+'px'+(width<768?', próximos '+(geometry.preview*100).toFixed(1)+'%, altura anterior '+geometry.baseline.height.toFixed(1)+'px':''));
+        t.diagnostic(width+'px: CTA '+properties[0].toFixed(1)+' × '+properties[1]+'px por botão, rodapé '+geometry.footerLines+' linha(s), chevrons '+geometry.width.toFixed(1)+' × '+geometry.height.toFixed(1)+'px'+(width<768?', próximos '+(geometry.preview*100).toFixed(1)+'%, altura anterior '+geometry.baseline.height.toFixed(1)+'px':''));
       }
       if (path === '/app/') {
         assert.equal(await evaluate("Boolean(document.querySelector('[data-crm-module=blog]')) && !window.YTIConsent"),true);
@@ -571,7 +584,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         })()`);
         assert.ok(layout.text && layout.fits,width+'px '+path);
         assert.doesNotMatch(layout.text,/Manejo|Campos Elíseos|Jardim Jalisco|Cidade Alegria|Boa Vista I e II|Mirante da (?:Serra|Colina)/);
-        if (path === '/') assert.match(layout.text,/Regiões de Atuação\s+Resende\s+Itatiaia, incluindo o distrito de Penedo\s+Quatis e Porto Real/);
+        if (path === '/') assert.match(layout.text,/Regiões de Atuação\s+Atendimento em Resende, Itatiaia \(incluindo o distrito de Penedo\), Quatis e Porto Real\./);
       }
     }
     t.diagnostic('Rodapés de home, imóvel SSR e blog do Wrangler local conferidos em 360, 768 e 1280 px.');

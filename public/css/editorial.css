@@ -76,6 +76,6 @@
   }
 }
 
-/* O texto em 20 px e negrito mantém contraste no tom Terracota oficial. */
+/* O texto preto mantém o contraste do CTA em Terracota no tamanho padrão. */
 #fale-com-a-ieda [data-cta-origin='cta_final'] {background-color:#c86d51}
 #fale-com-a-ieda [data-cta-origin='cta_final']:hover {background-color:#b55c41}
