@@ -411,11 +411,10 @@
 
             <!-- ==================== TAB 3: IMÓVEIS ==================== -->
             <main id="view-blog" class="hidden px-4 sm:px-6 lg:px-8 pt-3 pb-safe-nav max-w-7xl w-full mx-auto space-y-4">
-  <h2 class="font-heading font-extrabold text-2xl text-moss">Blog</h2>
-  <div class="flex flex-wrap gap-2">
+  <div class="bg-white p-3.5 rounded-2xl border border-sand-border shadow-card flex flex-wrap items-center justify-between gap-3">
     <label for="blog-status" class="self-center">Status</label>
-    <select title="Filtrar pelo status" id="blog-status" class="min-h-[44px] rounded-xl border border-sand-border px-3"><option value="">Todos</option><option value="rascunho">Rascunhos</option><option value="publicado">Publicados</option></select>
-    <button title="Gerenciar categorias" type="button" data-blog-categories class="min-h-[44px] px-4 rounded-xl bg-white border border-sand-border text-moss font-bold">Categorias</button>
+    <select title="Filtrar pelo status" id="blog-status" class="min-h-[44px] flex-1 rounded-xl bg-sand/70 border border-sand-border px-3 text-sm focus:outline-none focus:border-moss"><option value="">Todos</option><option value="rascunho">Rascunhos</option><option value="publicado">Publicados</option></select>
+    <button title="Gerenciar categorias" type="button" data-blog-categories class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white"><i data-lucide="tags" aria-hidden="true" class="inline-block w-4 h-4 mr-1"></i>Categorias</button>
   </div>
   <details class="bg-white rounded-2xl border border-sand-border p-4"><summary title="Gerenciar imagens órfãs" class="min-h-[44px] font-bold text-moss">Imagens órfãs</summary><div data-blog-orphans></div></details>
   <div data-blog-post-list class="space-y-3" aria-live="polite"></div>
@@ -804,34 +803,41 @@
     <script src="/app/meu-dia.js?v=4.13.0"></script>
     <script src="/app/hub.js?v=4.11.10"></script>
 <dialog id="blog-editor" class="crm-blog-dialog" aria-labelledby="blog-editor-title">
+<header class="flex justify-between items-center gap-2 mb-4"><h2 id="blog-editor-title" data-blog-editor-title class="font-heading text-xl font-bold text-moss">Novo artigo</h2><div class="flex gap-2"><button type="button" data-blog-edit aria-pressed="false" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white" title="Editar">Editar</button><button type="button" data-blog-dialog-close aria-label="Fechar" title="Fechar" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white"><i data-lucide="x" aria-hidden="true" class="w-4 h-4"></i></button></div></header>
 <form class="space-y-4">
-<h2 id="blog-editor-title" data-blog-editor-title class="font-heading text-xl font-bold text-moss">Novo artigo</h2>
-<label class="block">Título<input name="titulo" title="Título" required minlength="10" maxlength="90" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
-<label class="block">Resumo<textarea name="resumo" title="Resumo" maxlength="180" rows="2" class="block w-full rounded-xl border border-sand-border p-3"></textarea><span data-blog-summary-count aria-live="polite" class="text-xs"></span></label>
+<fieldset data-blog-fields class="min-w-0 space-y-4">
 <label class="block">Categoria<select name="categoria_id" title="Categoria" required class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></select></label>
-<label class="block">Status<select name="status" title="Status do artigo" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"><option value="rascunho">Rascunho</option><option value="publicado">Publicado</option></select></label>
-<label class="block min-h-[44px]"><input type="checkbox" name="destaque" title="Destacar artigo"> Destaque</label>
-<fieldset class="space-y-2 border border-sand-border rounded-xl p-3"><legend>Imagens</legend>
-<p data-upload-hint></p>
-<label class="block">Imagem<input name="image_file" title="Imagem" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
-<label class="block">Texto alternativo da imagem<input name="image_alt" title="Texto alternativo da imagem" maxlength="180" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
-<label class="block">Legenda opcional<input name="image_caption" title="Legenda opcional" maxlength="180" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
-<button type="button" title="Enviar imagem" data-blog-upload class="min-h-[44px] px-3 rounded-xl bg-moss text-white">Enviar imagem</button>
-<label class="block">Biblioteca<select name="library" title="Biblioteca de imagens" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></select></label>
-<label class="block">Capa<select name="capa_image_id" title="Capa do artigo" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></select></label>
-<label class="block">Texto alternativo da capa<input name="capa_alt" title="Texto alternativo da capa" maxlength="180" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label></fieldset>
-<div class="flex flex-wrap gap-2" data-blog-tools></div>
-<label class="block">Conteúdo Markdown<textarea name="corpo_md" title="Conteúdo Markdown" maxlength="100000" rows="10" class="block w-full rounded-xl border border-sand-border p-3"></textarea></label>
+<label class="block">Título do Artigo<input name="titulo" title="Título do Artigo" maxlength="90" required minlength="10" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
+<div class="flex flex-wrap items-end gap-2" data-blog-tools role="group" aria-label="Barra de ferramentas"></div>
+<label class="block">Artigo<textarea name="corpo_md" title="Artigo" maxlength="100000" rows="10" class="block w-full rounded-xl border border-sand-border p-3"></textarea></label>
+<label class="block">Resumo do Artigo<textarea name="resumo" title="Resumo do Artigo" maxlength="180" rows="2" class="block w-full rounded-xl border border-sand-border p-3"></textarea><span data-blog-summary-count aria-live="polite" class="text-xs"></span></label>
+<button type="button" data-blog-draft class="min-h-[44px] rounded-xl bg-terracotta px-4 font-heading font-bold text-white hover:bg-terracotta-hover" title="Salvar Rascunho">Salvar Rascunho</button>
+<div class="space-y-2"><p data-upload-hint></p><button type="button" data-blog-upload-open class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white" title="Carregar Imagens">Carregar Imagens</button></div>
+<fieldset class="min-w-0 space-y-2 border border-sand-border rounded-xl p-3"><legend>Imagem da Capa e Biblioteca</legend>
+<label class="block">Imagem da Capa<select name="capa_image_id" title="Imagem da Capa"  class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></select></label>
+<label class="block">Texto alternativo da capa<input name="capa_alt" title="Texto alternativo da capa" maxlength="180"  class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
+<ul class="space-y-2 break-words" data-blog-library></ul></fieldset>
+<label class="block">Associar imóvel<select name="property" title="Associar imóvel"  class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></select></label>
+<ul class="space-y-2" aria-label="Imóveis associados" data-blog-properties></ul>
+<label class="block">Título SEO<input name="seo_title" title="Título SEO" maxlength="90"  class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
+<label class="block">Texto SEO<input name="seo_description" title="Texto SEO" maxlength="180"  class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
+<label class="block min-h-[44px]"><input type="checkbox" name="destaque" title="Destaque"> Destaque</label>
+</fieldset>
 <h3 class="font-heading font-bold text-moss">Pré-visualização</h3><div data-blog-preview class="blog-prose border border-sand-border rounded-xl p-3"></div>
-<label class="block">Título SEO<input name="seo_title" title="Título SEO" maxlength="90" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
-<label class="block">Descrição SEO<input name="seo_description" title="Descrição SEO" maxlength="180" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
-<label class="block">Até três imóveis relacionados (YTI-####)<input name="imoveis_relacionados" title="Até três imóveis relacionados (YTI-####)" maxlength="35" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
-<div class="flex flex-wrap gap-2"><button title="Salvar artigo" type="submit" class="min-h-[44px] rounded-xl bg-moss text-white px-4 font-bold">Salvar artigo</button><button title="Fechar editor" type="button" data-blog-dialog-close class="min-h-[44px] rounded-xl border border-sand-border px-4">Fechar</button></div>
+<footer class="flex flex-wrap gap-2"><button type="submit" value="save" class="min-h-[44px] rounded-xl bg-terracotta px-4 font-heading font-bold text-white hover:bg-terracotta-hover" title="Salvar Artigo">Salvar Artigo</button><button type="submit" data-blog-publish value="publish" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white" title="Publicar">Publicar</button><button type="button" data-blog-dialog-close class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white" title="Fechar">Fechar</button></footer>
+</form></dialog>
+<dialog id="blog-upload-dialog" class="crm-blog-dialog" aria-labelledby="blog-upload-title">
+<header class="flex justify-between items-center gap-2 mb-4"><h2 id="blog-upload-title" class="font-heading text-xl font-bold text-moss">Carregar Imagens</h2><button type="button" data-blog-dialog-close aria-label="Fechar" title="Fechar" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white"><i data-lucide="x" aria-hidden="true" class="w-4 h-4"></i></button></header>
+<form class="space-y-4"><p data-upload-count aria-live="polite"></p>
+<label class="block">Arquivo de imagem<input name="image_file" title="Arquivo de imagem" required type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
+<label class="block">Nome Imagem<input name="image_alt" title="Nome Imagem" maxlength="180" required class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
+<label class="block">Legenda (opcional)<input name="image_caption" title="Legenda (opcional)" maxlength="180"  class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
+<div class="flex flex-wrap gap-2"><button type="submit" class="min-h-[44px] rounded-xl bg-terracotta px-4 font-heading font-bold text-white hover:bg-terracotta-hover" title="Enviar imagem">Enviar imagem</button><button type="button" data-blog-dialog-close class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white" title="Fechar">Fechar</button></div>
 </form></dialog>
 <dialog id="blog-categories-dialog" class="crm-blog-dialog" aria-labelledby="blog-categories-title">
 <h2 id="blog-categories-title" class="font-heading text-xl font-bold text-moss">Categorias</h2>
 <form class="space-y-2"><label class="block">Nova categoria<input name="nome" title="Nova categoria" required minlength="3" maxlength="40" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label><button title="Adicionar categoria" type="submit" class="min-h-[44px] bg-moss text-white rounded-xl px-4">Adicionar categoria</button></form>
 <div data-blog-category-list></div><button title="Fechar categorias" type="button" data-blog-dialog-close class="min-h-[44px] px-4 mt-3 rounded-xl border border-sand-border">Fechar</button></dialog>
-<script type="module" src="/js/crm-blog.js?v=4.13.0"></script>
+<script type="module" src="/js/crm-blog.js?v=4.13.0&amp;rev=2"></script>
 </body>
 </html>

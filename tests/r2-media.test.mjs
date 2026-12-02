@@ -258,6 +258,7 @@ const delivery = authenticated => media({env,params:{path:upload.item.url.split(
   'https://preview.example.test'+upload.item.url,{headers:authenticated ? authHeaders() : {}})});
 assert.equal((await delivery(false)).status,404);
 assert.match((await delivery(true)).headers.get('cache-control'),/private/);
+env.ASSETS = {fetch: async () => new Response(fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8'))};
 const {articlePage,listPage} = await import('../functions/_shared/blog-pages.js');
 const {onRequestGet: articles} = await import('../functions/api/artigos.js');
 const {onRequestGet: sitemap} = await import('../functions/sitemap.xml.js');

@@ -55,7 +55,7 @@
 }
 .how-watermark > span {font:800 90cqh/.9 'Plus Jakarta Sans',sans-serif}
 .how-copy {position:relative;z-index:10}
-.faq-sign {flex:none;font-size:1.25rem;font-weight:800}
+.faq-sign {color:#C86D51;flex:none;font-size:1.25rem;font-weight:800}
 .faq-sign::before {content:'+'}
 [data-faq][aria-expanded="true"] .faq-sign::before {content:'−'}
 @media(min-width:768px) {

@@ -1,5 +1,8 @@
 (() => {
   const send = (event, payload) => window.YTIAnalytics?.trackEditorial(event,payload);
+  if (!document.getElementById('blog')) {
+    window.toggleMobileMenu = () => document.getElementById('mobile-menu')?.classList.toggle('hidden');
+  }
   const article = document.querySelector('[data-blog-article]');
   if (article) send('blog_view',{slug:article.dataset.blogArticle,category:article.dataset.blogCategory});
   document.addEventListener('click',async event => {

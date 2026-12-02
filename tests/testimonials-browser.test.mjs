@@ -51,18 +51,19 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         object_key:'blog/1/12345678-1234-4234-a234-1234567890ab.webp',
         thumb_key:'blog/1/12345678-1234-4234-a234-1234567890ab-thumb.webp',
         corpo_html:'<h2>Compra planejada</h2><p>Texto sintético para leitura.</p>',
-        imoveis_relacionados:'[]',
+        imoveis_relacionados:'["YTI-0001","YTI-0002"]',
       }));
       const DB = {prepare(sql) {
         const get = args => sql.includes('FROM blog_posts p') ?
           (sql.includes('p.slug=?') ? blog.filter(item => item.slug === args[0]) : blog) :
-          sql.includes('FROM blog_categories') ? [{nome:'Compra',slug:'compra',artigos:articleCount}] : [];
+          sql.includes('FROM blog_categories') ? [{nome:'Compra',slug:'compra',artigos:articleCount}] :
+          sql.includes('FROM properties') ? [{id:1,slug:'casa-sintetica',title:'Casa sintética',neighborhood:'Centro',status:'Disponível',price:250000}] : [];
         const bind = (...args) => ({bind,all:async()=>({results:get(args)}),first:async()=>get(args)[0]});
         return bind();
       }};
       if (url.pathname === '/blog' || url.pathname.startsWith('/blog/')) {
         const handler = url.pathname === '/blog' ? listPage : articlePage;
-        const response = await handler({env:{DB,MEDIA_ENV:'preview'},request:new Request(url),
+        const response = await handler({env:{DB,MEDIA_ENV:'preview',ASSETS:{fetch:async () => new Response(markup)}},request:new Request(url),
           params:{slug:url.pathname.split('/').at(-1)}});
         res.statusCode = response.status;
         res.setHeader('Content-Type', types.html);
@@ -380,6 +381,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       if (path.startsWith('/?')) {
         const footer = await evaluate("document.querySelector('footer').textContent");
         assert.match(footer,/Regiões de Atuação\s+Atendimento em Resende, Itatiaia \(incluindo o distrito de Penedo\), Quatis e Porto Real\./);
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('.faq-sign'),'::before').color"),'rgb(200, 109, 81)');
         const shelves = await evaluate(`['.property-type-track','#testimonials-track','#how-track','#blog-track'].map(selector=>{
           const element=document.querySelector(selector);
           const css=getComputedStyle(element);
@@ -542,9 +544,36 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         await evaluate("document.getElementById('header-primary-cta').click()");
         await until(() => evaluate("document.getElementById('blog-editor').open"));
         assert.ok(await evaluate("document.getElementById('blog-editor').getBoundingClientRect().width <= innerWidth"));
+        const editor = await evaluate(
+          "[...document.querySelector('[data-blog-fields]').children].slice(0,6).map(el=>el.hasAttribute('data-blog-tools') ? 'tools' : (el.querySelector('[name]')?.name || el.textContent))"
+        );
+        assert.deepEqual(editor,['categoria_id','titulo','tools','corpo_md','resumo','Salvar Rascunho']);
+        const pasted = await evaluate(`(() => {
+          const fields = document.querySelector('#blog-editor form').elements;
+          fields.titulo.value = 'Título de teste';
+          fields.titulo.dispatchEvent(new Event('input',{bubbles:true}));
+          const data = new DataTransfer();
+          data.setData('text/html','<h2>Teste</h2><p><strong>negrito</strong> <em>itálico</em><img src="https://images.invalid/a.png"><a href="javascript:alert(1)">texto</a></p><table><tr><th>A</th></tr><tr><td>B</td></tr></table>');
+          fields.corpo_md.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));
+          const preview = document.querySelector('[data-blog-preview]');
+          return {seo:fields.seo_title.value, tags:[...preview.querySelectorAll('h2,strong,em,table')].map(el=>el.tagName), unsafe:!!preview.querySelector('img,a')};
+        })()`);
+        assert.deepEqual(pasted,{seo:'Título de teste',tags:['H2','STRONG','EM','TABLE'],unsafe:false});
+        assert.equal(await evaluate("[...document.querySelectorAll('[data-blog-tools] button')].every(el=>el.getAttribute('aria-label') && !el.textContent.trim() && el.querySelector('svg'))"),true);
+        assert.ok(await evaluate("document.querySelector('#blog-upload-dialog input[name=image_alt]').required"));
         await evaluate("document.getElementById('blog-editor').close()");
       } else {
         assert.equal(await evaluate("Boolean(document.querySelector('.cookie-banner:not([hidden])'))"),true);
+        if (path.startsWith('/blog')) {
+          assert.equal(await evaluate("document.querySelector('header [data-contact-origin=header]').classList.contains('bg-terracotta') && !!document.querySelector('footer .footer-service-area')"),true);
+        }
+        if (path === '/blog') assert.match(await evaluate("document.querySelector('main p').textContent"), /Que bom ter você aqui/);
+        if (path.startsWith('/blog/')) {
+          assert.equal(await evaluate("document.querySelector('article > p').textContent"),'Categoria do Artigo: Compra');
+          assert.ok(await evaluate("document.querySelector('[data-blog-share=whatsapp]').offsetHeight >= 44"));
+          assert.match(await evaluate("document.querySelector('article a[href^=\\\"/imoveis/\\\"]').textContent"), /YTI-0001 · Centro/);
+          assert.equal(await evaluate("[...document.querySelectorAll('section h2')].find(el=>el.textContent==='Leia também:')?.parentElement.classList.contains('bg-white')"),true);
+        }
         if (path.startsWith('/blog')) assert.match(await evaluate("document.querySelector('main h1').textContent"),path === '/blog' ? /^Blog$/ : /^Guia sintético/);
         assert.ok(await evaluate("[...document.querySelectorAll('.cookie-actions button')].filter(el=>el.getClientRects().length).every(el=>el.offsetHeight>=44)"));
       }
