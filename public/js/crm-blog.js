@@ -137,7 +137,7 @@ function preview() {
   editor.querySelector('[data-blog-reading]').textContent = Math.max(1, Math.ceil(words / 200)) + ' min de leitura';
   const container = editor.querySelector('[data-blog-preview]');
   const heading = document.createElement('h3');
-  heading.className = 'font-heading text-3xl font-extrabold text-moss';
+  heading.className = 'font-heading font-extrabold text-moss';
   heading.textContent = fields.titulo.value;
   const prose = document.createElement('div');
   prose.innerHTML = renderMarkdown(fields.corpo_md.value,new Map(images.map(image => [image.url,image])));

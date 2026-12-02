@@ -39,6 +39,9 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   } catch {
     t.diagnostic('Base 4.11.10 indisponível no histórico local.');
   }
+  const auditExp = process.env.YTI_CHECK_EXP_FOOTER === '1';
+  const exp = 'http://127.0.0.1:8788';
+  const crmBaseline = file => execFileSync('git',['show','2ada7c7:'+file],{encoding:'utf8'});
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://127.0.0.1');
@@ -69,7 +72,10 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         res.setHeader('Content-Type', types.html);
         res.end(await response.text());
       } else if (url.pathname === '/app/') {
-        const app = readFileSync(new URL('app/index.html',publicRoot),'utf8')
+        const previous = auditExp && url.searchParams.has('density-base');
+        const source = previous ? crmBaseline('public/app/index.html').replace(/\/app\/hub\.css\?[^" ]+/,'/density-base.css')
+          : readFileSync(new URL('app/index.html',publicRoot),'utf8');
+        const app = source
           .replace(/<script src="https:[^"]*cdn[.]tailwindcss[.]com[^"]*"><[/]script>/,
             '<link rel="stylesheet" href="/css/tailwind.min.css">');
         res.setHeader('Content-Type',types.html);
@@ -96,6 +102,14 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         });
         res.setHeader('Content-Type', types.html);
         res.end(await response.text());
+      } else if (auditExp && url.pathname === '/density-base.css') {
+        res.setHeader('Content-Type',types.css);
+        res.end(crmBaseline('public/app/hub.css'));
+      } else if (auditExp && ['/api/crm/meu-dia','/api/crm/analytics/overview'].includes(url.pathname)) {
+        const result = await fetch(exp + url.pathname + url.search);
+        res.statusCode = result.status;
+        res.setHeader('Content-Type','application/json');
+        res.end(await result.text());
       } else if (url.pathname.startsWith('/api/')) {
         res.setHeader('Content-Type', 'application/json');
         const category = {id:1,nome:'Compra',slug:'compra',artigos:1};
@@ -611,8 +625,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   await evaluate("document.querySelector('[data-cookie-refuse]').click()");
   assert.equal(await evaluate("!window.YTIConsent.allowsAnalytics() && !document.cookie.includes('_ga') && JSON.parse(localStorage.getItem('yti:cookie-preferences:v1')).analytics===false"),true);
 
-  if (process.env.YTI_CHECK_EXP_FOOTER === '1') {
-    const exp = 'http://127.0.0.1:8788';
+  if (auditExp) {
     const {items:published} = await (await fetch(exp+'/api/artigos')).json();
     assert.ok(published.length,'O Wrangler local precisa de ao menos um artigo sintético publicado.');
     const articlePath = '/blog/' + published[0].slug;
@@ -642,6 +655,46 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         assert.doesNotMatch(layout.text,/Manejo|Campos Elíseos|Jardim Jalisco|Cidade Alegria|Boa Vista I e II|Mirante da (?:Serra|Colina)/);
         if (path === '/') assert.match(layout.text,/Regiões de Atuação\s+Atendimento em Resende, Itatiaia \(incluindo o distrito de Penedo\), Quatis e Porto Real\./);
       }
+    }
+    const selectors = {
+      Funil:['#crm-greeting','#funnel-tabs-container h3','#view-funil [data-cat=Todas] span','#funnel-search','#mode-tabs-btn'],
+      CRC:['#view-crc h3','#view-crc h3','#crc-modal label','#crc-search','#view-crc [data-crc=Todos]'],
+      MeuDia:['#meu-dia-focus','.meu-dia-card h2','#meu-dia-sheet label','#meu-dia-sheet select','.meu-dia-lock'],
+      Blog:['#view-blog > section h2','#view-blog h3','#blog-editor label','#blog-editor input[name=titulo]','[data-blog-new]'],
+      Inteligencia:['#crm-report-title','.crm-week-summary h2','label[for=crm-report-period]','#crm-report-period','#crm-report-refresh'],
+    };
+    async function measure(url, width, candidate) {
+      await command('Page.navigate',{url});
+      await until(() => evaluate('document.readyState === "complete" && location.href === ' + JSON.stringify(url)));
+      for (const tab of ['dia','funil','crc','blog','inteligencia']) {
+        await evaluate('document.querySelector(' + JSON.stringify('[data-crm-module='+tab+']') + ').click()');
+        if (tab === 'blog') await until(() => evaluate("!document.getElementById('blog-editor').hidden"));
+        if (tab === 'inteligencia') await until(() => evaluate("!!document.querySelector('.crm-week-summary h2')"));
+        if (candidate && ['dia','blog','inteligencia'].includes(tab)) {
+          const id = tab === 'inteligencia' ? 'analytics' : tab;
+          assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'),tab+' '+width+'px');
+          assert.ok(await evaluate(`[...document.querySelectorAll('#view-${id} button')].filter(el=>el.getClientRects().length).every(el=>el.offsetWidth>=44 && el.offsetHeight>=44)`),tab+' alvos a '+width+'px');
+        }
+      }
+      return evaluate(`Object.fromEntries(Object.entries(${JSON.stringify(selectors)}).map(([key,rows])=>[key,rows.map(selector=>{
+        const el=document.querySelector(selector); return el ? parseFloat(getComputedStyle(el).fontSize) : null;
+      })]))`);
+    }
+    for (const width of [360,390,430,1280]) {
+      await viewport(width);
+      const before = await measure(origin+'/app/?density-base',width,false);
+      const after = await measure(exp+'/app/',width,true);
+      const heading = width < 640 ? 16 : 18;
+      const card = width < 640 ? 14 : 16;
+      const field = width < 640 ? 12 : 14;
+      assert.deepEqual(after.Blog,[heading,card,field,field,12]);
+      assert.deepEqual(after.Inteligencia,[heading,card,field,field,12]);
+      assert.equal(after.MeuDia[0],heading);
+      assert.equal(after.MeuDia[1],card);
+      assert.equal(after.MeuDia[4],12);
+      assert.equal(after.Funil[3],field);
+      assert.equal(after.CRC[3],field);
+      t.diagnostic('Escala CRM '+width+'px '+JSON.stringify({before,after}));
     }
     t.diagnostic('Wrangler local: home, imóvel SSR, listagem, artigo e workspace do Blog conferidos em 360, 768 e 1280 px.');
   }

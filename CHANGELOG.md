@@ -5,6 +5,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.1] — 2026-12-02
+
+- Meu dia, Blog e Inteligência Web agora seguem a escala compacta de títulos, controles, formulários e tabelas do CRM. Os cartões usam espaçamento uniforme e os controles preservam a área de toque de 44 px. Sem migrations.
+
 ## [4.13.0] — 2026-12-01
 
 - Layout do protótipo aplicado à listagem, ao artigo público e ao workspace de Blog do CRM, com abas, contadores, tabela responsiva e editor com validação e prévia ao vivo.

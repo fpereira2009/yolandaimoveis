@@ -535,3 +535,11 @@ test('0013 é incremental e o painel preserva D1, isolamento e cache de GA4',asy
   assert.equal(refreshed.ga4Status,'ok');
   assert.ok(urls.length>callsBeforeMiss);
 });
+
+test('Meu dia, Blog e Inteligência Web usam a escala compacta e reservam 44 px aos controles',()=>{
+  const app=read('public/app/index.html');
+  const css=read('public/app/hub.css');
+  assert.match(app,/text-base sm:text-lg mt-2">Gestão do Blog/);
+  assert.match(css,/#view-dia,#view-blog,#view-analytics[^\n]+\{\s*--crm-section-title:1rem;\s*--crm-card-title:\.875rem;\s*--crm-field-text:\.75rem;/);
+  assert.match(css,/#view-dia,#view-blog,#view-analytics[^\n]+:is\(button,summary\)\s*\{\s*min-width:44px;\s*min-height:44px;/);
+});
