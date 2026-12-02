@@ -378,6 +378,8 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       await until(() => evaluate('document.readyState === "complete" && location.pathname + location.search === ' + JSON.stringify(path)));
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,width+'px '+path);
       if (path.startsWith('/?')) {
+        const footer = await evaluate("document.querySelector('footer').textContent");
+        assert.match(footer,/Regiões de Atuação\s+Resende\s+Itatiaia, incluindo o distrito de Penedo\s+Quatis e Porto Real/);
         const shelves = await evaluate(`['.property-type-track','#testimonials-track','#how-track','#blog-track'].map(selector=>{
           const element=document.querySelector(selector);
           const css=getComputedStyle(element);
@@ -553,6 +555,27 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   assert.equal(await evaluate("document.querySelector('.cookie-dialog').open"),true);
   await evaluate("document.querySelector('[data-cookie-refuse]').click()");
   assert.equal(await evaluate("!window.YTIConsent.allowsAnalytics() && !document.cookie.includes('_ga') && JSON.parse(localStorage.getItem('yti:cookie-preferences:v1')).analytics===false"),true);
+
+  if (process.env.YTI_CHECK_EXP_FOOTER === '1') {
+    const exp = 'http://127.0.0.1:8788';
+    const sitemap = await (await fetch(exp+'/sitemap.xml')).text();
+    const propertyPath = new URL(sitemap.match(/<loc>([^<]+\/imoveis\/[^<]+)<\/loc>/)[1]).pathname;
+    for (const width of [360,768,1280]) {
+      await viewport(width);
+      for (const path of ['/',propertyPath,'/blog']) {
+        await command('Page.navigate',{url:exp+path});
+        await until(() => evaluate('document.readyState === "complete" && location.href === ' + JSON.stringify(exp+path)));
+        const layout = await evaluate(`(() => {
+          const footer=document.querySelector('footer');
+          return {text:footer?.textContent, fits:document.documentElement.scrollWidth<=innerWidth};
+        })()`);
+        assert.ok(layout.text && layout.fits,width+'px '+path);
+        assert.doesNotMatch(layout.text,/Manejo|Campos Elíseos|Jardim Jalisco|Cidade Alegria|Boa Vista I e II|Mirante da (?:Serra|Colina)/);
+        if (path === '/') assert.match(layout.text,/Regiões de Atuação\s+Resende\s+Itatiaia, incluindo o distrito de Penedo\s+Quatis e Porto Real/);
+      }
+    }
+    t.diagnostic('Rodapés de home, imóvel SSR e blog do Wrangler local conferidos em 360, 768 e 1280 px.');
+  }
   t.diagnostic('390 px, recursos externos bloqueados, sem throttling. Base e candidato: ' + JSON.stringify(metrics));
   assert.ok(metrics[1].every(sample => sample.cls === 0 && sample.lcp <= 2500));
 });
