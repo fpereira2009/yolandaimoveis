@@ -1,4 +1,4 @@
-/* Yolanda Vitrine 4.7.2 — 16 ícones SVG leves, sem dependência externa.
+/* Yolanda Vitrine 4.7.2 — Ícones SVG leves, sem dependência externa.
  * Compatibilidade restrita: window.lucide.createIcons() usado na homepage/vitrine.
  * Formas baseadas nos ícones Lucide (licença MIT, ver LICENSE-LUCIDE.txt).
  * NÃO substituir a biblioteca do CRM (/app), que usa outros ícones.
@@ -7,6 +7,7 @@
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
   const icons = Object.freeze({
+    'link': [['path', {d: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7m2.3 5.9a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7'}]],
     'lock': [['rect', {width: 18, height: 11, x: 3, y: 11, rx: 2}], ['path', {d: 'M7 11V7a5 5 0 0 1 10 0v4'}]],
     'message-circle': [['path', {d: 'M7.9 20A9 9 0 1 1 20 16.2l.5 4.3-4.3-.5A9 9 0 0 1 7.9 20Z'}]],
     'menu': [['path', {d: 'M4 6h16M4 12h16M4 18h16'}]],

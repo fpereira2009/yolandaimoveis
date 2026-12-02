@@ -98,7 +98,10 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         res.end(await response.text());
       } else if (url.pathname.startsWith('/api/')) {
         res.setHeader('Content-Type', 'application/json');
-        res.end('{"items":[]}');
+        const category = {id:1,nome:'Compra',slug:'compra',artigos:1};
+        const fixtures = {'/api/blog-categories':[category],'/api/blog-posts':[{...blog[0],id:1,categoria_id:1,status:'publicado'}],
+          '/api/clients':[{id:1,depoimento_autorizado:1}]};
+        res.end(JSON.stringify({items:fixtures[url.pathname] || []}));
       } else {
         const file = new URL('.' + url.pathname, publicRoot);
         assert.ok(file.href.startsWith(publicRoot.href));
@@ -540,14 +543,17 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         assert.equal(await evaluate("Boolean(document.querySelector('[data-crm-module=blog]')) && !window.YTIConsent"),true);
         await evaluate("document.querySelector('[data-crm-module=blog]').click()");
         assert.equal(await evaluate("!document.getElementById('view-blog').classList.contains('hidden')"),true);
-        assert.ok(await evaluate("document.getElementById('header-primary-cta').offsetHeight>=44"));
-        await evaluate("document.getElementById('header-primary-cta').click()");
-        await until(() => evaluate("document.getElementById('blog-editor').open"));
+        await until(() => evaluate("!document.getElementById('blog-editor').hidden"));
+        assert.match(await evaluate("document.querySelector('#view-blog h2').textContent"), /Gestão do Blog/);
+        assert.ok(await evaluate("document.querySelector('[data-blog-new]').offsetHeight >= 44"));
+        assert.equal(await evaluate("document.querySelector('[data-blog-total]').textContent + document.querySelector('[data-blog-testimonials]').textContent"),'11');
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('.crm-blog-table tbody tr')).display"),width < 768 ? 'block' : 'table-row');
+        await evaluate("document.querySelector('[data-blog-tab=categories]').click()");
+        assert.equal(await evaluate("!document.getElementById('blog-categories-dialog').hidden && [...document.querySelectorAll('[data-blog-category-list] button')].find(el=>el.textContent==='Excluir').disabled"),true);
+        await evaluate("document.querySelector('[data-blog-tab=articles]').click()");
         assert.ok(await evaluate("document.getElementById('blog-editor').getBoundingClientRect().width <= innerWidth"));
-        const editor = await evaluate(
-          "[...document.querySelector('[data-blog-fields]').children].slice(0,6).map(el=>el.hasAttribute('data-blog-tools') ? 'tools' : (el.querySelector('[name]')?.name || el.textContent))"
-        );
-        assert.deepEqual(editor,['categoria_id','titulo','tools','corpo_md','resumo','Salvar Rascunho']);
+        await evaluate("document.querySelector('[data-blog-publish]').click()");
+        await until(() => evaluate("!document.querySelector('[data-blog-errors]').hidden"));
         const pasted = await evaluate(`(() => {
           const fields = document.querySelector('#blog-editor form').elements;
           fields.titulo.value = 'Título de teste';
@@ -561,20 +567,27 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         assert.deepEqual(pasted,{seo:'Título de teste',tags:['H2','STRONG','EM','TABLE'],unsafe:false});
         assert.equal(await evaluate("[...document.querySelectorAll('[data-blog-tools] button')].every(el=>el.getAttribute('aria-label') && !el.textContent.trim() && el.querySelector('svg'))"),true);
         assert.ok(await evaluate("document.querySelector('#blog-upload-dialog input[name=image_alt]').required"));
-        await evaluate("document.getElementById('blog-editor').close()");
+        assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
       } else {
         assert.equal(await evaluate("Boolean(document.querySelector('.cookie-banner:not([hidden])'))"),true);
         if (path.startsWith('/blog')) {
           assert.equal(await evaluate("document.querySelector('header [data-contact-origin=header]').classList.contains('bg-terracotta') && !!document.querySelector('footer .footer-service-area')"),true);
         }
-        if (path === '/blog') assert.match(await evaluate("document.querySelector('main p').textContent"), /Que bom ter você aqui/);
-        if (path.startsWith('/blog/')) {
-          assert.equal(await evaluate("document.querySelector('article > p').textContent"),'Categoria do Artigo: Compra');
-          assert.ok(await evaluate("document.querySelector('[data-blog-share=whatsapp]').offsetHeight >= 44"));
-          assert.match(await evaluate("document.querySelector('article a[href^=\\\"/imoveis/\\\"]').textContent"), /YTI-0001 · Centro/);
-          assert.equal(await evaluate("[...document.querySelectorAll('section h2')].find(el=>el.textContent==='Leia também:')?.parentElement.classList.contains('bg-white')"),true);
+        if (path === '/blog') {
+          assert.match(await evaluate("document.querySelector('main h1').textContent"), /Guias e orientações imobiliárias/);
+          assert.equal(await evaluate("document.querySelector('main nav [aria-current=page]').textContent"),'Todas');
+          assert.equal(await evaluate("getComputedStyle(document.querySelector('main ul')).gridTemplateColumns.split(' ').length"), width < 768 ? 1 : width < 1024 ? 2 : 3);
+          assert.ok(await evaluate("document.querySelector('#public-header') && document.querySelector('#public-footer') && document.querySelector('[data-contact-origin=floating_button]') ? true : false"));
         }
-        if (path.startsWith('/blog')) assert.match(await evaluate("document.querySelector('main h1').textContent"),path === '/blog' ? /^Blog$/ : /^Guia sintético/);
+        if (path.startsWith('/blog/')) {
+          assert.equal(await evaluate("document.querySelector('article nav [aria-current=page]').textContent"),'Compra');
+          assert.equal(await evaluate("getComputedStyle(document.querySelector('article figure')).aspectRatio"),'16 / 9');
+          assert.equal(await evaluate("getComputedStyle(document.querySelector('.prose-yolanda')).fontSize"),'16px');
+          assert.ok(await evaluate("document.querySelector('[data-blog-share=whatsapp]').offsetHeight >= 44 && !!document.querySelector('[data-blog-share=copy_link] svg')"));
+          assert.equal(await evaluate("document.querySelector('[data-blog-cta]').textContent"),'Conversar sobre este tema');
+          assert.ok(await evaluate("!!document.querySelector('main a[href^=\\\"/imoveis/\\\"]')"));
+          assert.ok(await evaluate("[...document.querySelectorAll('section h2')].some(el=>el.textContent==='Leia também')"));
+        }
         assert.ok(await evaluate("[...document.querySelectorAll('.cookie-actions button')].filter(el=>el.getClientRects().length).every(el=>el.offsetHeight>=44)"));
       }
     }
@@ -600,13 +613,27 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
 
   if (process.env.YTI_CHECK_EXP_FOOTER === '1') {
     const exp = 'http://127.0.0.1:8788';
+    const {items:published} = await (await fetch(exp+'/api/artigos')).json();
+    assert.ok(published.length,'O Wrangler local precisa de ao menos um artigo sintético publicado.');
+    const articlePath = '/blog/' + published[0].slug;
     const sitemap = await (await fetch(exp+'/sitemap.xml')).text();
     const propertyPath = new URL(sitemap.match(/<loc>([^<]+\/imoveis\/[^<]+)<\/loc>/)[1]).pathname;
     for (const width of [360,768,1280]) {
       await viewport(width);
-      for (const path of ['/',propertyPath,'/blog']) {
+      for (const path of ['/',propertyPath,'/blog',articlePath,'/app/']) {
         await command('Page.navigate',{url:exp+path});
         await until(() => evaluate('document.readyState === "complete" && location.href === ' + JSON.stringify(exp+path)));
+        if (path === '/app/') {
+          await until(() => evaluate("typeof window.loadCrmBlog === 'function'"));
+          await evaluate("document.querySelector('[data-crm-module=blog]').click()");
+          await until(() => evaluate("!document.getElementById('blog-editor').hidden && document.querySelector('[data-blog-post-list] tr') !== null"));
+          assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth && document.querySelector('[data-blog-new]').offsetHeight >= 44"));
+          await evaluate("document.querySelector('[data-blog-tab=categories]').click()");
+          assert.ok(await evaluate("!document.getElementById('blog-categories-dialog').hidden && document.querySelector('[data-blog-category-list] input') !== null"));
+          continue;
+        }
+        if (path === '/blog') assert.equal(await evaluate("getComputedStyle(document.querySelector('main ul')).gridTemplateColumns.split(' ').length"),width < 768 ? 1 : width < 1024 ? 2 : 3);
+        if (path === articlePath) assert.ok(await evaluate("!!document.querySelector('.prose-yolanda') && !!document.querySelector('[data-blog-share=copy_link]') && !!document.querySelector('[data-blog-cta]')"));
         const layout = await evaluate(`(() => {
           const footer=document.querySelector('footer');
           return {text:footer?.textContent, fits:document.documentElement.scrollWidth<=innerWidth};
@@ -616,7 +643,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         if (path === '/') assert.match(layout.text,/Regiões de Atuação\s+Atendimento em Resende, Itatiaia \(incluindo o distrito de Penedo\), Quatis e Porto Real\./);
       }
     }
-    t.diagnostic('Rodapés de home, imóvel SSR e blog do Wrangler local conferidos em 360, 768 e 1280 px.');
+    t.diagnostic('Wrangler local: home, imóvel SSR, listagem, artigo e workspace do Blog conferidos em 360, 768 e 1280 px.');
   }
   t.diagnostic('390 px, recursos externos bloqueados, sem throttling. Base e candidato: ' + JSON.stringify(metrics));
   assert.ok(metrics[1].every(sample => sample.cls === 0 && sample.lcp <= 2500));

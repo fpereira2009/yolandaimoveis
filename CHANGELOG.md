@@ -7,6 +7,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [4.13.0] — 2026-12-01
 
+- Layout do protótipo aplicado à listagem, ao artigo público e ao workspace de Blog do CRM, com abas, contadores, tabela responsiva e editor com validação e prévia ao vivo.
+
 - FAQ com sinais de abertura e fechamento em Terracota. Páginas do blog com navegação e rodapé da vitrine, saudação da Iêda, compartilhamento no topo e imóveis relacionados com ficha direta.
 - Editor de artigos do CRM com colagem formatada, ações separadas de rascunho e publicação, diálogo de upload, biblioteca, associação de imóveis e preenchimento automático dos campos SEO.
 - O rodapé lista apenas as cidades da região de atuação, em uma frase, com Penedo identificado como distrito de Itatiaia.

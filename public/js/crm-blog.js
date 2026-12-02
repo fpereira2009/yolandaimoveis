@@ -6,6 +6,7 @@ const view = document.getElementById('view-blog');
 const editor = document.getElementById('blog-editor');
 const form = editor.querySelector('form');
 const fields = form.elements;
+const articlesPanel = document.getElementById('blog-articles-panel');
 const categoriesDialog = document.getElementById('blog-categories-dialog');
 const upload = document.getElementById('blog-upload-dialog');
 const uploadForm = upload.querySelector('form');
@@ -14,7 +15,7 @@ const seoFields = {seo_title:'titulo', seo_description:'resumo'};
 const editToggle = editor.querySelector('[data-blog-edit]');
 function editing(enabled) {
   editor.querySelector('[data-blog-fields]').disabled = !enabled;
-  form.querySelectorAll('button[type=submit]').forEach(control => {control.disabled = !enabled;});
+  form.querySelectorAll('button[type=submit], [data-blog-draft]').forEach(control => {control.disabled = !enabled;});
   editToggle.setAttribute('aria-pressed',String(enabled));
 }
 editToggle.addEventListener('click', () => {
@@ -26,7 +27,7 @@ function updateStatus() {
   const canUpload = id && status === 'rascunho';
   editor.querySelector('[data-blog-upload-open]').disabled = !canUpload;
   editor.querySelector('[data-upload-hint]').textContent = canUpload ? '' : 'Salve como rascunho antes de enviar imagens.';
-  editor.querySelector('[data-blog-publish]').textContent = status === 'publicado' ? 'Despublicar' : 'Publicar';
+  editor.querySelector('[data-blog-publish]').textContent = status === 'publicado' ? 'Despublicar' : 'Validar e Publicar no Site';
 }
 function renderAssociations() {
   const name = property => [property.code, property.title, property.neighborhood].filter(Boolean).join(' · ');
@@ -75,21 +76,20 @@ function renderList() {
   const filter = view.querySelector('#blog-status').value;
   const rows = posts.filter(post => !filter || filter === post.status);
   list.replaceChildren();
-  if (!rows.length) list.textContent = 'Nenhum artigo encontrado.';
+  view.querySelector('[data-blog-empty]').hidden = Boolean(rows.length);
   rows.forEach(post => {
-    const row = document.createElement('article');
-    row.className = 'bg-white rounded-2xl border border-sand-border shadow-card p-4 space-y-2';
+    const row = document.createElement('tr');
     const title = document.createElement('h3');
     title.className = 'font-heading font-bold text-moss break-words';
     title.textContent = post.titulo;
-    const meta = document.createElement('p');
-    meta.className = 'flex flex-wrap gap-2 text-xs';
-    for (const text of [post.categoria, post.status === 'publicado' ? 'Publicado' : 'Rascunho']) {
-      const pill = document.createElement('span');
-      pill.className = 'rounded-lg bg-sand border border-sand-border px-2 py-1 font-semibold text-moss';
-      pill.textContent = text;
-      meta.append(pill);
-    }
+    const slug = document.createElement(post.status === 'publicado' ? 'a' : 'span');
+    slug.textContent = '/blog/' + post.slug;
+    slug.className = 'text-xs block break-all';
+    if (slug.tagName === 'A') {slug.href = '/blog/' + post.slug; slug.classList.add('underline');}
+    const badge = document.createElement('span');
+    badge.className = 'rounded-full px-2 py-1 text-xs font-heading font-bold ' +
+      (post.status === 'publicado' ? 'bg-moss-soft text-moss' : 'bg-amber-100 text-amber-900');
+    badge.textContent = post.status === 'publicado' ? 'Publicado' : 'Rascunho';
     const actions = document.createElement('div');
     actions.className = 'flex flex-wrap gap-2';
     const publishing = post.status !== 'publicado';
@@ -102,7 +102,15 @@ function renderList() {
         await api('/blog-posts/' + post.id,{method:'DELETE'});
         await load();
       })));
-    row.append(title,meta,actions);
+    const date = post.publicado_em ? post.publicado_em.slice(0,10).split('-').reverse().join('/') : 'Sem publicação';
+    const cells = [['Título / Slug',title,slug],['Categoria',post.categoria],['Status',badge],
+      ['Data / Leitura',date + ' · ' + post.tempo_leitura_min + ' min'],['Ações',actions]];
+    for (const [label,...content] of cells) {
+      const cell = document.createElement('td');
+      cell.dataset.label = label;
+      cell.append(...content);
+      row.append(cell);
+    }
     list.append(row);
   });
 }
@@ -110,10 +118,23 @@ async function load() {
   const [articles, groups] = await Promise.all([api('/blog-posts'),api('/blog-categories')]);
   posts = articles.items;
   categories = groups.items;
+  view.querySelector('[data-blog-total]').textContent = posts.filter(post => post.status === 'publicado').length;
   renderList();
 }
+function setTab(tab) {
+  articlesPanel.hidden = tab !== 'articles';
+  categoriesDialog.hidden = tab !== 'categories';
+  view.querySelectorAll('[data-blog-tab]').forEach(control =>
+    control.setAttribute('aria-pressed',String(control.dataset.blogTab === tab)));
+  if (tab === 'categories') renderCategories();
+}
 function preview() {
-  editor.querySelector('[data-blog-summary-count]').textContent = [...fields.resumo.value].length + ' / 180';
+  editor.querySelector('[data-blog-title-count]').textContent = [...fields.titulo.value].length + '/90';
+  editor.querySelector('[data-blog-summary-count]').textContent = [...fields.resumo.value].length + '/180';
+  const markdown = fields.corpo_md.value.trim();
+  editor.querySelector('[data-blog-body-count]').textContent = [...markdown].length + ' caracteres';
+  const words = markdown.split(/\s+/).filter(Boolean).length;
+  editor.querySelector('[data-blog-reading]').textContent = Math.max(1, Math.ceil(words / 200)) + ' min de leitura';
   const container = editor.querySelector('[data-blog-preview]');
   const heading = document.createElement('h3');
   heading.className = 'font-heading text-3xl font-extrabold text-moss';
@@ -121,7 +142,13 @@ function preview() {
   const prose = document.createElement('div');
   prose.innerHTML = renderMarkdown(fields.corpo_md.value,new Map(images.map(image => [image.url,image])));
   const cover = images.find(image => image.id === Number(fields.capa_image_id.value));
-  container.replaceChildren(heading);
+  const badge = document.createElement('p');
+  badge.className = 'font-heading text-xs font-bold uppercase tracking-widest mt-3';
+  badge.style.color = '#C86D51';
+  badge.textContent = categories.find(group => String(group.id) === fields.categoria_id.value)?.nome || '';
+  const summary = document.createElement('p');
+  summary.textContent = fields.resumo.value;
+  container.replaceChildren();
   if (cover) {
     const image = document.createElement('img');
     image.src = cover.url;
@@ -129,7 +156,7 @@ function preview() {
     image.className = 'w-full rounded-2xl';
     container.append(image);
   }
-  container.append(prose);
+  container.append(badge,heading,summary,prose);
 }
 function gallery(cover) {
   fields.capa_image_id.replaceChildren(option('', 'Selecione a capa'), ...images.map(image => option(image.id,image.alt)));
@@ -148,7 +175,7 @@ function gallery(cover) {
   upload.querySelector('[data-upload-count]').textContent = 'Imagens carregadas: ' + images.length + ' de 20';
   uploadForm.querySelector('button[type=submit]').disabled = images.length >= 20;
 }
-async function open(postId) {
+async function open(postId, show = true) {
   if (!categories.length) await load();
   form.reset();
   id = postId;
@@ -169,11 +196,17 @@ async function open(postId) {
   related = JSON.parse(post.imoveis_relacionados ?? '[]');
   renderAssociations();
   gallery(post.capa_image_id);
-  editing(!id);
+  editing(true);
   updateStatus();
   editor.querySelector('[data-blog-editor-title]').textContent = id ? 'Editar artigo' : 'Novo artigo';
   preview();
-  if (!editor.open) editor.showModal();
+  validationErrors([]);
+  setTab('articles');
+  editor.hidden = false;
+  if (show) {
+    editor.scrollIntoView({block:'start'});
+    (id ? editToggle : fields.titulo).focus({preventScroll:true});
+  }
 }
 const wrap = (before, after = '', fallback = 'Texto') => {
   const field = fields.corpo_md;
@@ -238,12 +271,35 @@ form.addEventListener('input',event => {
   preview();
 });
 let saving = false;
+function validationErrors(messages) {
+  const panel = editor.querySelector('[data-blog-errors]');
+  panel.hidden = !messages.length;
+  const list = document.createElement('ul');
+  for (const message of messages) {
+    const item = document.createElement('li');
+    item.textContent = message;
+    list.append(item);
+  }
+  panel.replaceChildren(list);
+}
 async function saveArticle(mode) {
-  if (!form.reportValidity() || saving || editToggle.getAttribute('aria-pressed') === 'false') return;
+  if (saving || editToggle.getAttribute('aria-pressed') === 'false') return;
   saving = true;
   try {
     const next = mode === 'draft' || (mode === 'publish' && status === 'publicado') ? 'rascunho'
       : mode === 'publish' ? 'publicado' : status;
+    const messages = [];
+    const titleLength = [...fields.titulo.value.trim()].length;
+    if (titleLength < 10 || titleLength > 90) messages.push('Informe um título com 10 a 90 caracteres.');
+    if (!fields.categoria_id.value) messages.push('Selecione uma categoria.');
+    if (related.some(code => !properties.some(property => property.code === code))) messages.push('Remova os códigos de imóveis que já não estão cadastrados.');
+    if (next === 'publicado') {
+      if (!fields.resumo.value.trim()) messages.push('Preencha o resumo.');
+      if (!fields.capa_image_id.value || !fields.capa_alt.value.trim()) messages.push('Selecione a capa e informe o texto alternativo.');
+      if ([...fields.corpo_md.value.trim()].length < 300) messages.push('Escreva ao menos 300 caracteres no corpo do artigo.');
+    }
+    validationErrors(messages);
+    if (messages.length) return;
     const body = Object.fromEntries(['titulo','resumo','corpo_md','capa_alt','seo_title','seo_description'].map(key => [key, fields[key].value]));
     Object.assign(body,{categoria_id:Number(fields.categoria_id.value),capa_image_id:Number(fields.capa_image_id.value) || null,
       destaque:fields.destaque.checked,imoveis_relacionados:related, status:next});
@@ -251,7 +307,7 @@ async function saveArticle(mode) {
     id = saved.id;
     status = saved.status;
     updateStatus();
-    if (mode !== 'draft') editor.close();
+    editor.querySelector('[data-blog-editor-title]').textContent = 'Editar artigo';
     await load();
     showToast(mode === 'draft' ? 'Rascunho salvo.' : 'Artigo salvo.');
   } finally { saving = false; }
@@ -298,32 +354,31 @@ function renderCategories() {
   wrapper.replaceChildren();
   categories.forEach(category => {
     const row = document.createElement('div');
-    row.className = 'border-b border-sand-border py-3 space-y-2';
+    row.className = 'border-b border-sand-border py-3 grid grid-cols-1 md:grid-cols-4 items-center gap-3';
     const name = document.createElement('input');
     name.value = category.nome;
     name.title = 'Nome da categoria';
     name.setAttribute('aria-label',name.title);
     name.className = 'min-h-[44px] border border-sand-border rounded-xl px-3 w-full';
-    const move = document.createElement('select');
-    move.title = 'Mover artigos para outra categoria';
-    move.setAttribute('aria-label',move.title);
-    move.className = name.className;
-    move.append(option('', 'Mover artigos para…'),...categories.filter(item => item.id !== category.id).map(item => option(item.id,item.nome)));
+    const slug = document.createElement('p');
+    slug.textContent = 'Slug (Fixo): ' + category.slug;
     const count = document.createElement('p');
-    count.textContent = category.artigos + ' artigo(s)';
+    count.textContent = 'Artigos Vinculados: ' + category.artigos;
     const actions = document.createElement('div');
     actions.className = 'flex flex-wrap gap-2';
     const refresh = async () => {await load();renderCategories();};
+    const remove = button('Excluir',safely(async () => {
+      if (!confirm('Excluir esta categoria?')) return;
+      await api('/blog-categories/' + category.id,{method:'DELETE'});
+      await refresh();
+    }));
+    remove.disabled = category.artigos > 0 || categories.length === 1;
+    remove.classList.add('disabled:cursor-not-allowed','disabled:opacity-50');
     actions.append(button('Salvar nome',safely(async () => {
       await api('/blog-categories/' + category.id,{method:'PATCH',body:{nome:name.value}});
       await refresh();
-    })),button('Excluir categoria',safely(async () => {
-      if (!confirm('Excluir esta categoria?')) return;
-      await api('/blog-categories/' + category.id + (move.value ? '?mover_para=' + move.value : ''),{method:'DELETE'});
-      await refresh();
-    })));
-    row.append(name,count);
-    if (category.artigos) row.append(move);
+    })),remove);
+    row.append(name,slug,count);
     row.append(actions);
     wrapper.append(row);
   });
@@ -357,9 +412,25 @@ view.querySelector('[data-blog-orphans]').closest('details').addEventListener('t
   }
 }));
 view.querySelector('#blog-status').addEventListener('change',renderList);
-view.querySelector('[data-blog-categories]').addEventListener('click',safely(async () => {
-  await load();renderCategories();categoriesDialog.showModal();
+view.querySelectorAll('[data-blog-tab]').forEach(control =>
+  control.addEventListener('click',() => setTab(control.dataset.blogTab)));
+view.querySelector('[data-blog-new]').addEventListener('click',safely(() => open()));
+document.querySelectorAll('[data-blog-dialog-close]').forEach(control => control.addEventListener('click',() => {
+  const dialog = control.closest('dialog');
+  if (dialog) dialog.close();
+  else {
+    editor.hidden = true;
+    view.querySelector('[data-blog-new]').focus();
+  }
 }));
-document.querySelectorAll('[data-blog-dialog-close]').forEach(control => control.addEventListener('click',() => control.closest('dialog').close()));
-window.loadCrmBlog = safely(load);
+let opened = false;
+window.loadCrmBlog = safely(async () => {
+  await load();
+  const {items} = await api('/clients');
+  view.querySelector('[data-blog-testimonials]').textContent = items.filter(client => client.depoimento_autorizado).length;
+  if (!opened) {
+    opened = true;
+    await open(undefined,false);
+  }
+});
 window.openNewBlog = safely(() => open());
