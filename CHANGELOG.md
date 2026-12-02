@@ -7,6 +7,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [4.13.1] — 2026-12-02
 
+- Blog público com a escala tipográfica da vitrine e da ficha de imóvel, contêiner e respiros compartilhados, e controles com alvos de 44 px e contraste ajustado.
+
 - Meu dia, Blog e Inteligência Web agora seguem a escala compacta de títulos, controles, formulários e tabelas do CRM. Os cartões usam espaçamento uniforme e os controles preservam a área de toque de 44 px. Sem migrations.
 
 ## [4.13.0] — 2026-12-01

@@ -31,7 +31,7 @@ async function until(check) {
 }
 
 test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e métricas locais', {
-  skip: !chrome && 'Chromium indisponível', timeout: 90000
+  skip: !chrome && 'Chromium indisponível', timeout: 120000
 }, async t => {
   let baseline;
   try {
@@ -42,6 +42,8 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   const auditExp = process.env.YTI_CHECK_EXP_FOOTER === '1';
   const exp = 'http://127.0.0.1:8788';
   const crmBaseline = file => execFileSync('git',['show','2ada7c7:'+file],{encoding:'utf8'});
+  const blogBaseline = file => execFileSync('git',['show','5d38698:'+file],{encoding:'utf8'});
+  let baselineBlog;
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://127.0.0.1');
@@ -65,12 +67,22 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         return bind();
       }};
       if (url.pathname === '/blog' || url.pathname.startsWith('/blog/')) {
-        const handler = url.pathname === '/blog' ? listPage : articlePage;
+        const previous = auditExp && url.searchParams.has('typography-base');
+        if (previous && !baselineBlog) {
+          const file = new URL('../functions/_shared/blog-pages.js',import.meta.url);
+          const source = blogBaseline('functions/_shared/blog-pages.js').replace(/from '(\.[^']+)'/g,(_,path)=>'from '+JSON.stringify(new URL(path,file).href));
+          baselineBlog = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+        }
+        const handler = url.pathname === '/blog' ? (previous ? baselineBlog.listPage : listPage) : (previous ? baselineBlog.articlePage : articlePage);
         const response = await handler({env:{DB,MEDIA_ENV:'preview',ASSETS:{fetch:async () => new Response(markup)}},request:new Request(url),
           params:{slug:url.pathname.split('/').at(-1)}});
         res.statusCode = response.status;
         res.setHeader('Content-Type', types.html);
-        res.end(await response.text());
+        const html = await response.text();
+        res.end(previous ? html.replace(/\/css\/editorial\.css\?[^" ]+/, '/typography-base.css') : html);
+      } else if (auditExp && url.pathname === '/typography-base.css') {
+        res.setHeader('Content-Type',types.css);
+        res.end(blogBaseline('public/css/editorial.css'));
       } else if (url.pathname === '/app/') {
         const previous = auditExp && url.searchParams.has('density-base');
         const source = previous ? crmBaseline('public/app/index.html').replace(/\/app\/hub\.css\?[^" ]+/,'/density-base.css')
@@ -695,6 +707,60 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       assert.equal(after.Funil[3],field);
       assert.equal(after.CRC[3],field);
       t.diagnostic('Escala CRM '+width+'px '+JSON.stringify({before,after}));
+    }
+    const typography = {
+      home:['h1','#diferenciais h2','#diferenciais h3','#diferenciais p.mt-2','#diferenciais p.text-xs','.final-cta-actions a'],
+      property:['h1','.property-ssr-details h2',null,'.property-description','.property-detail-header span','[data-contact-origin=seo_sidebar]'],
+      list:['main h1','main li h2',null,'main li p.line-clamp-3','main li time','main nav a'],
+      article:['main h1','.prose-yolanda h2','main li h3','.prose-yolanda p','main article time','[data-blog-cta]'],
+    };
+    async function publicScale(url, selectors, checkTargets = false) {
+      await command('Page.navigate',{url});
+      await until(() => evaluate('document.readyState === "complete" && location.href === ' + JSON.stringify(url)));
+      const result = await evaluate(`(() => {
+        const selected=${JSON.stringify(selectors)};
+        const styles=selected.map(selector=>{
+          const node=selector && document.querySelector(selector);
+          if(!node) return null;
+          const css=getComputedStyle(node);
+          return [parseFloat(css.fontSize),css.fontFamily.split(',')[0].replace(/["']/g,'')];
+        });
+        const targets=[...document.querySelectorAll('body.public-blog :is(#public-header,#public-footer,main nav) :is(a,button),main [data-blog-share],main [data-blog-cta],main [data-blog-card],main [data-contact-origin=card]')].filter(el=>el.getClientRects().length);
+        const cta=document.querySelector('[data-blog-cta]');
+        const rgb=value=>value.match(/[\\d.]+/g).slice(0,3).map(Number);
+        const luma=input=>rgb(input).map(value=>value/255).map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4).reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0);
+        const contrast=(fg,bg)=>{const pair=[fg,bg].map(luma).sort((a,b)=>a-b);return (pair[1]+.05)/(pair[0]+.05)};
+        const eyebrow=document.querySelector('main .text-terracotta-on-dark');
+        const ctaContrast=cta ? contrast(getComputedStyle(cta).color,getComputedStyle(cta).backgroundColor) : null;
+        const eyebrowContrast=eyebrow ? contrast(getComputedStyle(eyebrow).color,getComputedStyle(eyebrow.closest('section')).backgroundColor) : null;
+        return {styles, fits:document.documentElement.scrollWidth<=innerWidth, targets:targets.filter(el=>el.offsetWidth<44 || el.offsetHeight<44).map(el=>[el.textContent.trim(),el.offsetWidth,el.offsetHeight]),
+          contrast:ctaContrast, eyebrowContrast};
+      })()`);
+      if (checkTargets) {
+        assert.ok(result.fits,url+' largura');
+        assert.deepEqual(result.targets,[],url+' alvos abaixo de 44 px');
+        if (result.contrast !== null) assert.ok(result.contrast>=4.5,url+' contraste do CTA');
+        if (result.eyebrowContrast !== null) assert.ok(result.eyebrowContrast>=4.5,url+' contraste do rótulo no Musgo');
+      }
+      return result.styles;
+    }
+    for (const width of [360,390,430,1280]) {
+      await viewport(width);
+      const home = await publicScale(exp+'/',typography.home);
+      const property = await publicScale(exp+propertyPath,typography.property);
+      const listBefore = await publicScale(origin+'/blog?typography-base',typography.list);
+      const articleBefore = await publicScale(origin+'/blog/guia-sintetico-1?typography-base',typography.article);
+      const list = await publicScale(exp+'/blog',typography.list,true);
+      const article = await publicScale(exp+articlePath,typography.article,true);
+      const sampleHeading = await publicScale(origin+'/blog/guia-sintetico-1',['.prose-yolanda h2']);
+      assert.deepEqual(sampleHeading[0],[20,'Plus Jakarta Sans']);
+      assert.deepEqual(list[0],home[0]);
+      assert.deepEqual(article[0],property[0]);
+      assert.deepEqual(list[3],[16,'Inter']);
+      assert.deepEqual(list[4],[12,'Inter']);
+      assert.deepEqual(article[3],[16,'Inter']);
+      assert.deepEqual(article[5],home[5]);
+      t.diagnostic('Tipografia pública '+width+'px '+JSON.stringify({home,property,listBefore,list,articleBefore,article,sampleHeading}));
     }
     t.diagnostic('Wrangler local: home, imóvel SSR, listagem, artigo e workspace do Blog conferidos em 360, 768 e 1280 px.');
   }

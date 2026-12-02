@@ -81,12 +81,20 @@
 #fale-com-a-ieda [data-cta-origin='cta_final']:hover {background-color:#b55c41}
 
 .prose-yolanda {max-width:70ch;margin-inline:auto;font-size:16px;line-height:1.75;color:#232825;overflow-wrap:anywhere}
-.prose-yolanda h2 {font:800 1.45rem/1.35 'Plus Jakarta Sans',sans-serif;color:#2C4A3E}
-.prose-yolanda h3 {font:700 1.15rem/1.4 'Plus Jakarta Sans',sans-serif;color:#2C4A3E}
+.prose-yolanda h2 {font:700 1.25rem/1.4 'Plus Jakarta Sans',sans-serif;color:#2C4A3E}
+.prose-yolanda h3 {font:700 1rem/1.5 'Plus Jakarta Sans',sans-serif;color:#2C4A3E}
 .prose-yolanda blockquote {border-left:4px solid #C86D51;background:#fff;border-radius:0 1rem 1rem 0;color:#2C4A3E}
 
-.public-blog main .text-terracotta {color:#C86D51}
 .public-blog main .bg-terracotta-soft,.public-blog main .hover\:bg-terracotta-soft:hover {background:#F9ECE8}
-.public-blog main .hover\:bg-terracotta-hover:hover {background:#B55D42}
-.public-blog main .text-terracotta-on-dark {color:#E68A6E}
+.public-blog main [data-blog-cta]:hover {background:#B55D42}
+.public-blog #public-header > div > a,
+.public-blog :is(.blog-breadcrumb,#public-header nav,#mobile-menu,footer nav) a,
+.public-blog :is(#public-header button,#public-header [data-contact-origin],footer [data-contact-origin]) {
+  display:inline-flex;min-height:44px;min-width:44px;align-items:center;
+}
+.public-blog #public-header #mobile-menu a {display:flex}
+.public-blog #public-header nav a[hidden],.public-blog #public-header #mobile-menu a[hidden] {display:none}
+@media(max-width:1023px) { .public-blog #public-header nav a.lg\:inline {display:none} }
+@media(min-width:768px) { .public-blog #public-header button.md\:hidden {display:none} }
+.public-blog :is(main,#public-header,#public-footer) :is(a,button):focus-visible {outline:2px solid currentColor;outline-offset:3px}
 .public-blog .shadow-xs {box-shadow:0 1px 2px rgb(44 74 62/.08)}

@@ -274,9 +274,20 @@ assert.match(published.corpo_html, /<figure><img/);
 assert.match((await delivery(false)).headers.get('cache-control'),/immutable/);
 const article = await articlePage({env,params:{slug:draft.slug}});
 assert.equal(article.status,200);
-assert.match(await article.text(), /BlogPosting/);
+const articleHtml = await article.text();
+assert.match(articleHtml, /BlogPosting/);
+assert.match(articleHtml, /<h1 class="[^"]*font-heading[^"]*text-2xl sm:text-3xl/);
+assert.match(articleHtml, /class="blog-prose prose-yolanda"/);
 assert.match(article.headers.get('x-robots-tag'),/noindex/);
-assert.match(await (await listPage({env,request:new Request('http://localhost/blog')})).text(), /Guia sintético de compra/);
+const listHtml = await (await listPage({env,request:new Request('http://localhost/blog')})).text();
+assert.match(listHtml, /Guia sintético de compra/);
+for (const html of [listHtml,articleHtml]) {
+  assert.match(html, /Inter:wght@400;500;600;700&amp;family=Plus\+Jakarta\+Sans:wght@600;700;800/);
+  assert.match(html, /<body class="bg-sand text-charcoal font-sans text-base leading-relaxed public-blog"/);
+  assert.match(html, /<main class="mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl/);
+  assert.match(html, /<link rel="canonical"/);
+}
+assert.match(listHtml, /<h1 class="[^"]*font-heading[^"]*text-3xl sm:text-4xl lg:text-5xl/);
 assert.equal((await (await articles({env,request:new Request('http://localhost/api/artigos?limit=6')})).json()).items.length,1);
 const production = {...env,MEDIA_ENV:'production'};
 assert.match(await (await sitemap({env:production})).text(), new RegExp('/blog/'+draft.slug));
