@@ -34,7 +34,7 @@ async function page(env,{title,description,path,content,cover='',schema=[],artic
     (preview ? '<meta name="robots" content="noindex,nofollow">' : '') +
     schema.map(value => '<script type="application/ld+json">' + jsonLd(value) + '</script>').join('') +
     '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">' +
-    '<link rel="stylesheet" href="/css/tailwind.min.css"><link rel="stylesheet" href="/css/property-features.css?v=4.9.0&amp;rev=4"><link rel="stylesheet" href="/css/editorial.css?v=4.13.1"><link rel="stylesheet" href="/css/consent.css?v=4.13.0">' +
+    '<link rel="stylesheet" href="/css/tokens.css?v=4.13.2"><link rel="stylesheet" href="/css/tailwind.min.css"><link rel="stylesheet" href="/css/property-features.css?v=4.9.0&amp;rev=4"><link rel="stylesheet" href="/css/editorial.css?v=4.13.1"><link rel="stylesheet" href="/css/consent.css?v=4.13.0">' +
     '<script src="/js/consent.js?v=4.13.0" defer></script><script src="/js/analytics.js?v=4.13.0" defer></script><script src="/js/blog-client.js?v=4.13.0&amp;rev=2" defer></script>' +
     '<script src="/js/lucide-vitrine-472.js?v=4.7.2&amp;rev=2" defer></script>' +
     '</head><body class="bg-sand text-charcoal font-sans text-base leading-relaxed public-blog">' + header +
@@ -58,7 +58,7 @@ function card(item,index,compact=false) {
 }
 function unavailable(env, status = 404) {
   const title = status === 404 ? 'Artigo não encontrado' : 'Blog temporariamente indisponível';
-  return page(env,{status,title,description:title,path:'/blog',content:'<h1 class="font-heading text-3xl sm:text-4xl lg:text-5xl font-extrabold text-moss leading-[1.15] tracking-tight">' + title +
+  return page(env,{status,title,description:title,path:'/blog',content:'<h1 class="font-heading text-vitrine-hero font-extrabold text-moss leading-[1.15] tracking-tight">' + title +
     '</h1><a class="' + linkClass + ' text-moss underline" href="/blog">Ver artigos</a><a class="' + linkClass + ' text-moss underline" href="/">Voltar à vitrine</a>'});
 }
 const grid = (items,compact=false) => '<ul class="grid grid-cols-1 md:grid-cols-2 ' + (compact ? 'gap-5' : 'lg:grid-cols-3 gap-6') + '">' + items.map((item,index) => card(item,index,compact)).join('') + '</ul>';
@@ -89,7 +89,7 @@ export async function listPage({request,env}) {
       content:'<header class="border-b border-sand-border pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">' +
       '<div><a href="/" class="inline-flex min-h-[44px] min-w-[44px] items-center font-heading text-sm font-bold text-moss underline">← Voltar para a página inicial</a>' +
       '<p class="text-xs font-bold uppercase tracking-widest text-terracotta">BLOG YOLANDA</p>' +
-      '<h1 class="font-heading font-extrabold text-moss text-3xl sm:text-4xl lg:text-5xl leading-[1.15] tracking-tight mt-1">Guias e orientações imobiliárias</h1>' +
+      '<h1 class="font-heading font-extrabold text-moss text-vitrine-hero leading-[1.15] tracking-tight mt-1">Guias e orientações imobiliárias</h1>' +
       '<p class="mt-2 text-charcoal/80 text-base sm:text-lg leading-relaxed max-w-2xl">Conteúdo prático sobre compra, venda, locação, documentação e mercado local em Resende, Itatiaia/Penedo, Quatis e Porto Real.</p></div>' +
       filters + '</header>' + (articles.length ? grid(articles) : '<p>Em breve novos artigos por aqui</p><a class="' +
         linkClass + ' bg-moss text-white" href="/#imoveis">Voltar para a vitrine de imóveis</a>') + pagination});
@@ -131,13 +131,13 @@ export async function articlePage({env,params}) {
       '<i data-lucide="link" class="w-4 h-4" aria-hidden="true"></i>Copiar link</button></div><p role="status" data-blog-status></p>' +
       '<section class="bg-moss text-sand rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 shadow-soft">' +
       '<div class="space-y-2"><p class="font-heading text-xs font-bold tracking-widest text-terracotta-on-dark">ATENDIMENTO IÊDA HOLANDA</p>' +
-      '<h2 class="font-heading text-2xl sm:text-3xl font-extrabold">Ficou com alguma dúvida sobre este assunto?</h2>' +
+      '<h2 class="font-heading text-vitrine-h2 font-extrabold">Ficou com alguma dúvida sobre este assunto?</h2>' +
       '<p>Converse diretamente comigo pelo WhatsApp para avaliar o seu momento.</p></div>' +
       '<a class="' + linkClass + ' bg-terracotta hover:bg-terracotta-hover text-black sm:shrink-0" data-contact-origin="blog" data-blog-cta href="' + esc(cta) +
       '" target="_blank" rel="noopener noreferrer">Conversar sobre este tema</a></section></div></article>' +
       (relatedLinks ? '<section class="space-y-3"><p class="font-heading text-xs font-bold tracking-widest text-terracotta">OPORTUNIDADES NA CARTEIRA</p>' +
-      '<h2 class="font-heading text-2xl sm:text-3xl font-extrabold text-moss">Imóveis relacionados a este guia</h2><ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">' + relatedLinks + '</ul></section>' : '') +
-      (recent.length ? '<section class="space-y-4"><h2 class="font-heading text-2xl sm:text-3xl font-extrabold text-moss">Leia também</h2>' + grid(recent,true) + '</section>' : '');
+      '<h2 class="font-heading text-vitrine-h2 font-extrabold text-moss">Imóveis relacionados a este guia</h2><ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">' + relatedLinks + '</ul></section>' : '') +
+      (recent.length ? '<section class="space-y-4"><h2 class="font-heading text-vitrine-h2 font-extrabold text-moss">Leia também</h2>' + grid(recent,true) + '</section>' : '');
     return page(env,{title:article.seo_title || article.titulo,description:article.seo_description || article.resumo,
       path,article:true,cover:article.capa_url,content,schema:[
         {'@context':'https://schema.org','@type':'BlogPosting',headline:article.titulo,description:article.resumo,

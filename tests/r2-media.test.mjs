@@ -287,7 +287,7 @@ for (const html of [listHtml,articleHtml]) {
   assert.match(html, /<main class="mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl/);
   assert.match(html, /<link rel="canonical"/);
 }
-assert.match(listHtml, /<h1 class="[^"]*font-heading[^"]*text-3xl sm:text-4xl lg:text-5xl/);
+assert.match(listHtml, /<h1 class="[^"]*font-heading[^"]*text-vitrine-hero/);
 assert.equal((await (await articles({env,request:new Request('http://localhost/api/artigos?limit=6')})).json()).items.length,1);
 const production = {...env,MEDIA_ENV:'production'};
 assert.match(await (await sitemap({env:production})).text(), new RegExp('/blog/'+draft.slug));

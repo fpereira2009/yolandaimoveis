@@ -243,14 +243,14 @@ test('Meu dia apresenta saudação, ações de retorno e status do funil com lay
   assert.doesNotMatch(contacts,/<span>/);
   assert.match(today,/<select name="result" required title="[^"]+"><option value="" selected><\/option>/);
   assert.match(today,/submit\.disabled=!event\.target\.value/);
-  assert.match(css,/\.crm-contact-button,\.crm-contrast-action\s*\{[^}]*background:#f5f2eb/);
-  assert.match(css,/:is\(:hover,:active\)\s*\{[^}]*background:#2c4a3e/);
-  assert.match(css,/\.crm-overdue-card[^\n]*\{[^}]*background:#e6e0d4; border-color:#c9c0b0; color:#1f352c/);
-  assert.match(css,/\.crm-whatsapp-action[^\n]*\{[^}]*background:#25d366[^}]*color:#fff[^}]*border-radius:9999px/);
+  assert.match(css,/\.crm-contact-button,\.crm-contrast-action\s*\{[^}]*background:var\(--color-sand\)/);
+  assert.match(css,/:is\(:hover,:active\)\s*\{[^}]*background:var\(--color-moss\)/);
+  assert.match(css,/\.crm-overdue-card[^\n]*\{[^}]*background:var\(--color-stone\); border-color:var\(--color-border-muted\); color:var\(--color-brand-deep\)/);
+  assert.match(css,/\.crm-whatsapp-action[^\n]*\{[^}]*background:var\(--color-whatsapp\)[^}]*color:var\(--color-white\)[^}]*border-radius:var\(--radius-pill\)/);
   for(const path of ['public/js/crm-funnel.js','public/js/crm-clients.js','public/app/meu-dia.js']){
     assert.match(read(path),/crm-overdue-card/);
   }
-  assert.match(css,/font:700 \.875rem\/1\.375 'Plus Jakarta Sans'/);
+  assert.match(css,/font:700 var\(--text-crm-card-title\)\/1\.375 var\(--font-heading\)/);
   assert.match(today,/whatsapp\.href='https:\/\/wa\.me\/'.*?encodeURIComponent\(message\)/);
   assert.match(today,/'Olá '\+name\+', aqui é a Iêda, gostaria de retomar o contato '/);
   assert.match(today,/'sobre o imóvel '\+row\.propertyCode\+'\.\.\.':'para\.\.\.'/);
@@ -288,9 +288,9 @@ test('Ações de criação do CRM compartilham Terracota e preservam títulos em
   const navigation=read('public/js/crm-navigation.js');
   assert.match(app,/<button title="Criar novo lead"[^>]*id="header-primary-cta" class="crm-create-action"/);
   assert.match(app,/<button title="Cadastrar cliente no CRM"[^>]*class="crm-create-action"/);
-  assert.match(css,/\.crm-create-action\s*\{[^}]*background:#c86d51[^}]*color:#fff[^}]*white-space:nowrap/);
-  assert.match(css,/\.crm-create-action:is\(:hover,:active\)\s*\{[^}]*background:#b45b40/);
-  assert.match(css,/\.crm-create-action:focus-visible\s*\{[^}]*outline:2px solid #2c4a3e/);
+  assert.match(css,/\.crm-create-action\s*\{[^}]*background:var\(--color-terracotta\)[^}]*color:var\(--color-white\)[^}]*white-space:nowrap/);
+  assert.match(css,/\.crm-create-action:is\(:hover,:active\)\s*\{[^}]*background:var\(--color-terracotta-hover\)/);
+  assert.match(css,/\.crm-create-action:focus-visible\s*\{[^}]*outline:2px solid var\(--color-moss\)/);
   for(const label of ['Novo Lead','Novo Cliente','Novo Imóvel']){
     assert.ok(navigation.includes('<span>'+label+'</span>'));
   }
@@ -540,6 +540,6 @@ test('Meu dia, Blog e Inteligência Web usam a escala compacta e reservam 44 px 
   const app=read('public/app/index.html');
   const css=read('public/app/hub.css');
   assert.match(app,/text-base sm:text-lg mt-2">Gestão do Blog/);
-  assert.match(css,/#view-dia,#view-blog,#view-analytics[^\n]+\{\s*--crm-section-title:1rem;\s*--crm-card-title:\.875rem;\s*--crm-field-text:\.75rem;/);
-  assert.match(css,/#view-dia,#view-blog,#view-analytics[^\n]+:is\(button,summary\)\s*\{\s*min-width:44px;\s*min-height:44px;/);
+  assert.match(css,/#view-dia,#view-blog,#view-analytics[^\n]+\{\s*font-size:var\(--text-crm-field\);/);
+  assert.match(css,/#view-dia,#view-blog,#view-analytics[^\n]+:is\(button,summary\)\s*\{\s*min-width:var\(--touch-target-min\);\s*min-height:var\(--touch-target-min\);/);
 });

@@ -1,0 +1,92 @@
+/* Moderno & Acolhedor */
+:root {
+  --color-sand: #F5F2EB;
+  --color-sand-border: #E5DFD3;
+  --color-stone: #E6E0D4;
+  --color-moss: #2C4A3E;
+  --color-moss-hover: #3B6152;
+  --color-moss-dark: #1E352C;
+  --color-moss-soft: #EBF0EE;
+  --color-terracotta: #C86D51;
+  --color-terracotta-hover: #B55D42;
+  --color-terracotta-soft: #F9ECE8;
+  --color-charcoal: #232825;
+  --color-whatsapp: #25D366;
+  --color-white: #FFFFFF;
+  --color-sand-warm: #EDE8DC;
+  --color-sand-dark: #EBE6DA;
+  --color-ink-muted: #4C514E;
+  --color-border-strong: #DDD5C6;
+  --color-border-divider: #E5DED1;
+  --color-border-editorial: #E2DCD2;
+  --color-border-print: #E0D8CA;
+  --color-border-muted: #C9C0B0;
+  --color-brand-deep: #1F352C;
+  --color-moss-tint: #E5EEE9;
+  --color-teal-soft: #E0EFED;
+  --color-teal-chart: #3D756D;
+  --color-success-ink: #255039;
+  --color-success-soft: #E2F1E8;
+  --color-warning-ink: #624300;
+  --color-warning-soft: #FFEDBE;
+  --color-warning-on-dark: #FFE4AC;
+  --color-attention-soft: #F8E6DE;
+  --color-attention-ink: #633522;
+  --color-print-attention-ink: #593421;
+  --color-danger: #DC2626;
+  --color-danger-dark: #9C2420;
+  --color-danger-ink: #82251D;
+  --color-danger-soft: #F9E3DE;
+  --color-danger-border: #BA5149;
+  --color-danger-faint: #FFF3F2;
+  --color-danger-surface: #FBEAE7;
+  --color-terracotta-ink: #933E29;
+  --color-skeleton-from: #EEE7D9;
+  --color-skeleton-to: #FAF8F2;
+  --color-chart-track: #EAE7DE;
+
+  --color-overlay: rgb(0 0 0 / .48);
+  --color-overlay-soft: rgb(0 0 0 / .16);
+  --color-inverse-divider: rgb(255 255 255 / .1);
+  --color-moss-ambient: rgb(44 74 62 / .09);
+  --font-heading: 'Plus Jakarta Sans', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-handwriting: 'Caveat', cursive;
+  --text-vitrine-hero: 1.875rem;
+  --text-vitrine-h2: 1.5rem;
+  --text-vitrine-body: .9375rem;
+  --text-vitrine-article: 1rem;
+  --text-vitrine-description-h2: 1.25rem;
+  --text-vitrine-meta: .75rem;
+  --text-crm-title: 1rem;
+  --text-crm-card-title: .875rem;
+  --text-crm-field: .75rem;
+  --text-crm-meta: .75rem;
+  --text-crm-navigation: .875rem;
+  --text-crm-pill: .8rem;
+  --text-crm-total: 1.65rem;
+  --text-crm-kpi: 1.25rem;
+  --radius-card: 1rem;
+  --radius-pill: 9999px;
+  --shadow-card: 0 4px 20px -2px rgb(44 74 62 / .07);
+  --shadow-soft: 0 10px 30px -10px rgb(44 74 62 / .08);
+  --shadow-float: 0 12px 28px rgb(37 211 102 / .34);
+  --shadow-nav: 0 -4px 20px rgb(44 74 62 / .08);
+  --shadow-xs: 0 1px 2px rgb(44 74 62 / .08);
+  --shadow-chevron: 0 3px 4px rgb(44 74 62 / .10);
+  --touch-target-min: 44px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --text-vitrine-hero: 2.25rem;
+    --text-vitrine-h2: 1.875rem;
+    --text-crm-title: 1.125rem;
+    --text-crm-card-title: 1rem;
+    --text-crm-field: .875rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root { --text-vitrine-hero: 3rem; }
+}

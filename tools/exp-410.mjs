@@ -48,15 +48,6 @@ const middleware = resolve(local,'functions/_middleware.js');
 const original = readFileSync(middleware,'utf8');
 writeFileSync(middleware,original.replace('const isPreview = ', "const isPreview = ['localhost','127.0.0.1'].includes(url.hostname) || "));
 
-// Usa o compilador Tailwind do projeto no ambiente local, dispensando o CDN.
-const appFile = resolve(local,'public/app/index.html');
-const app = readFileSync(appFile,'utf8');
-const configBlock = /<script>\s*tailwind\.config\s*=\s*([\s\S]*?)<\/script>/;
-const config = app.match(configBlock);
-if (!config) throw new Error('Configuração visual do CRM não localizada.');
-writeFileSync(resolve(local,'tailwind.cjs'), 'module.exports = '+config[1].replace(/\s*;\s*$/,'')+
-  '; module.exports.content = ["./public/app/*.html","./public/app/hub.js","./public/js/crm-*.js"];');
-writeFileSync(resolve(local,'tailwind.css'),'@tailwind base;\n@tailwind components;\n@tailwind utilities;\n');
 function run(script, args) {
   const result = spawnSync(process.execPath,[resolve(root,script),...args],{
     cwd:local,stdio:'inherit',env:{...process.env,WRANGLER_SEND_METRICS:'false',XDG_CONFIG_HOME:resolve(local,'config')}
@@ -64,10 +55,6 @@ function run(script, args) {
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
-run('node_modules/tailwindcss/lib/cli.js',['-c','tailwind.cjs','-i','tailwind.css','-o','public/app/local-tailwind.css','--minify']);
-writeFileSync(appFile,app.replace(configBlock,'').replace(/<script src="https:\/\/cdn\.tailwindcss\.com\/[^"]+"><\/script>/,
-  '<link rel="stylesheet" href="/app/local-tailwind.css">'));
-
 const wrangler = 'node_modules/wrangler/bin/wrangler.js';
 run(wrangler,['d1','migrations','apply','DB','--local','--persist-to','state']);
 run(wrangler,['d1','execute','DB','--local','--persist-to','state','--file',resolve(root,'tools/exp-410-seed.sql')]);

@@ -29,6 +29,7 @@ test('Imóveis mantém status, Salvar Card e Editar na mesma fileira em 390 e 12
   });
   const markup = nodes['prop-grid'].innerHTML;
   const css = read('public/app/hub.css');
+  const tokens = read('public/css/tokens.css');
   assert.match(css, /\.crm-property-actions\s*\{[^}]*flex-wrap:nowrap/);
   if (!chrome) return t.diagnostic('Chrome indisponível. Validação executada apenas sobre a regra CSS.');
 
@@ -38,6 +39,7 @@ test('Imóveis mantém status, Salvar Card e Editar na mesma fileira em 390 e 12
       *,::before,::after{box-sizing:border-box}
       body{margin:0}.p-3{padding:12px}.w-4,.w-3\\.5{width:16px}
       #card{width:${card}px}
+      ${tokens}
       ${css}
       </style><main id="card">${markup}</main><pre id="result"></pre><script>
       const bar=document.querySelector('.crm-property-actions');

@@ -44,6 +44,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   const crmBaseline = file => execFileSync('git',['show','2ada7c7:'+file],{encoding:'utf8'});
   const blogBaseline = file => execFileSync('git',['show','5d38698:'+file],{encoding:'utf8'});
   let baselineBlog;
+  const previousTailwind = html => html.replace('/css/tailwind.min.css','/tailwind-4131.css');
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://127.0.0.1');
@@ -79,7 +80,10 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         res.statusCode = response.status;
         res.setHeader('Content-Type', types.html);
         const html = await response.text();
-        res.end(previous ? html.replace(/\/css\/editorial\.css\?[^" ]+/, '/typography-base.css') : html);
+        res.end(previous ? previousTailwind(html).replace(/\/css\/editorial\.css\?[^" ]+/, '/typography-base.css') : html);
+      } else if (url.pathname === '/tailwind-4131.css') {
+        res.setHeader('Content-Type',types.css);
+        res.end(blogBaseline('public/css/tailwind.min.css'));
       } else if (auditExp && url.pathname === '/typography-base.css') {
         res.setHeader('Content-Type',types.css);
         res.end(blogBaseline('public/css/editorial.css'));
@@ -89,7 +93,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           : readFileSync(new URL('app/index.html',publicRoot),'utf8');
         const app = source
           .replace(/<script src="https:[^"]*cdn[.]tailwindcss[.]com[^"]*"><[/]script>/,
-            '<link rel="stylesheet" href="/css/tailwind.min.css">');
+            '<link rel="stylesheet" href="/tailwind-4131.css">');
         res.setHeader('Content-Type',types.html);
         res.end(app);
       } else if (url.pathname === '/') {
@@ -102,7 +106,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           id: i + 1, slug: 'casa-sintetica-' + (i + 1), title: 'Casa sintética',
           type: 'Casa', purpose: 'Comprar', price: 100000, city: 'Resende - RJ', neighborhood: 'Centro',
         })) : [];
-        const page = url.searchParams.has('baseline') ? baseline : markup;
+        const page = url.searchParams.has('baseline') ? previousTailwind(baseline) : markup;
         const response = await onRequestGet({
           request: new Request('http://127.0.0.1/'),
           next: async () => new Response(page, {headers: {'Content-Type': types.html}}),
@@ -738,6 +742,8 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       })()`);
       if (checkTargets) {
         assert.ok(result.fits,url+' largura');
+        assert.equal(await evaluate("getComputedStyle(document.documentElement).getPropertyValue('--touch-target-min').trim()"),'44px');
+        assert.equal(await evaluate("getComputedStyle(document.body).backgroundColor"),'rgb(245, 242, 235)');
         assert.deepEqual(result.targets,[],url+' alvos abaixo de 44 px');
         if (result.contrast !== null) assert.ok(result.contrast>=4.5,url+' contraste do CTA');
         if (result.eyebrowContrast !== null) assert.ok(result.eyebrowContrast>=4.5,url+' contraste do rótulo no Musgo');

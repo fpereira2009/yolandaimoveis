@@ -20,59 +20,22 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 
-    <!-- Tailwind CSS (pinned version; adicione integrity="sha384-..." após gerar o hash do bundle) -->
-    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <link rel="stylesheet" href="/css/tokens.css?v=4.13.2">
+    <link rel="stylesheet" href="/css/tailwind.min.css">
 
     <!-- Lucide Icons (pinned version; adicione integrity="sha384-..." após gerar o hash do bundle) -->
     <script src="/js/lucide-crm-469.min.js"></script>
 
-    <!-- Custom Tailwind Palette Configuration ("Moderno & Acolhedor") -->
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        sand: {
-                            DEFAULT: '#F5F2EB',
-                            border: '#E5E0D5',
-                            dark: '#EBE6DA'
-                        },
-                        moss: {
-                            DEFAULT: '#2C4A3E',
-                            light: '#3B6152',
-                            dark: '#1E342B',
-                            soft: '#EBF0EE'
-                        },
-                        terracotta: {
-                            DEFAULT: '#C86D51',
-                            hover: '#B45B3F',
-                            soft: '#F9ECE8'
-                        },
-                        charcoal: '#232825',
-                        whatsapp: '#25D366'
-                    },
-                    fontFamily: {
-                        heading: ['"Plus Jakarta Sans"', 'sans-serif'],
-                        sans: ['"Inter"', 'sans-serif'],
-                    },
-                    boxShadow: {
-                        'card': '0 2px 12px -2px rgba(44, 74, 62, 0.06)',
-                        'nav': '0 -4px 20px rgba(44, 74, 62, 0.08)'
-                    }
-                }
-            }
-        }
-    </script>
 
     <style>
         body {
-            background-color: #F5F2EB;
-            color: #232825;
-            font-family: 'Inter', sans-serif;
+            background-color: var(--color-sand);
+            color: var(--color-charcoal);
+            font-family: var(--font-body);
             -webkit-tap-highlight-color: transparent;
         }
         h1, h2, h3, h4, .font-heading {
-            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-family: var(--font-heading);
         }
         .no-scrollbar::-webkit-scrollbar {
             display: none;
@@ -86,27 +49,27 @@
         }
         @keyframes pulseHighlight {
             0%, 100% { box-shadow: 0 0 0 0 rgba(200, 109, 81, 0); }
-            25%, 75% { box-shadow: 0 0 0 4px rgba(200, 109, 81, 0.35); border-color: #C86D51; }
+            25%, 75% { box-shadow: 0 0 0 4px rgba(200, 109, 81, 0.35); border-color: var(--color-terracotta); }
         }
         .card-highlight {
             animation: pulseHighlight 2.2s ease-in-out;
         }
         .property-description p + p { margin-top: .65em; }
-        .property-description h4 { font-weight: 800; color: #2C4A3E; margin: .75em 0 .3em; }
+        .property-description h4 { font-weight: 800; color: var(--color-moss); margin: .75em 0 .3em; }
         .property-description ul { list-style: disc; padding-left: 1.4em; margin: .4em 0; }
         .property-description ol { list-style: decimal; padding-left: 1.4em; margin: .4em 0; }
         .property-description li + li { margin-top: .25em; }
         .property-rich-editor:empty:before { content: 'Descreva o imóvel ou cole um texto formatado...'; color: #8b948d; }
-        #crc-testimonial { border-left: 4px solid #C86D51; background: #F5F2EB; border-radius: 1rem; padding: 1rem; }
-        #crc-testimonial textarea, #crc-testimonial input[type="text"] { min-height: 44px; font-size: 15px; }
-        #crc-testimonial-consent-label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; }
-        #new-crc-modal button, [data-crc="Depoimento"] { min-height: 44px; }
+        #crc-testimonial { border-left: 4px solid var(--color-terracotta); background: var(--color-sand); border-radius: var(--radius-card); padding: 1rem; }
+        #crc-testimonial textarea, #crc-testimonial input[type="text"] { min-height: var(--touch-target-min); font-size: 15px; }
+        #crc-testimonial-consent-label { display: flex; align-items: center; gap: 8px; min-height: var(--touch-target-min); font-size: 15px; }
+        #new-crc-modal button, [data-crc="Depoimento"] { min-height: var(--touch-target-min); }
         #new-crc-modal > div > div { min-height: 100dvh; }
         @media (min-width: 640px) { #new-crc-modal > div > div { min-height: 0; } }
     </style>
-    <link rel="stylesheet" href="/app/hub.css?v=4.13.1">
+    <link rel="stylesheet" href="/app/hub.css?v=4.13.2">
 <link rel="stylesheet" href="/css/editorial.css?v=4.13.0">
-<style>.crm-blog-dialog {width:min(48rem,calc(100% - 2rem));max-height:calc(100% - 2rem);margin:auto;padding:1.5rem;border:1px solid #e5dfd3;border-radius:1rem;color:#232825;background:#fff}.crm-blog-dialog::backdrop{background:rgba(35,40,37,.55)}</style>
+<style>.crm-blog-dialog {width:min(48rem,calc(100% - 2rem));max-height:calc(100% - 2rem);margin:auto;padding:1.5rem;border:1px solid var(--color-sand-border);border-radius:var(--radius-card);color:var(--color-charcoal);background:var(--color-white)}.crm-blog-dialog::backdrop{background:rgba(35,40,37,.55)}</style>
 </head>
 <body data-crm-tab="dia" class="antialiased selection:bg-moss selection:text-white">
 

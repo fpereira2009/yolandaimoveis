@@ -5,6 +5,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.2] — 2026-12-02
+
+- Tokens compartilhados de paleta, fontes, escalas, bordas, sombras e alvos de toque. Vitrine, CRM, páginas institucionais e SSR carregam os mesmos tokens. O CRM usa o Tailwind pré-compilado. Sem migrations.
+
 ## [4.13.1] — 2026-12-02
 
 - Blog público com a escala tipográfica da vitrine e da ficha de imóvel, contêiner e respiros compartilhados, e controles com alvos de 44 px e contraste ajustado.
