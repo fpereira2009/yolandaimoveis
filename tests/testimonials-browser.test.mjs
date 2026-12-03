@@ -432,12 +432,12 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
             hero.textContent.trim()==='Ver imóveis disponíveis' && ratio>=4.5 && !!document.querySelector('.testimonial-card .testimonial-attribution strong') &&
             [...document.querySelectorAll('.property-type-controls button')].every(btn=>btn.querySelector('svg') && (!btn.getClientRects().length || btn.offsetHeight>=44 && btn.offsetWidth>=44));
         })()`));
-        assert.equal(await evaluate("getComputedStyle(document.querySelector('.faq-sign'),'::before').color"),'rgb(200, 109, 81)');
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('.faq-sign')).color"),'rgb(147, 67, 47)');
         if ([360,390,430,1280].includes(width)) {
           const labels = await evaluate(`(() => {
             const properties=['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textTransform','display','color','backgroundColor','padding','borderWidth','borderStyle','borderRadius'];
-            const ids=['#anunciar','#diferenciais','#depoimentos','#como-funciona'];
-            const expected=['Proprietários','Confiança em cada etapa','Confiança comprovada','Como funciona'];
+            const ids=['#anunciar','#diferenciais','#depoimentos','#como-funciona','#faq'];
+            const expected=['Proprietários','Confiança em cada etapa','Confiança comprovada','Como funciona','Dúvidas frequentes'];
             const luminance=value=>value.match(/[\\d.]+/g).slice(0,3).map(Number).map(c=>c/255)
               .map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
             return ids.map((id,i)=>{
@@ -493,7 +493,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         for (const shelf of shelves) assert.deepEqual(shelf,['none','none','0px','0px','auto','x mandatory',true]);
         const geometry = await evaluate(`(() => {
           const clear = document.querySelector('button[onclick="resetFilters()"]');
-          const buttons = ['#faq [data-contact-origin="faq"]','#blog [data-cta-origin="blog"]','#como-funciona [data-contact-origin="como_funciona"]'].map(selector => document.querySelector(selector));
+          const buttons = ['#blog [data-cta-origin="blog"]','#como-funciona [data-contact-origin="como_funciona"]'].map(selector => document.querySelector(selector));
           const style = element => {
             const css = getComputedStyle(element);
             return [element.offsetHeight,css.padding,css.border,css.borderRadius,css.fontFamily,css.fontSize,css.fontWeight,css.backgroundColor,css.color];
@@ -528,7 +528,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           return {
             buttons: buttons.map(style), clear:style(clear),
             faqWidth:rect(faq).width/rect(faq.parentElement).width,
-            signs:questions.map(button=>getComputedStyle(button.querySelector('.faq-sign'),'::before').content),
+            signs:questions.map(button=>Boolean(button.querySelector('.faq-sign svg')) && button.offsetHeight>=44 && button.offsetWidth>=44),
             answers:questions.map(button=>document.getElementById(button.getAttribute('aria-controls')).textContent),
             width:initialWidth, height:initialHeight, preview, baseline,
             expectedWidth:mobile?(track.clientWidth-10)/1.15:.7*(track.clientWidth-3*gap)/3.15,
@@ -570,9 +570,9 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         })()`);
         assert.ok(geometry.clear[0] >= 44);
         for (const button of geometry.buttons) assert.deepEqual(button,geometry.clear);
-        assert.ok(Math.abs(geometry.faqWidth-(width>=768?.75:1))<.01);
+        assert.ok(Math.abs(geometry.faqWidth-1)<.01);
         assert.equal(geometry.signs.length,8);
-        assert.ok(geometry.signs.every(sign=>sign.includes('+')));
+        assert.ok(geometry.signs.every(Boolean));
         assert.ok(geometry.answers.every(answer=>answer.startsWith('R. ')));
         assert.ok(Math.abs(geometry.width-geometry.expectedWidth)<1,width + "px: " + geometry.width + " vs " + geometry.expectedWidth);
         if(width<768) {
@@ -588,9 +588,19 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         assert.match(geometry.ctaStyles[0][0],/Plus Jakarta Sans/);
         assert.deepEqual(geometry.ctaStyles[0].slice(1),['14px','14px','700']);
         if (width>=768) assert.equal(geometry.footerLines,1);
-        assert.equal(whatsapp[2]===properties[2],width>=600);
-        assert.deepEqual(properties.slice(3),['rgb(200, 109, 81)','rgb(0, 0, 0)','14px','700','#imoveis','cta_final',null]);
+        assert.equal(whatsapp[2]===properties[2],width>=640);
+        assert.deepEqual(properties.slice(3),['rgb(255, 255, 255)','rgb(44, 74, 62)','14px','700','#imoveis','cta_final',null]);
         assert.equal(whatsapp[9],'cta_final');
+        const colors = await evaluate(`(() => {
+          const eyebrow=document.querySelector('#fale-com-a-ieda .text-terracotta-on-dark');
+          const help=document.querySelector('#faq [data-contact-origin=faq]');
+          return {color:getComputedStyle(eyebrow).color,bg:getComputedStyle(eyebrow.parentElement).backgroundColor,
+            help:[help.offsetWidth,help.offsetHeight,getComputedStyle(help).color,getComputedStyle(help).backgroundColor]};
+        })()`);
+        assert.ok((luminance(colors.color)+.05)/(luminance(colors.bg)+.05)>=4.5);
+        assert.ok(colors.help.slice(0,2).every(n=>n>=44));
+        assert.ok((luminance(colors.help[2])+.05)/(luminance(colors.help[3])+.05)>=4.5);
+        assert.ok((luminance(whatsapp[4])+.05)/(luminance(whatsapp[3])+.05)>=4.5);
         assert.deepEqual(geometry.watermarks.map(item=>item.number),['1','2','3','4','5','6']);
         for(const item of geometry.watermarks) {
           assert.ok(item.ratio >= .89 && item.ratio <= .91);

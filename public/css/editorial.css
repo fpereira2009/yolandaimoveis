@@ -55,9 +55,8 @@
 }
 .how-watermark > span {font:800 90cqh/.9 var(--font-heading)}
 .how-copy {position:relative;z-index:10}
-.faq-sign {color:var(--color-terracotta);flex:none;font-size:var(--text-vitrine-description-h2);font-weight:800}
-.faq-sign::before {content:'+'}
-[data-faq][aria-expanded="true"] .faq-sign::before {content:'−'}
+.faq-sign {flex:none}
+[data-faq][aria-expanded="true"] .faq-sign {transform:rotate(180deg)}
 @media(min-width:768px) {
   #how-track {
     --how-width:calc((100% - 3 * var(--editorial-gap)) / 3.15 * .7);
@@ -68,7 +67,7 @@
 }
 
 .final-cta-actions {display:grid}
-@media(min-width:600px) {
+@media(min-width:640px) {
   .final-cta-actions {
     width:fit-content;
     max-width:100%;
@@ -77,8 +76,6 @@
 }
 
 /* O texto preto mantém o contraste do CTA em Terracota no tamanho padrão. */
-#fale-com-a-ieda [data-cta-origin='cta_final'] {background-color:var(--color-terracotta)}
-#fale-com-a-ieda [data-cta-origin='cta_final']:hover {background-color:var(--color-terracotta-hover)}
 
 .prose-yolanda {max-width:70ch;margin-inline:auto;font-size:var(--text-vitrine-article);line-height:1.75;color:var(--color-charcoal);overflow-wrap:anywhere}
 .prose-yolanda h2 {font:700 var(--text-vitrine-description-h2)/1.4 var(--font-heading);color:var(--color-moss)}

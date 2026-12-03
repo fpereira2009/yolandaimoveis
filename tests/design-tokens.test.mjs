@@ -47,7 +47,7 @@ test('hero, filtros, depoimentos e captação expõem as novas copys sem trocar 
 test('os quatro rótulos de seção usam o mesmo span e as classes de Proprietários',()=>{
   const home=read('public/index.html');
   const expected='text-xs font-bold uppercase tracking-widest text-terracotta';
-  for(const label of ['Proprietários','Confiança em cada etapa','Confiança comprovada','Como funciona']) {
+  for(const label of ['Proprietários','Confiança em cada etapa','Confiança comprovada','Como funciona','Dúvidas frequentes']) {
     assert.ok(home.includes('<span class="'+expected+'">'+label+'</span>'),label);
   }
 });
@@ -65,4 +65,10 @@ test('hero usa três cards com ícones SVG decorativos e as copys aprovadas',()=
     assert.match(body,/<svg[^>]+aria-hidden="true"[^>]*>/);
     for(const value of ['lucide-'+icon,title,text]) assert.ok(body.includes(value),value);
   });
+});
+
+test('FAQ tem card de apoio e CTA final mantém os destinos aprovados',()=>{
+ const home=read('public/index.html');
+ assert.match(home,/<section id="faq"[\s\S]*?Tirar dúvida no WhatsApp[\s\S]*?<section id="fale-com-a-ieda"[\s\S]*?bg-moss text-white/);
+ assert.match(home,/data-cta-origin="cta_final" href="#imoveis"[^>]*bg-white text-moss/);
 });
