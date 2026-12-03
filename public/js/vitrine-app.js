@@ -717,8 +717,8 @@
                 document.querySelectorAll(".fin-pill").forEach(function (btn) {
                     const isSelected = btn.getAttribute("data-fin") === fin;
                     btn.className = isSelected
-                        ? "fin-pill px-4 py-2 rounded-xl text-xs sm:text-sm font-heading font-bold bg-moss text-white transition-all"
-                        : "fin-pill px-4 py-2 rounded-xl text-xs sm:text-sm font-heading font-semibold bg-sand text-moss hover:bg-moss-soft transition-all";
+                        ? "fin-pill min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-heading font-bold bg-moss text-white transition-all"
+                        : "fin-pill min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-heading font-semibold bg-sand text-moss hover:bg-moss-soft transition-all";
                 });
                 applyFilters('property_filter');
             }

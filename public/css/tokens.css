@@ -60,7 +60,7 @@
   --color-terracotta-highlight: #F2B5A2;
   --color-terracotta-pale: #FBE4DC;
   --color-sand-surface: #FCFBF8;
-  --touch-target-floating: 48px;
+  --touch-target-floating: 56px;
   --radius-control: .75rem;
   --color-charcoal-backdrop: color-mix(in srgb, var(--color-charcoal) 55%, transparent);
   --color-overlay: rgb(0 0 0 / .48);

@@ -108,6 +108,5 @@
   border-radius:var(--radius-pill);
   background:var(--color-whatsapp);color:var(--color-white);
 }
-.floating-whatsapp svg {paint-order:stroke fill;stroke:var(--color-whatsapp-ink);stroke-width:.85;stroke-linejoin:round}
 .floating-whatsapp:hover {box-shadow:var(--shadow-card)}
 .floating-whatsapp:focus-visible {outline:2px solid var(--color-moss);outline-offset:3px}

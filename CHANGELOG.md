@@ -5,6 +5,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.5] — 2026-12-03
+
+- Filtros detalhados recolhidos por padrão, com finalidades e contador sempre visíveis.
+- Botão flutuante circular de 56 px e balão branco sem monofone e rodapé compacto compartilhado pela vitrine e pelo blog.
+
 ## [4.13.4] — 2026-12-02
 
 - Rótulos de Diferenciais, Depoimentos e Como funciona seguem a mesma estrutura e escala de Proprietários, em caixa alta e Terracota de alto contraste.

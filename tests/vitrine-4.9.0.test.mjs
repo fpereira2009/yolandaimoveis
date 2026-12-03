@@ -82,8 +82,8 @@ test('faixa inclusiva, limites independentes, invalidez, limpeza e privacidade',
   assert.equal(JSON.stringify(window.dataLayer).includes('privado@example.test'),false);
   assert.equal(window.dataLayer.at(-1).property_code,null);
   assert.equal(window.dataLayer.at(-1).property_price,null);
-  const panel = home.slice(home.indexOf('<!-- Barra de Filtros Interativos -->'),home.indexOf('<!-- Grid Responsivo'));
-  const reset = panel.match(/<\/fieldset>\s*<button type="button" onclick="([^"]+)"\s+class="property-detail-control[^"]+">\s*Limpar filtros\s*<\/button>\s*<\/div>\s*$/);
+  const panel = home.slice(home.indexOf('<div id="property-filters"'),home.indexOf('<!-- Grid Responsivo'));
+  const reset = panel.match(/<\/fieldset>\s*<button type="button" onclick="([^"]+)"\s+class="property-detail-control[^"]+">\s*Limpar filtros\s*<\/button>\s*<\/div>\s*<\/div>\s*$/);
   assert.ok(reset);
   assert.equal((panel.match(/onclick="resetFilters\(\)"/g) || []).length,1);
   nodes['filter-type'].value = 'Casa';

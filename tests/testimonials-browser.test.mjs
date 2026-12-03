@@ -419,16 +419,21 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           const filters=document.getElementById(toggle.getAttribute('aria-controls'));
           const floating=document.querySelector('[data-contact-origin=floating_button]');
           const marker=document.querySelector('#inicio .bg-whatsapp');
-          toggle.click();
           const closed=filters.hidden && toggle.getAttribute('aria-expanded')==='false';
+          const buy=document.querySelector('[data-fin=Comprar]');
+          const parity=['height','borderRadius','fontSize'].every(key=>getComputedStyle(buy)[key]===getComputedStyle(toggle)[key]);
+          const integrated=filters.parentElement.contains(toggle) && getComputedStyle(filters).borderTopWidth==='0px';
+          const toolbar=[...document.querySelectorAll('[data-fin],#results-counter')].every(el=>el.getClientRects().length);
           toggle.click();
+          const footerLink=document.querySelector('footer [data-contact-origin=footer]');
           const hero=document.querySelector('[data-cta-origin=hero]');
           const rgb=value=>value.match(/[\\d.]+/g).slice(0,3).map(Number);
           const luma=input=>rgb(input).map(value=>value/255).map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4).reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0);
           const primary=getComputedStyle(hero);
           const ratio=(luma(primary.color)+.05)/(luma(primary.backgroundColor)+.05);
-          return closed && !filters.hidden && toggle.getAttribute('aria-expanded')==='true' && toggle.offsetHeight>=44 && toggle.offsetWidth>=44 &&
-            getComputedStyle(marker).backgroundColor==='rgb(37, 211, 102)' && floating.offsetHeight>=48 && floating.offsetWidth>=48 && !floating.textContent.trim() &&
+          const footerContrast=(luma(getComputedStyle(footerLink).color)+.05)/(luma(getComputedStyle(footerLink.closest("footer")).backgroundColor)+.05);
+          return parity && integrated && footerContrast>=4.5 && closed && toolbar && footerLink.offsetHeight>=44 && getComputedStyle(footerLink).color==="rgb(255, 194, 174)" && !filters.hidden && toggle.getAttribute('aria-expanded')==='true' && toggle.offsetHeight>=44 && toggle.offsetWidth>=44 &&
+            getComputedStyle(marker).backgroundColor==='rgb(37, 211, 102)' && floating.offsetHeight===56 && floating.offsetWidth===56 && getComputedStyle(floating).borderRadius==="9999px" && !floating.textContent.trim() &&
             hero.textContent.trim()==='Ver imóveis disponíveis' && ratio>=4.5 && !!document.querySelector('.testimonial-card .testimonial-attribution strong') &&
             [...document.querySelectorAll('.property-type-controls button')].every(btn=>btn.querySelector('svg') && (!btn.getClientRects().length || btn.offsetHeight>=44 && btn.offsetWidth>=44));
         })()`));
@@ -587,7 +592,6 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         assert.deepEqual(geometry.ctaStyles[0],geometry.ctaStyles[1]);
         assert.match(geometry.ctaStyles[0][0],/Plus Jakarta Sans/);
         assert.deepEqual(geometry.ctaStyles[0].slice(1),['14px','14px','700']);
-        if (width>=768) assert.equal(geometry.footerLines,1);
         assert.equal(whatsapp[2]===properties[2],width>=640);
         assert.deepEqual(properties.slice(3),['rgb(255, 255, 255)','rgb(44, 74, 62)','14px','700','#imoveis','cta_final',null]);
         assert.equal(whatsapp[9],'cta_final');
@@ -628,6 +632,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         await until(() => evaluate("howNavigation.some(event=>event.direction==='prev' && event.step_number===1)"));
         await evaluate("document.querySelector('[aria-controls=blog-track][data-step=\"1\"]').click()");
         await until(() => evaluate("document.getElementById('blog-track').scrollLeft>0"));
+        await until(() => evaluate("document.querySelector('[aria-controls=blog-track][data-step=\"-1\"]').getAttribute('aria-disabled')==='false'"));
         await evaluate("document.querySelector('[aria-controls=blog-track][data-step=\"-1\"]').click()");
         await until(() => evaluate("document.getElementById('blog-track').scrollLeft===0"));
         const howPosition = () => evaluate("document.getElementById('how-track').scrollLeft");

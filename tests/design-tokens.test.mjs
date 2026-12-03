@@ -25,7 +25,7 @@ test('paleta oficial e escalas de Vitrine e CRM alimentam o Tailwind compartilha
 test('páginas e SSR carregam os tokens, e os estilos CRM e editorial usam as definições comuns',()=>{
   const pages = ['public/index.html','public/app/index.html','public/privacidade.html','public/termos.html','public/404.html',
     'functions/imoveis/[slug].js','functions/_shared/property-seo.js','functions/_shared/blog-pages.js'];
-  for (const path of pages) assert.match(read(path),/href="\/css\/tokens.css\?v=4.13.3"/,path);
+  for (const path of pages) assert.match(read(path),/href="\/css\/tokens.css\?v=4\.13\.[35]"/,path);
   assert.doesNotMatch(read('public/app/index.html'),/cdn.tailwindcss.com|tailwind\.config\s*=/);
   for (const path of ['public/app/hub.css','public/css/editorial.css','public/css/property-features.css','public/css/consent.css']) {
     const styles=read(path);
@@ -39,7 +39,7 @@ test('páginas e SSR carregam os tokens, e os estilos CRM e editorial usam as de
 test('hero, filtros, depoimentos e captação expõem as novas copys sem trocar os vínculos',()=>{
   const home=read('public/index.html');
   for(const text of ['Atendimento personalizado com hora marcada','Confiança em cada etapa','Confiança comprovada','Relatos autorizados de clientes atendidos em Resende e região','Detalhe do imóvel e mensagem para a corretora']) assert.ok(home.includes(text),text);
-  assert.match(home,/aria-expanded="true" aria-controls="property-filters"/);
+  assert.match(home,/aria-expanded="false" aria-controls="property-filters"/);
   assert.match(home,/data-contact-origin="floating_button"[\s\S]*?aria-label="Falar com a Iêda no WhatsApp"[\s\S]*?<svg/);
   assert.match(read('public/js/testimonials.js'),/testimonial-attribution/);
 });
@@ -71,4 +71,16 @@ test('FAQ tem card de apoio e CTA final mantém os destinos aprovados',()=>{
  const home=read('public/index.html');
  assert.match(home,/<section id="faq"[\s\S]*?Tirar dúvida no WhatsApp[\s\S]*?<section id="fale-com-a-ieda"[\s\S]*?bg-moss text-white/);
  assert.match(home,/data-cta-origin="cta_final" href="#imoveis"[^>]*bg-white text-moss/);
+});
+
+test('catálogo inicia com controles rápidos visíveis e rodapé contém os destinos aprovados',()=>{
+ const home=read('public/index.html');
+ const compact=home.slice(home.indexOf('data-fin="Todos"'),home.indexOf('id="property-filters" hidden'));
+ for(const value of ['Todos os Imóveis','Comprar','Alugar','id="results-counter"','Exibir filtros']) assert.ok(compact.includes(value),value);
+ assert.match(css,/--touch-target-floating: 56px;/);
+ const floating=home.match(/<a data-contact-origin="floating_button"[\s\S]*?<\/a>/)[0];
+ assert.match(floating,/rounded-full[\s\S]*?<svg[^>]*fill="none"[^>]*stroke="currentColor"[^>]*><path d="M7\.4 20\.1 2 22l1\.8-5\.2A9\.5 9\.5 0 1 1 7\.4 20\.1Z"\/><\/svg>\s*<\/a>/);
+ assert.doesNotMatch(floating,/<span/);
+ const footer=home.match(/<footer[\s\S]*?<\/footer>/)[0];
+ for(const value of ['/privacidade','/termos','Área da Corretora','data-cookie-preferences','(24) 99904-0775','Regiões de Atuação','Contato Direto','md:grid-cols-3']) assert.ok(footer.includes(value),value);
 });

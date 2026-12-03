@@ -38,7 +38,7 @@
 }
 </script>
 
-    <link rel="stylesheet" href="/css/editorial.css?v=4.13.4">
+    <link rel="stylesheet" href="/css/editorial.css?v=4.13.5">
     <link rel="stylesheet" href="/css/consent.css?v=4.13.0"><script src="/js/consent.js?v=4.13.0" defer></script>
 
     <meta charset="UTF-8">
@@ -64,7 +64,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 
     <!-- CSS compilado e servido localmente pelo Cloudflare Pages -->
-    <link rel="stylesheet" href="/css/tokens.css?v=4.13.3">
+    <link rel="stylesheet" href="/css/tokens.css?v=4.13.5">
     <link rel="stylesheet" href="/css/tailwind.min.css">
     <link rel="stylesheet" href="/css/property-features.css?v=4.13.3">
 
@@ -335,33 +335,30 @@
                 </div>
             </div>
 
-            <button id="property-filters-toggle" type="button" hidden aria-expanded="true" aria-controls="property-filters" class="property-detail-control px-5 py-2.5 rounded-xl bg-moss text-white font-heading font-bold text-sm">Ocultar filtros</button>
-
-            <!-- Barra de Filtros Interativos -->
-            <div id="property-filters" class="bg-white p-4 sm:p-5 rounded-3xl border border-sand-border shadow-card space-y-4">
-
-                <!-- Abas Rápidas de Finalidade + Contagem -->
-                <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-sand-border">
-                    <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <div class="bg-white rounded-2xl border border-sand-border shadow-card">
+            <div class="flex flex-wrap items-center justify-between gap-3 p-3">
+                    <div class="flex flex-wrap items-center gap-2">
                         <button type="button" onclick="setFinalidadeFilter('Todos')" data-fin="Todos"
-                                class="fin-pill px-4 py-2 rounded-xl text-xs sm:text-sm font-heading font-bold bg-moss text-white transition-all">
+                                class="fin-pill min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-heading font-bold bg-moss text-white transition-all">
                             Todos os Imóveis
                         </button>
                         <button type="button" onclick="setFinalidadeFilter('Comprar')" data-fin="Comprar"
-                                class="fin-pill px-4 py-2 rounded-xl text-xs sm:text-sm font-heading font-semibold bg-sand text-moss hover:bg-moss-soft transition-all">
+                                class="fin-pill min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-heading font-semibold bg-sand text-moss hover:bg-moss-soft transition-all">
                             Comprar
                         </button>
                         <button type="button" onclick="setFinalidadeFilter('Alugar')" data-fin="Alugar"
-                                class="fin-pill px-4 py-2 rounded-xl text-xs sm:text-sm font-heading font-semibold bg-sand text-moss hover:bg-moss-soft transition-all">
+                                class="fin-pill min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-heading font-semibold bg-sand text-moss hover:bg-moss-soft transition-all">
                             Alugar
                         </button>
                     </div>
 
-                    <span id="results-counter" class="text-xs font-bold text-moss">
+                <button id="property-filters-toggle" type="button" hidden aria-expanded="false" aria-controls="property-filters" class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-heading font-semibold bg-sand text-moss hover:bg-moss-soft">Exibir filtros</button>
+                <span id="results-counter" class="text-xs font-bold text-moss">
                         <!-- results-counter -->
                     </span>
-                </div>
+            </div>
 
+            <div id="property-filters" hidden class="px-3 pb-3 space-y-4">
                 <!-- Inputs de Filtro Detalhado -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
 
@@ -441,6 +438,7 @@
                         class="property-detail-control px-5 py-2.5 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-xs">
                     Limpar filtros
                 </button>
+            </div>
             </div>
 
             <!-- Grid Responsivo de Cards de Imóveis -->
@@ -645,8 +643,8 @@
 </main>
 
     <!-- ==================== 6. FOOTER ==================== -->
-    <footer class="bg-moss-dark text-sand/85 pt-12 pb-24 sm:pb-12 px-4 sm:px-6 lg:px-8 border-t border-white/10">
-        <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8 pb-8 border-b border-white/10">
+        <footer class="bg-moss text-sand/85 pt-6 pb-20 sm:pb-6 px-4 sm:px-6 lg:px-8 border-t border-white/10">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-4 pb-4">
 
             <div class="space-y-3">
                 <div class="flex items-center gap-3">
@@ -664,15 +662,15 @@
                 </p>
             </div>
 
-            <div class="space-y-2 text-xs md:col-span-2">
+            <div class="space-y-2 text-xs">
                 <p class="font-heading font-bold text-white text-sm mb-2">Regiões de Atuação</p>
                 <p class="footer-service-area">Atendimento em Resende, Itatiaia (incluindo Penedo), Quatis e Porto Real.</p>
             </div>
 
-            <div class="space-y-2.5 text-xs md:col-start-2 md:row-start-1">
+            <div class="space-y-2 text-xs">
                 <p class="font-heading font-bold text-white text-sm mb-2">Contato Direto</p>
                 <a data-contact-origin="footer" href="https://wa.me/5524999040775" target="_blank" rel="noopener noreferrer"
-                   class="inline-flex items-center gap-2 text-white font-bold hover:text-terracotta-on-dark transition-colors">
+                   class="inline-flex min-h-[44px] items-center gap-2 text-terracotta-on-dark font-bold hover:underline transition-colors">
                     <i data-lucide="message-circle" class="w-4 h-4 text-whatsapp"></i>
                     <span>(24) 99904-0775</span>
                 </a>
@@ -681,7 +679,7 @@
 
         </div>
 
-        <div class="max-w-7xl mx-auto pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-sand/60">
+        <div class="max-w-7xl mx-auto border-t border-white/10 pt-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-sand/60">
             <p>© <span id="current-year">2026</span> Yolanda Transações Imobiliárias — Iêda Holanda Ferreira Sousa (CRECI-RJ 112406).</p>
             <nav aria-label="Links do rodapé" class="flex flex-wrap justify-center items-center gap-4">
                 <a href="/blog" class="min-h-[44px] inline-flex items-center hover:underline">Blog</a>
@@ -697,8 +695,8 @@
     <!-- BOTÃO FLUTUANTE WHATSAPP -->
     <a data-contact-origin="floating_button" href="https://wa.me/5524999040775?text=Ol%C3%A1%20I%C3%AAda%20Holanda!%20Gostaria%20de%20mais%20informa%C3%A7%C3%B5es%20sobre%20im%C3%B3veis."
        target="_blank" rel="noopener noreferrer" aria-label="Falar com a Iêda no WhatsApp" title="Falar com a Iêda no WhatsApp"
-       class="fixed bottom-5 right-5 z-40 floating-whatsapp shadow-float">
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="currentColor"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.88-.79-1.48-1.77-1.65-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.49 0 1.47 1.07 2.89 1.22 3.09.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.42.25-.7.25-1.3.17-1.42-.07-.13-.27-.2-.57-.35ZM12 22a9.96 9.96 0 0 1-4.79-1.23L2 22l1.23-5.07A9.95 9.95 0 0 1 2 12 10 10 0 1 1 12 22Zm0-18a8 8 0 0 0-6.85 12.14l.21.36-.64 2.63 2.69-.64.35.21A8 8 0 1 0 12 4Z"/></svg>
+       class="fixed bottom-5 right-5 z-40 rounded-full floating-whatsapp shadow-float">
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7.4 20.1 2 22l1.8-5.2A9.5 9.5 0 1 1 7.4 20.1Z"/></svg>
     </a>
 
     <!-- ==================== 7. MODAL DETALHES DO IMÓVEL ==================== -->
@@ -723,6 +721,6 @@
     <script src="/js/editorial.js?v=4.13.3" defer></script>
     <script src="/js/blog-client.js?v=4.13.0" defer></script>
     <script type="module" src="/js/testimonials.js?v=4.13.3"></script>
-    <script src="/js/vitrine-app.js?v=4.13.3" defer></script>
+    <script src="/js/vitrine-app.js?v=4.13.5" defer></script>
 </body>
 </html>
