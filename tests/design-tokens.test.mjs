@@ -51,3 +51,18 @@ test('os quatro rótulos de seção usam o mesmo span e as classes de Proprietá
     assert.ok(home.includes('<span class="'+expected+'">'+label+'</span>'),label);
   }
 });
+
+test('hero usa três cards com ícones SVG decorativos e as copys aprovadas',()=>{
+  const home=read('public/index.html');
+  const grid=home.match(/<ul id="hero-highlights" class="([^"]+)">([\s\S]*?)<\/ul>/);
+  assert.match(grid[1],/grid-cols-1 sm:grid-cols-3/);
+  const cards=[...grid[2].matchAll(/<li class="([^"]+)">([\s\S]*?)<\/li>/g)];
+  const expected=[['badge-check','CRECI-RJ 112406','Atuação regularizada'],['map-pin','4 Cidades','Resende, Itatiaia, Quatis e Porto Real'],['user-check','Atenção Exclusiva','Presencial ou videochamada']];
+  assert.equal(cards.length,expected.length);
+  cards.forEach(([,classes,body],index)=>{
+    const [icon,title,text]=expected[index];
+    assert.match(classes,/flex items-center gap-3.5 bg-white rounded-2xl border border-sand-border shadow-card/);
+    assert.match(body,/<svg[^>]+aria-hidden="true"[^>]*>/);
+    for(const value of ['lucide-'+icon,title,text]) assert.ok(body.includes(value),value);
+  });
+});

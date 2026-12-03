@@ -456,6 +456,34 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           }
           t.diagnostic('Rótulos de seção '+width+'px '+JSON.stringify({style:labels[0].style,surfaces:labels.map(({background,contrast})=>({background,contrast}))}));
         }
+        if ([360,390,430,1280].includes(width)) {
+          const cards = await evaluate(`(() => {
+            const grid=document.getElementById('hero-highlights');
+            const entries=[...grid.children];
+            const luma=rgb=>rgb.map(c=>c/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
+            const rgb=value=>value.match(/[\\d.]+/g).map(Number);
+            const contrast=(foreground,background)=>{
+              const base=rgb(background);
+              const [r,g,b,a=1]=rgb(foreground);
+              const blended=[r,g,b].map((channel,i)=>channel*a+base[i]*(1-a));
+              const pair=[luma(blended),luma(base.slice(0,3))].sort((a,b)=>a-b);
+              return (pair[1]+.05)/(pair[0]+.05);
+            };
+            return {
+              columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+              fits:entries.every(card=>[card,...card.querySelectorAll('p')].every(el=>el.scrollWidth<=el.clientWidth)),
+              icons:entries.map(card=>{const box=card.firstElementChild;return [box.offsetWidth,box.offsetHeight];}),
+              boxes:entries.map(card=>{const r=card.getBoundingClientRect();return [r.top,r.height];}),
+              contrast:entries.flatMap(card=>[...card.querySelectorAll('p')].map(node=>
+                contrast(getComputedStyle(node).color,getComputedStyle(card).backgroundColor))),
+            };
+          })()`);
+          assert.equal(cards.columns,width<640?1:3);
+          assert.ok(cards.fits && cards.contrast.every(ratio=>ratio>=4.5));
+          assert.deepEqual(cards.icons,[[44,44],[44,44],[44,44]]);
+          if (width>=640) assert.ok(cards.boxes.every(box=>box[0]===cards.boxes[0][0] && box[1]===cards.boxes[0][1]));
+          t.diagnostic('Cards do hero '+width+'px '+JSON.stringify(cards));
+        }
         const shelves = await evaluate(`['.property-type-track','#testimonials-track','#how-track','#blog-track'].map(selector=>{
           const element=document.querySelector(selector);
           const css=getComputedStyle(element);

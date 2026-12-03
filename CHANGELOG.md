@@ -8,6 +8,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 ## [4.13.4] — 2026-12-02
 
 - Rótulos de Diferenciais, Depoimentos e Como funciona seguem a mesma estrutura e escala de Proprietários, em caixa alta e Terracota de alto contraste.
+- Hero com três cards de credenciamento, cidades atendidas e atendimento presencial ou por videochamada, com ícones SVG locais e grade responsiva.
 
 ## [4.13.3] — 2026-12-02
 
