@@ -5,6 +5,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.6] — 2026-12-03
+
+- Ações de detalhes dos imóveis com texto branco sobre Musgo no modal e na ficha SSR.
+- Blog da vitrine com novo cabeçalho, carrossel e cards. A seção aparece a partir de um artigo publicado.
+
 ## [4.13.5] — 2026-12-03
 
 - Filtros detalhados recolhidos por padrão, com finalidades e contador sempre visíveis.

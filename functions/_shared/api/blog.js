@@ -1,7 +1,7 @@
 import {HttpError, json} from './common.js';
 import {renderMarkdown} from '../../../public/js/blog-markdown.js';
 
-export const MIN_ARTICLES = 3;
+export const MIN_ARTICLES = 1;
 export const blogImageUrl = key => '/api/media/file/' + key;
 const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const slugify = value => normalize(value).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80).replace(/-$/, '');
@@ -17,7 +17,7 @@ const idOf = value => {
   if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, 'Identificador inválido.');
   return id;
 };
-const publicFields = 'p.slug,p.titulo,p.resumo,p.capa_alt,p.publicado_em,p.atualizado_em,p.tempo_leitura_min,c.nome AS categoria,c.slug AS categoria_slug,i.object_key,i.thumb_key';
+const publicFields = 'p.slug,p.titulo,p.resumo,p.capa_alt,p.publicado_em,p.atualizado_em,p.tempo_leitura_min,p.destaque,c.nome AS categoria,c.slug AS categoria_slug,i.object_key,i.thumb_key';
 const joined = ' FROM blog_posts p JOIN blog_categories c ON c.id=p.categoria_id JOIN blog_post_images i ON i.id=p.capa_image_id AND i.post_id=p.id';
 const display = row => {
   const {object_key, thumb_key, ...post} = row;

@@ -38,7 +38,7 @@
 }
 </script>
 
-    <link rel="stylesheet" href="/css/editorial.css?v=4.13.5">
+    <link rel="stylesheet" href="/css/editorial.css?v=4.13.6">
     <link rel="stylesheet" href="/css/consent.css?v=4.13.0"><script src="/js/consent.js?v=4.13.0" defer></script>
 
     <meta charset="UTF-8">
@@ -620,7 +620,23 @@
     </section>
 
         <section id="blog" class="editorial-section py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-t border-sand-border/80" hidden>
-        <div class="max-w-7xl mx-auto space-y-6"><div class="testimonial-heading"><div><p class="text-xs font-bold uppercase tracking-widest text-terracotta">Blog</p><h2 class="font-heading text-vitrine-h2 font-extrabold text-moss">Artigos da Iêda</h2></div><div class="property-type-controls editorial-controls" hidden><button type="button" aria-controls="blog-track" aria-label="Rolar para a esquerda" data-step="-1"><i data-lucide="chevron-left" class="w-5 h-5" aria-hidden="true"></i></button><button type="button" aria-controls="blog-track" aria-label="Rolar para a direita" data-step="1"><i data-lucide="chevron-right" class="w-5 h-5" aria-hidden="true"></i></button></div></div><ul id="blog-track" class="editorial-track" tabindex="0" aria-label="Artigos"></ul><a data-cta-origin="blog" class="property-detail-control px-5 py-2.5 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-xs" href="/blog">Ver todos os artigos</a></div>
+        <div class="max-w-7xl mx-auto space-y-6">
+            <header class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                <div class="min-w-0 space-y-2">
+                    <span class="text-xs font-bold uppercase tracking-widest text-terracotta">Blog</span>
+                    <h2 class="font-heading text-vitrine-h2 font-extrabold text-moss">Informação para decidir com segurança</h2>
+                    <p>Guias práticos sobre compra, venda, locação e financiamento em Resende e região.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5 lg:shrink-0">
+                    <a data-cta-origin="blog" class="inline-flex items-center min-h-[44px] rounded-full bg-white hover:bg-sand text-moss border border-sand-border px-4 py-2.5 font-heading font-semibold text-sm" href="/blog">Ver todos os artigos →</a>
+                    <div class="property-type-controls editorial-controls" hidden>
+                        <button type="button" aria-controls="blog-track" aria-label="Artigos anteriores" data-step="-1"><i data-lucide="chevron-left" class="w-5 h-5" aria-hidden="true"></i></button>
+                        <button type="button" aria-controls="blog-track" aria-label="Próximos artigos" data-step="1"><i data-lucide="chevron-right" class="w-5 h-5" aria-hidden="true"></i></button>
+                    </div>
+                </div>
+            </header>
+            <ul id="blog-track" class="editorial-track scroll-smooth" tabindex="0" aria-label="Artigos"></ul>
+        </div>
     </section>
     <!-- blog-seed -->
     <section id="faq" class="editorial-section bg-sand py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-t border-sand-border/80">
@@ -719,8 +735,8 @@
     <script src="/js/crm-input-masks.js?v=4.9.0" defer></script>
     <script src="/js/analytics.js?v=4.13.0&amp;rev=4.13.3" defer></script>
     <script src="/js/editorial.js?v=4.13.3" defer></script>
-    <script src="/js/blog-client.js?v=4.13.0" defer></script>
+    <script src="/js/blog-client.js?v=4.13.6" defer></script>
     <script type="module" src="/js/testimonials.js?v=4.13.3"></script>
-    <script src="/js/vitrine-app.js?v=4.13.5" defer></script>
+    <script src="/js/vitrine-app.js?v=4.13.6" defer></script>
 </body>
 </html>

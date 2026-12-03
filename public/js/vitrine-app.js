@@ -1057,7 +1057,7 @@
                             '</div>' +
 
                             '<button type="submit" form="interest-form" id="interest-submit" title="Quero mais detalhes" aria-label="Quero mais detalhes" ' +
-                               'class="py-3.5 px-6 rounded-xl bg-whatsapp hover:brightness-105 text-white font-heading font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all">' +
+                               'class="min-h-[44px] py-3.5 px-6 rounded-xl bg-moss hover:bg-moss-light focus-visible:ring-2 focus-visible:ring-moss text-white font-heading font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all">' +
                                 '<i data-lucide="message-circle" class="w-5 h-5" aria-hidden="true"></i>' +
                                 '<span>Quero mais detalhes</span>' +
                             '</button>' +

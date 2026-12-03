@@ -53,7 +53,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       const blog = Array.from({length:articleCount},(_,i) => ({
         slug:'guia-sintetico-'+(i+1), titulo:'Guia sintético de compra', resumo:'Resumo sintético',
         capa_alt:'Paisagem sintética', publicado_em:'2026-12-01T10:00:00Z', atualizado_em:'2026-12-01T10:00:00Z',
-        tempo_leitura_min:2, categoria:'Compra', categoria_slug:'compra',
+        tempo_leitura_min:2, destaque:i===0?1:0, categoria:'Compra', categoria_slug:'compra',
         object_key:'blog/1/12345678-1234-4234-a234-1234567890ab.webp',
         thumb_key:'blog/1/12345678-1234-4234-a234-1234567890ab-thumb.webp',
         corpo_html:'<h2>Compra planejada</h2><p>Texto sintético para leitura.</p>',
@@ -489,6 +489,25 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           if (width>=640) assert.ok(cards.boxes.every(box=>box[0]===cards.boxes[0][0] && box[1]===cards.boxes[0][1]));
           t.diagnostic('Cards do hero '+width+'px '+JSON.stringify(cards));
         }
+        const blog = await evaluate(`(() => {
+          const track=document.getElementById('blog-track');
+          const b=track.getBoundingClientRect();
+          const cards=[...track.children].map(el=>el.getBoundingClientRect());
+          return {full:cards.filter(el=>el.right<=b.right+1).length,partial:(b.right-cards[3].left)/cards[3].width,
+            cta:document.querySelector('#blog [data-cta-origin]').offsetHeight,
+            featured:track.firstElementChild.textContent.includes('Destaque'),
+            target:[...document.querySelectorAll('#blog button')].every(el=>el.offsetHeight>=44&&el.offsetWidth>=44),
+            metadata:!!track.querySelector('time'),read:track.textContent.includes('Ler artigo →')&&track.textContent.includes('2 min')};
+        })()`);
+        assert.ok(blog.featured && blog.metadata && blog.read && blog.target && blog.cta>=44);
+        if(width===1280) {assert.equal(blog.full,3);assert.ok(Math.abs(blog.partial-.15)<.01);}
+        await evaluate("openPropertyModal('YTI-0001')");
+        const details=await evaluate(`(() => {const btn=document.getElementById('interest-submit'); const css=getComputedStyle(btn);
+          return [css.color,css.backgroundColor,btn.offsetHeight];})()`);
+        assert.equal(details[0],'rgb(255, 255, 255)');
+        assert.ok(details[2]>=44 && (luminance(details[0])+.05)/(luminance(details[1])+.05)>=4.5);
+        await evaluate("closePropertyModal()");
+        t.diagnostic(width+'px Blog e detalhes '+JSON.stringify({blog,details}));
         const shelves = await evaluate(`['.property-type-track','#testimonials-track','#how-track','#blog-track'].map(selector=>{
           const element=document.querySelector(selector);
           const css=getComputedStyle(element);
@@ -498,7 +517,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         for (const shelf of shelves) assert.deepEqual(shelf,['none','none','0px','0px','auto','x mandatory',true]);
         const geometry = await evaluate(`(() => {
           const clear = document.querySelector('button[onclick="resetFilters()"]');
-          const buttons = ['#blog [data-cta-origin="blog"]','#como-funciona [data-contact-origin="como_funciona"]'].map(selector => document.querySelector(selector));
+          const buttons = ['#como-funciona [data-contact-origin="como_funciona"]'].map(selector => document.querySelector(selector));
           const style = element => {
             const css = getComputedStyle(element);
             return [element.offsetHeight,css.padding,css.border,css.borderRadius,css.fontFamily,css.fontSize,css.fontWeight,css.backgroundColor,css.color];
@@ -706,8 +725,10 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       }
     }
   }
-  await load('count=3&articles=2');
+  await load('count=3&articles=0');
   assert.equal(await evaluate("document.querySelector('#blog').hidden && [...document.querySelectorAll('[data-blog-link]')].every(el=>el.hidden)"),true);
+  await load('count=3&articles=1');
+  assert.equal(await evaluate("document.querySelector('#blog-track').children.length && !document.querySelector('#blog').hidden"),true);
   await load('count=3&articles=3');
   assert.equal(await evaluate("document.querySelector('#blog-track').children.length"),3);
   const faq = await evaluate(`(()=>{const [first,second]=document.querySelectorAll('[data-faq]');
@@ -731,6 +752,19 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     const articlePath = '/blog/' + published[0].slug;
     const sitemap = await (await fetch(exp+'/sitemap.xml')).text();
     const propertyPath = new URL(sitemap.match(/<loc>([^<]+\/imoveis\/[^<]+)<\/loc>/)[1]).pathname;
+    for (const width of [360,390,430,1280]) {
+      await viewport(width);
+      await command('Page.navigate',{url:exp+propertyPath});
+      await until(() => evaluate('document.readyState === "complete" && location.href === ' + JSON.stringify(exp+propertyPath)));
+      const controls = await evaluate("Array.from(document.querySelectorAll('[data-contact-origin=seo_sidebar], #seo-interest button[type=submit]'), el => [getComputedStyle(el).color,getComputedStyle(el).backgroundColor,el.offsetHeight])");
+      assert.equal(controls.length,2);
+      for (const [color,background,height] of controls) {
+        assert.equal(color,'rgb(255, 255, 255)');
+        assert.equal(background,'rgb(44, 74, 62)');
+        assert.ok(height >= 44);
+      }
+      t.diagnostic(width+'px ficha SSR '+JSON.stringify(controls));
+    }
     for (const width of [360,768,1280]) {
       await viewport(width);
       for (const path of ['/',propertyPath,'/blog',articlePath,'/app/']) {

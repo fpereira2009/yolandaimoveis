@@ -84,3 +84,11 @@ test('catálogo inicia com controles rápidos visíveis e rodapé contém os des
  const footer=home.match(/<footer[\s\S]*?<\/footer>/)[0];
  for(const value of ['/privacidade','/termos','Área da Corretora','data-cookie-preferences','(24) 99904-0775','Regiões de Atuação','Contato Direto','md:grid-cols-3']) assert.ok(footer.includes(value),value);
 });
+
+test('detalhes preservam branco sobre Musgo e blog expõe cabeçalho editorial',()=>{
+ const home=read('public/index.html');
+ assert.match(home,/Informação para decidir com segurança/);
+ assert.match(home,/Ver todos os artigos →/);
+ assert.match(read('public/js/vitrine-app.js'),/id="interest-submit"[^\n]+\n[^\n]+bg-moss[^\n]+text-white/);
+ assert.match(read('functions/_shared/property-seo.js'),/data-contact-origin="seo_sidebar"[^\n]+bg-moss[^\n]+text-white[^\n]+Quero mais detalhes/);
+});
