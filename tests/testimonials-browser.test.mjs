@@ -433,6 +433,29 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
             [...document.querySelectorAll('.property-type-controls button')].every(btn=>btn.querySelector('svg') && (!btn.getClientRects().length || btn.offsetHeight>=44 && btn.offsetWidth>=44));
         })()`));
         assert.equal(await evaluate("getComputedStyle(document.querySelector('.faq-sign'),'::before').color"),'rgb(200, 109, 81)');
+        if ([360,390,430,1280].includes(width)) {
+          const labels = await evaluate(`(() => {
+            const properties=['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textTransform','display','color','backgroundColor','padding','borderWidth','borderStyle','borderRadius'];
+            const ids=['#anunciar','#diferenciais','#depoimentos','#como-funciona'];
+            const expected=['Proprietários','Confiança em cada etapa','Confiança comprovada','Como funciona'];
+            const luminance=value=>value.match(/[\\d.]+/g).slice(0,3).map(Number).map(c=>c/255)
+              .map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
+            return ids.map((id,i)=>{
+              const label=[...document.querySelectorAll(id+' span')].find(node=>node.textContent===expected[i]);
+              const css=getComputedStyle(label);
+              let surface=label;
+              while (surface && getComputedStyle(surface).backgroundColor==='rgba(0, 0, 0, 0)') surface=surface.parentElement;
+              const background=getComputedStyle(surface).backgroundColor;
+              const pair=[css.color,background].map(luminance).sort((a,b)=>a-b);
+              return {style:Object.fromEntries(properties.map(key=>[key,css[key]])),background,contrast:(pair[1]+.05)/(pair[0]+.05)};
+            });
+          })()`);
+          for (const label of labels) {
+            assert.deepEqual(label.style,labels[0].style,width+'px rótulos de seção');
+            assert.ok(label.contrast>=4.5,width+'px contraste do rótulo');
+          }
+          t.diagnostic('Rótulos de seção '+width+'px '+JSON.stringify({style:labels[0].style,surfaces:labels.map(({background,contrast})=>({background,contrast}))}));
+        }
         const shelves = await evaluate(`['.property-type-track','#testimonials-track','#how-track','#blog-track'].map(selector=>{
           const element=document.querySelector(selector);
           const css=getComputedStyle(element);

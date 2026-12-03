@@ -5,6 +5,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.4] — 2026-12-02
+
+- Rótulos de Diferenciais, Depoimentos e Como funciona seguem a mesma estrutura e escala de Proprietários, em caixa alta e Terracota de alto contraste.
+
 ## [4.13.3] — 2026-12-02
 
 - Vitrine com hero e textos revisados, filtros recolhíveis, chevrons compartilhados e WhatsApp flutuante só com ícone. Depoimentos com autoria na base e captação com textos atualizados. Paleta das páginas públicas e CRM vinculada aos tokens compartilhados. Sem migrations.

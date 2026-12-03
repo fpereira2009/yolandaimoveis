@@ -43,3 +43,11 @@ test('hero, filtros, depoimentos e captação expõem as novas copys sem trocar 
   assert.match(home,/data-contact-origin="floating_button"[\s\S]*?aria-label="Falar com a Iêda no WhatsApp"[\s\S]*?<svg/);
   assert.match(read('public/js/testimonials.js'),/testimonial-attribution/);
 });
+
+test('os quatro rótulos de seção usam o mesmo span e as classes de Proprietários',()=>{
+  const home=read('public/index.html');
+  const expected='text-xs font-bold uppercase tracking-widest text-terracotta';
+  for(const label of ['Proprietários','Confiança em cada etapa','Confiança comprovada','Como funciona']) {
+    assert.ok(home.includes('<span class="'+expected+'">'+label+'</span>'),label);
+  }
+});
