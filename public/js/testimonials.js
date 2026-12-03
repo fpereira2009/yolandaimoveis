@@ -20,9 +20,12 @@ import {MIN_TESTIMONIALS} from './testimonial-text.js?v=4.13.0';
     const quote = textElement('span', '“');
     quote.className = 'testimonial-quote';
     quote.setAttribute('aria-hidden', 'true');
-    element.append(quote, textElement('blockquote', item.texto), textElement('strong', item.nome_exibicao));
+    const attribution = document.createElement('div');
+    attribution.className = 'testimonial-attribution';
+    attribution.append(textElement('strong', item.nome_exibicao));
+    element.append(quote, textElement('blockquote', item.texto), attribution);
     if (typeof item.bairro === 'string' && item.bairro.trim()) {
-      element.append(textElement('span', item.bairro.trim()));
+      attribution.append(textElement('span', item.bairro.trim()));
     }
     return element;
   }

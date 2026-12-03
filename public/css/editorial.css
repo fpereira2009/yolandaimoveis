@@ -98,3 +98,19 @@
 @media(min-width:768px) { .public-blog #public-header button.md\:hidden {display:none} }
 .public-blog :is(main,#public-header,#public-footer) :is(a,button):focus-visible {outline:2px solid currentColor;outline-offset:3px}
 .public-blog .shadow-xs {box-shadow:var(--shadow-xs)}
+
+/* Controles editoriais e WhatsApp compartilham a geometria dos tokens. */
+#property-filters[hidden],#property-filters-toggle[hidden] {display:none}
+#como-funciona .property-detail-control,#blog .property-detail-control,.final-cta-actions a {
+  min-width:var(--touch-target-min);min-height:var(--touch-target-min);
+}
+.testimonial-attribution span {display:block}
+.floating-whatsapp {
+  display:grid;place-items:center;
+  width:var(--touch-target-floating);height:var(--touch-target-floating);
+  border-radius:var(--radius-pill);
+  background:var(--color-whatsapp);color:var(--color-white);
+}
+.floating-whatsapp svg {paint-order:stroke fill;stroke:var(--color-whatsapp-ink);stroke-width:.85;stroke-linejoin:round}
+.floating-whatsapp:hover {box-shadow:var(--shadow-card)}
+.floating-whatsapp:focus-visible {outline:2px solid var(--color-moss);outline-offset:3px}

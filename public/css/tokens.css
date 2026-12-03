@@ -45,6 +45,24 @@
   --color-skeleton-to: #FAF8F2;
   --color-chart-track: #EAE7DE;
 
+  --color-terracotta-text: #93432F;
+  --color-terracotta-button: #A34B34;
+  --color-terracotta-hover-aa: #803723;
+  --color-terracotta-on-dark: #FFC2AE;
+  --color-whatsapp-ink: #142720;
+  --color-ink-soft: #8B948D;
+  --color-moss-border: #CFE0D7;
+  --color-sand-quiet: #D7D1C3;
+  --color-sand-muted: #DDD8CC;
+  --color-sand-faint: #E6E2D8;
+  --color-sand-light: #E8E4DA;
+  --color-terracotta-border: #ECCBC0;
+  --color-terracotta-highlight: #F2B5A2;
+  --color-terracotta-pale: #FBE4DC;
+  --color-sand-surface: #FCFBF8;
+  --touch-target-floating: 48px;
+  --radius-control: .75rem;
+  --color-charcoal-backdrop: color-mix(in srgb, var(--color-charcoal) 55%, transparent);
   --color-overlay: rgb(0 0 0 / .48);
   --color-overlay-soft: rgb(0 0 0 / .16);
   --color-inverse-divider: rgb(255 255 255 / .1);

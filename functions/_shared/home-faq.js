@@ -34,7 +34,7 @@ const questions = [
   [
     "regioes-atendidas",
     "Quais regiões vocês atendem?",
-    "Resende, Itatiaia (incluindo o distrito de Penedo), Quatis e Porto Real."
+    "Resende, Itatiaia (incluindo Penedo), Quatis e Porto Real."
   ],
   [
     "custo-anuncio",

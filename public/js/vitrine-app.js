@@ -293,10 +293,10 @@
                 const dot = document.getElementById("catalog-live-dot");
                 const text = document.getElementById("catalog-live-text");
 
-                let dotColor = "bg-emerald-500";
-                if (state === "loading") dotColor = "bg-amber-500 animate-pulse";
+                let dotColor = "bg-whatsapp";
+                if (state === "loading") dotColor = "bg-terracotta animate-pulse";
                 else if (state === "empty") dotColor = "bg-terracotta";
-                else if (state === "error") dotColor = "bg-amber-600";
+                else if (state === "error") dotColor = "bg-terracotta-hover";
 
                 if (dot) dot.className = "w-2 h-2 rounded-full " + dotColor;
                 if (text) text.textContent = label;
@@ -548,10 +548,9 @@
                         window.YTIAnalytics?.track('property_nav', null, null, {direction});
                     });
                 });
-                if (typeof ResizeObserver !== 'function') {
-                    tracks.map(readPropertyTrack).forEach(updatePropertyTrack);
-                    return;
-                }
+                // Initialize on render, then reconcile if the track resizes.
+                tracks.map(readPropertyTrack).forEach(updatePropertyTrack);
+                if (typeof ResizeObserver !== 'function') return;
                 // A entrega do observer acontece após o layout. Leia toda a geometria antes de escrever.
                 propertyTrackObserver ??= new ResizeObserver(entries => {
                     entries.filter(entry => entry.target.isConnected)
@@ -565,15 +564,15 @@
                 const heading = 'property-type-title-' + index;
                 const track = 'property-type-track-' + index;
                 const title = esc(label);
-                const button = (step, direction, glyph) =>
+                const button = (step, direction, icon) =>
                     '<button type="button" data-property-scroll="' + step + '" aria-controls="' + track +
-                    '" aria-label="Rolar ' + title + ' para a ' + direction + '">' + glyph + '</button>';
+                    '" aria-label="Rolar ' + title + ' para a ' + direction + '">' + '<i data-lucide="' + icon + '" class="w-5 h-5" aria-hidden="true"></i></button>';
                 return '<section class="property-type-row col-span-full">' +
                     '<div class="property-type-header">' +
                         '<h3 id="' + heading + '" class="font-heading font-bold text-moss">' + title +
                             ' (Exibindo ' + items.length + (items.length === 1 ? ' Imóvel)' : ' Imóveis)') + '</h3>' +
                         '<div class="property-type-controls" data-property-track-controls hidden>' +
-                            button(-1, 'esquerda', '&lt;') + button(1, 'direita', '&gt;') +
+                            button(-1, 'esquerda', 'chevron-left') + button(1, 'direita', 'chevron-right') +
                         '</div>' +
                     '</div>' +
                     '<div class="property-type-track" id="' + track + '" data-property-track role="region" aria-labelledby="' +
@@ -633,10 +632,10 @@
                                 'Ver Detalhes' +
                             '</a>' +
                             '<button type="button" onclick="openCardInterestWhatsApp(event, \'' + esc(prop.codigo) + '\')" ' +
-                               'title="Tenho interesse pelo WhatsApp" aria-label="Tenho interesse pelo WhatsApp" ' +
+                               'title="Quero mais detalhes" aria-label="Quero mais detalhes" ' +
                                'class="flex-1 py-3 px-3 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors">' +
                                 '<i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>' +
-                                '<span>Tenho Interesse</span>' +
+                                '<span>Quero mais detalhes</span>' +
                             '</button>' +
                             '<a data-share-code="' + esc(prop.codigo) + '" href="' + esc(getSharePropertyWhatsAppLink(prop)) + '" target="_blank" rel="noopener noreferrer" ' +
                                'title="Encaminhar anúncio pelo WhatsApp" aria-label="Encaminhar anúncio pelo WhatsApp" ' +
@@ -1057,10 +1056,10 @@
                                 '</div>' +
                             '</div>' +
 
-                            '<button type="submit" form="interest-form" id="interest-submit" title="Enviar e chamar no WhatsApp" aria-label="Enviar e chamar no WhatsApp" ' +
+                            '<button type="submit" form="interest-form" id="interest-submit" title="Quero mais detalhes" aria-label="Quero mais detalhes" ' +
                                'class="py-3.5 px-6 rounded-xl bg-whatsapp hover:brightness-105 text-white font-heading font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all">' +
                                 '<i data-lucide="message-circle" class="w-5 h-5" aria-hidden="true"></i>' +
-                                '<span>Enviar e chamar no WhatsApp</span>' +
+                                '<span>Quero mais detalhes</span>' +
                             '</button>' +
                         '</div>' +
                     '</div>';

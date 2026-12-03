@@ -10,12 +10,12 @@ const clients = read('public/js/crm-clients.js');
 const funnel = read('public/js/crm-funnel.js');
 const detail = read('public/js/crm-lead-detail.js');
 // Restoration of original visible labels.
-check(home.includes('<span class="hidden sm:inline">WhatsApp</span>'), 'header text');
+check(home.includes('<span class="hidden lg:inline">Falar com a Iêda no WhatsApp</span>'), 'header text');
 check(home.includes('<span>Falar diretamente no WhatsApp</span>'), 'profile text');
 check(home.includes('<span>Enviar pelo WhatsApp</span>'), 'owner submission text');
-check(home.includes('<span class="hidden sm:inline">Falar com Iêda</span>'), 'floating text');
-check(vitrine.includes("'<span>Tenho Interesse</span>'"), 'property card interest text');
-check(vitrine.includes("'<span>Enviar e chamar no WhatsApp</span>'"), 'property detail submission text');
+check(/data-contact-origin="floating_button"[\s\S]*?aria-label="Falar com a Iêda no WhatsApp"[\s\S]*?<svg/.test(home), 'floating accessible icon');
+check(vitrine.includes("'<span>Quero mais detalhes</span>'"), 'property card interest text');
+check(vitrine.includes("'<span>Quero mais detalhes</span>'"), 'property detail submission text');
 for (const source of [clients,funnel,detail]) {
  check(!/<span>(?:Chamar no WhatsApp|WhatsApp|Ligar)<\/span>/.test(source), 'CRM contact actions use icons only');
  check(source.includes('title="Abrir conversa no WhatsApp"') && !source.includes('title="Ligar para o contato"'), 'CRM contact titles');

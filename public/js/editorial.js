@@ -48,6 +48,16 @@
   const how = document.getElementById('how-track');
   if (how) carousel(how,(step_number,direction) =>
     window.YTIAnalytics?.trackEditorial('how_it_works_step',{step_number,direction}));
+  const filtersToggle = document.getElementById('property-filters-toggle');
+  if (filtersToggle) {
+    const filters = document.getElementById(filtersToggle.getAttribute('aria-controls'));
+    filtersToggle.hidden = false;
+    filtersToggle.addEventListener('click', () => {
+      filters.hidden = !filters.hidden;
+      filtersToggle.setAttribute('aria-expanded',String(!filters.hidden));
+      filtersToggle.textContent = filters.hidden ? 'Exibir filtros' : 'Ocultar filtros';
+    });
+  }
   let current;
   document.addEventListener('click', event => {
     const faq = event.target.closest('[data-faq]');

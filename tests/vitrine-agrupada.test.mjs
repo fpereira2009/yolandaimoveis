@@ -116,7 +116,7 @@ test('controles rolam por card em cada direção e anunciam limites e ausência 
   track.scrollWidth = track.clientWidth;
   update();
   assert.equal(controls.hidden,true);
-  assert.match(css,/\.property-type-controls button \{\s*width: 44px;\s*height: 44px;[\s\S]*?background: #2c4a3e;\s*color: #fff;/);
+  assert.match(css,/\.property-type-controls button \{[^}]*width:var\(--touch-target-min\); height:var\(--touch-target-min\);[^}]*background:var\(--color-moss\); color:var\(--color-white\);/);
   assert.match(css,/overflow-x: auto;\s*scroll-snap-type: x mandatory/);
   assert.match(css,/\.property-type-track \.property-image-frame \{ aspect-ratio: 16 \/ 10; \}/);
 });

@@ -1,6 +1,6 @@
 import { makeHtml, slugId, slugFor, propertyPath, seoResponse } from '../_shared/property-seo.js';
 
-const notFound = () => seoResponse(404, `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Imóvel não encontrado | Yolanda</title><link rel="stylesheet" href="/css/tokens.css?v=4.13.2"><body style="font-family:Inter,Arial,sans-serif;background:#F5F2EB;color:#2C4A3E;text-align:center;padding:5rem 1rem"><h1>Imóvel não disponível</h1><p>Este anúncio não foi encontrado ou não está mais publicado.</p><a href="/#imoveis">Consultar outros imóveis</a></body></html>`);
+const notFound = () => seoResponse(404, `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Imóvel não encontrado | Yolanda</title><link rel="stylesheet" href="/css/tokens.css?v=4.13.3"><body style="font-family:var(--font-body);background:var(--color-sand);color:var(--color-moss);text-align:center;padding:5rem 1rem"><h1>Imóvel não disponível</h1><p>Este anúncio não foi encontrado ou não está mais publicado.</p><a href="/#imoveis">Consultar outros imóveis</a></body></html>`);
 export async function onRequestGet({request, env, params}) {
   // SEO público habilitado em Preview e Production, usando os bindings do ambiente atual.
   if (!['preview', 'production'].includes(env?.MEDIA_ENV) || !env?.DB || !env?.MEDIA_BUCKET) return notFound();

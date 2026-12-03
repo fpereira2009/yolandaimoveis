@@ -192,7 +192,8 @@ const contrast = (a,b) => {
 };
 
 test('tokens de terracota e WhatsApp atendem contraste AA nos fundos usados', () => {
-  const tokens = Object.fromEntries([...css.matchAll(/--([\w-]+): #([\da-f]{6});/gi)].map(m=>[m[1],m[2]]));
+  const source = Object.fromEntries([...read('public/css/tokens.css').matchAll(/--color-([\w-]+): #([\da-f]{6});/gi)].map(m=>[m[1],m[2]]));
+  const tokens = Object.fromEntries([...css.matchAll(/--([\w-]+): var\(--color-([\w-]+)\);/g)].map(([,alias,token])=>[alias,source[token]]));
   const pairs = [
     ['terracotta-text','f5f2eb'], ['terracotta-text','ffffff'], ['terracotta-text','f8ebe7'],
     ['terracotta-hover','f5f2eb'], ['terracotta-button','ffffff'], ['terracotta-hover','ffffff'],

@@ -86,7 +86,7 @@ test('renderização dinâmica para cards, modal e fallback sem foto', () => {
 });
 
 test('homepage usa recursos locais e mantém scripts da vitrine', () => {
-  assert.match(html, /src="\/js\/lucide-vitrine-472\.js\?v=4\.7\.2" defer/);
+  assert.match(html, /src="\/js\/lucide-vitrine-472\.js\?v=4\.13\.3" defer/);
   assert.doesNotMatch(html, /unpkg\.com\/lucide|cdn\.tailwindcss\.com/);
   assert.match(html, /href="\/css\/tailwind\.min\.css"/);
   assert.match(html, /href="\/img\/favicon-32\.png"/);

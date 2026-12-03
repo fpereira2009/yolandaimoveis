@@ -19,7 +19,7 @@ function renderCatalogLinks(items, origin) {
       '<h3 class="font-heading font-bold text-moss">' + escapeHtml(item.titulo) + '</h3>' +
       '<p>' + escapeHtml(item.tipo) + ' • ' + escapeHtml(item.bairro) + ' • ' + escapeHtml(item.codigo) + '</p>' +
       '<a class="text-moss underline" href="' + escapeHtml(url.pathname + url.search) + '">Ver Detalhes</a> · ' +
-      '<a class="text-moss underline" data-contact-origin="card" href="' + escapeHtml(whatsapp) + '">Tenho Interesse</a></li>';
+      '<a class="text-moss underline" data-contact-origin="card" href="' + escapeHtml(whatsapp) + '">Quero mais detalhes</a></li>';
   }).join('') + '</ul>';
 }
 

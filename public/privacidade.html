@@ -10,23 +10,22 @@
   <meta name="robots" content="index, follow" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
       /* Paleta 60-30-10 — Moderno & Acolhedor */
-      --bg-sand: #F5F2EB;          /* 60% Cor Primária: Areia / Cloud Dancer */
-      --bg-card: #FCFBF8;          /* Superfície clara acolhedora */
-      --green-moss: #2C4A3E;       /* 30% Cor Secundária: Verde Musgo / Sálvia */
-      --green-sage: #3B5F50;       /* Variação suave do Verde Musgo */
-      --green-tint: #EBF0ED;       /* Fundo sutil sálvia */
-      --terracotta: #C86D51;       /* 10% Cor de Destaque / CTA: Terracota Suave */
-      --terracotta-hover: #B35B40;
-      --terracotta-soft: #FBF1ED;  /* Fundo suave terracota */
-      --terracotta-border: #ECCBC0;
-      --text-main: #24302B;        /* Grafite esverdeado para leitura confortável */
-      --text-muted: #5A6660;
-      --border-sand: #E4DEC9;
-      --shadow-soft: 0 12px 32px rgba(44, 74, 62, 0.07);
+      --bg-sand: var(--color-sand);          /* 60% Cor Primária: Areia / Cloud Dancer */
+      --bg-card: var(--color-sand-surface);          /* Superfície clara acolhedora */
+      --green-moss: var(--color-moss);       /* 30% Cor Secundária: Verde Musgo / Sálvia */
+      --green-sage: var(--color-moss-hover);       /* Variação suave do Verde Musgo */
+      --green-tint: var(--color-moss-soft);       /* Fundo sutil sálvia */
+      --terracotta: var(--color-terracotta);       /* 10% Cor de Destaque / CTA: Terracota Suave */
+      --terracotta-hover: var(--color-terracotta-hover);
+      --terracotta-soft: var(--color-terracotta-soft);  /* Fundo suave terracota */
+      --terracotta-border: var(--color-terracotta-border);
+      --text-main: var(--color-charcoal);        /* Grafite esverdeado para leitura confortável */
+      --text-muted: var(--color-ink-muted);
+      --border-sand: var(--color-sand-border);
     }
 
     * {
@@ -40,7 +39,7 @@
     }
 
     body {
-      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: var(--font-body);
       background-color: var(--bg-sand);
       color: var(--text-main);
       line-height: 1.75;
@@ -49,7 +48,7 @@
     }
 
     h1, h2, h3, .brand-title, .badge, .toc-title {
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: var(--font-heading);
     }
 
     /* Header (Verde Musgo 30% + Detalhe Terracota 10%) */
@@ -60,7 +59,7 @@
       position: sticky;
       top: 0;
       z-index: 100;
-      box-shadow: 0 4px 16px rgba(44, 74, 62, 0.14);
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--color-moss) 14.000000000000002%, transparent);
     }
 
     .topbar-inner {
@@ -80,7 +79,7 @@
       align-items: center;
       gap: 12px;
       text-decoration: none;
-      color: #FFFFFF;
+      color: var(--color-white);
     }
 
     .brand-logo {
@@ -105,7 +104,7 @@
 
     .brand-sub {
       font-size: 0.74rem;
-      color: #D7D1C3;
+      color: var(--color-sand-quiet);
       letter-spacing: 0.07em;
       text-transform: uppercase;
       margin-top: 2px;
@@ -119,7 +118,7 @@
     }
 
     .nav-link {
-      color: #E8E4DA;
+      color: var(--color-sand-light);
       text-decoration: none;
       font-size: 0.875rem;
       font-weight: 500;
@@ -129,26 +128,26 @@
     }
 
     .nav-link:hover {
-      background-color: rgba(245, 242, 235, 0.12);
-      color: #FFFFFF;
+      background-color: color-mix(in srgb, var(--color-sand) 12%, transparent);
+      color: var(--color-white);
     }
 
     .nav-link.active {
-      background-color: rgba(200, 109, 81, 0.22);
-      color: #FFFFFF;
-      border: 1px solid rgba(200, 109, 81, 0.55);
+      background-color: color-mix(in srgb, var(--color-terracotta) 22%, transparent);
+      color: var(--color-white);
+      border: 1px solid color-mix(in srgb, var(--color-terracotta) 55.00000000000001%, transparent);
     }
 
     .btn-home {
       background-color: var(--terracotta);
-      color: #FFFFFF;
+      color: var(--color-white);
       text-decoration: none;
       font-size: 0.875rem;
       font-weight: 600;
       padding: 8px 18px;
       border-radius: 8px;
       transition: background-color 0.2s, transform 0.15s;
-      box-shadow: 0 2px 8px rgba(200, 109, 81, 0.28);
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--color-terracotta) 28.000000000000004%, transparent);
     }
 
     .btn-home:hover {
@@ -171,9 +170,9 @@
 
     .badge {
       display: inline-block;
-      background-color: rgba(200, 109, 81, 0.22);
-      border: 1px solid rgba(200, 109, 81, 0.6);
-      color: #FBE4DC;
+      background-color: color-mix(in srgb, var(--color-terracotta) 22%, transparent);
+      border: 1px solid color-mix(in srgb, var(--color-terracotta) 60%, transparent);
+      color: var(--color-terracotta-pale);
       font-size: 0.76rem;
       font-weight: 700;
       letter-spacing: 0.08em;
@@ -184,7 +183,7 @@
     }
 
     .hero h1 {
-      color: #FFFFFF;
+      color: var(--color-white);
       font-size: clamp(1.85rem, 4vw, 2.55rem);
       font-weight: 800;
       letter-spacing: -0.02em;
@@ -193,7 +192,7 @@
     }
 
     .hero p {
-      color: #E6E2D8;
+      color: var(--color-sand-faint);
       font-size: 1.02rem;
       max-width: 640px;
       margin: 0 auto;
@@ -322,7 +321,7 @@
     code {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 0.88em;
-      background-color: rgba(44, 74, 62, 0.08);
+      background-color: color-mix(in srgb, var(--color-moss) 8%, transparent);
       color: var(--green-moss);
       padding: 2px 6px;
       border-radius: 5px;
@@ -344,7 +343,7 @@
 
     .contact-box {
       background-color: var(--green-tint);
-      border: 1px solid #CFE0D7;
+      border: 1px solid var(--color-moss-border);
       border-left: 4px solid var(--green-moss);
       border-radius: 12px;
       padding: 22px 24px;
@@ -374,7 +373,7 @@
     /* Footer */
     footer {
       background-color: var(--green-moss);
-      color: #DDD8CC;
+      color: var(--color-sand-muted);
       border-top: 3px solid var(--terracotta);
       padding: 38px 24px;
       font-size: 0.875rem;
@@ -391,8 +390,8 @@
     }
 
     .footer-brand {
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      color: #FFFFFF;
+      font-family: var(--font-heading);
+      color: var(--color-white);
       font-weight: 700;
       font-size: 1rem;
     }
@@ -404,14 +403,14 @@
     }
 
     .footer-links a {
-      color: #F5F2EB;
+      color: var(--color-sand);
       text-decoration: none;
       font-weight: 500;
       transition: color 0.15s;
     }
 
     .footer-links a:hover {
-      color: #F2B5A2;
+      color: var(--color-terracotta-highlight);
       text-decoration: underline;
       text-underline-offset: 3px;
     }
@@ -421,7 +420,7 @@
         display: none;
       }
       body {
-        background: #FFFFFF;
+        background: var(--color-white);
       }
       .container {
         margin: 0;
@@ -437,7 +436,7 @@
   </style>
   <link rel="stylesheet" href="/css/consent.css?v=4.13.0">
   <script src="/js/consent.js?v=4.13.0" defer></script>
-<link rel="stylesheet" href="/css/tokens.css?v=4.13.2">
+<link rel="stylesheet" href="/css/tokens.css?v=4.13.3">
 </head>
 <body>
   <header class="topbar">
@@ -598,7 +597,7 @@
         <div class="contact-box">
           <p><strong>Yolanda Transações Imobiliárias</strong></p>
           <p><strong>Responsável Técnica:</strong> Iêda Holanda Ferreira Sousa &ndash; CRECI-RJ 112406</p>
-          <p><strong>Área de Atuação:</strong> Resende, Itatiaia, Porto Real e Região &ndash; RJ</p>
+          <p><strong>Área de Atuação:</strong> Resende, Itatiaia (incluindo Penedo), Quatis e Porto Real.</p>
           <p><strong>E-mail de Privacidade e Atendimento:</strong> <a href="mailto:contato@yolandaimoveis.com.br" class="inline-link">contato@yolandaimoveis.com.br</a></p>
           <p><strong>Portal Oficial:</strong> <a href="https://yolandaimoveis.com.br" class="inline-link">https://yolandaimoveis.com.br</a></p>
         </div>
@@ -614,7 +613,7 @@
     <div class="footer-inner">
       <div>
         <span class="footer-brand">Yolanda Transações Imobiliárias</span><br />
-        Atendimento em Resende, Itatiaia, Porto Real e Região Sul Fluminense &ndash; RJ
+        Atendimento em Resende, Itatiaia (incluindo Penedo), Quatis e Porto Real.
       </div>
       <div class="footer-links">
         <a href="/">Início</a>

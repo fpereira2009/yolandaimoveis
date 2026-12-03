@@ -34,7 +34,7 @@ async function page(env,{title,description,path,content,cover='',schema=[],artic
     (preview ? '<meta name="robots" content="noindex,nofollow">' : '') +
     schema.map(value => '<script type="application/ld+json">' + jsonLd(value) + '</script>').join('') +
     '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">' +
-    '<link rel="stylesheet" href="/css/tokens.css?v=4.13.2"><link rel="stylesheet" href="/css/tailwind.min.css"><link rel="stylesheet" href="/css/property-features.css?v=4.9.0&amp;rev=4"><link rel="stylesheet" href="/css/editorial.css?v=4.13.1"><link rel="stylesheet" href="/css/consent.css?v=4.13.0">' +
+    '<link rel="stylesheet" href="/css/tokens.css?v=4.13.3"><link rel="stylesheet" href="/css/tailwind.min.css"><link rel="stylesheet" href="/css/property-features.css?v=4.13.3"><link rel="stylesheet" href="/css/editorial.css?v=4.13.1"><link rel="stylesheet" href="/css/consent.css?v=4.13.0">' +
     '<script src="/js/consent.js?v=4.13.0" defer></script><script src="/js/analytics.js?v=4.13.0" defer></script><script src="/js/blog-client.js?v=4.13.0&amp;rev=2" defer></script>' +
     '<script src="/js/lucide-vitrine-472.js?v=4.7.2&amp;rev=2" defer></script>' +
     '</head><body class="bg-sand text-charcoal font-sans text-base leading-relaxed public-blog">' + header +
@@ -90,7 +90,7 @@ export async function listPage({request,env}) {
       '<div><a href="/" class="inline-flex min-h-[44px] min-w-[44px] items-center font-heading text-sm font-bold text-moss underline">← Voltar para a página inicial</a>' +
       '<p class="text-xs font-bold uppercase tracking-widest text-terracotta">BLOG YOLANDA</p>' +
       '<h1 class="font-heading font-extrabold text-moss text-vitrine-hero leading-[1.15] tracking-tight mt-1">Guias e orientações imobiliárias</h1>' +
-      '<p class="mt-2 text-charcoal/80 text-base sm:text-lg leading-relaxed max-w-2xl">Conteúdo prático sobre compra, venda, locação, documentação e mercado local em Resende, Itatiaia/Penedo, Quatis e Porto Real.</p></div>' +
+      '<p class="mt-2 text-charcoal/80 text-base sm:text-lg leading-relaxed max-w-2xl">Conteúdo prático sobre compra, venda, locação, documentação e mercado local em Resende, Itatiaia (incluindo Penedo), Quatis e Porto Real.</p></div>' +
       filters + '</header>' + (articles.length ? grid(articles) : '<p>Em breve novos artigos por aqui</p><a class="' +
         linkClass + ' bg-moss text-white" href="/#imoveis">Voltar para a vitrine de imóveis</a>') + pagination});
   } catch { return unavailable(env,503); }
@@ -111,7 +111,7 @@ export async function articlePage({env,params}) {
       [item.tipo,item.bairro,item.codigo].filter(Boolean).map(esc).join(' • ') + '</p>' +
       '<div class="flex flex-wrap gap-2"><a class="' + linkClass + ' text-moss underline" href="' + esc(item.url) + '">Ver Detalhes</a>' +
       '<a class="' + linkClass + ' bg-moss text-white" data-contact-origin="card" target="_blank" rel="noopener noreferrer" href="' +
-      esc(contact('Olá Iêda Holanda! Tenho interesse no imóvel ' + item.codigo + ' - ' + item.titulo + '. ' + origin + item.url)) + '">Tenho Interesse</a></div></li>').join('');
+      esc(contact('Olá Iêda Holanda! Tenho interesse no imóvel ' + item.codigo + ' - ' + item.titulo + '. ' + origin + item.url)) + '">Quero mais detalhes</a></div></li>').join('');
     const cta = contact("Olá Iêda Holanda! Li o artigo '" + article.titulo + "' no site e gostaria de conversar.");
     const category = esc(article.categoria);
     const content = '<article data-blog-article="' + esc(article.slug) + '" data-blog-category="' + category + '" class="space-y-8">' +

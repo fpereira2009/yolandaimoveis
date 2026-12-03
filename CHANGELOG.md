@@ -5,6 +5,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.3] — 2026-12-02
+
+- Vitrine com hero e textos revisados, filtros recolhíveis, chevrons compartilhados e WhatsApp flutuante só com ícone. Depoimentos com autoria na base e captação com textos atualizados. Paleta das páginas públicas e CRM vinculada aos tokens compartilhados. Sem migrations.
+
 ## [4.13.2] — 2026-12-02
 
 - Tokens compartilhados de paleta, fontes, escalas, bordas, sombras e alvos de toque. Vitrine, CRM, páginas institucionais e SSR carregam os mesmos tokens. O CRM usa o Tailwind pré-compilado. Sem migrations.

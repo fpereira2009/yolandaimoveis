@@ -25,13 +25,21 @@ test('paleta oficial e escalas de Vitrine e CRM alimentam o Tailwind compartilha
 test('páginas e SSR carregam os tokens, e os estilos CRM e editorial usam as definições comuns',()=>{
   const pages = ['public/index.html','public/app/index.html','public/privacidade.html','public/termos.html','public/404.html',
     'functions/imoveis/[slug].js','functions/_shared/property-seo.js','functions/_shared/blog-pages.js'];
-  for (const path of pages) assert.match(read(path),/href="\/css\/tokens.css\?v=4.13.2"/,path);
+  for (const path of pages) assert.match(read(path),/href="\/css\/tokens.css\?v=4.13.3"/,path);
   assert.doesNotMatch(read('public/app/index.html'),/cdn.tailwindcss.com|tailwind\.config\s*=/);
-  for (const path of ['public/app/hub.css','public/css/editorial.css']) {
+  for (const path of ['public/app/hub.css','public/css/editorial.css','public/css/property-features.css','public/css/consent.css']) {
     const styles=read(path);
     assert.doesNotMatch(styles,/(?:[:;,\s])(?:#[a-f\d]{3,8}\b|rgba?\()/i,path);
     for (const [,name] of styles.matchAll(/var\((--(?:color|font|text|touch|radius|shadow)-[\w-]+)[),]/g)) {
       assert.ok(css.includes(name+':'),path+' usa '+name);
     }
   }
+});
+
+test('hero, filtros, depoimentos e captação expõem as novas copys sem trocar os vínculos',()=>{
+  const home=read('public/index.html');
+  for(const text of ['Atendimento personalizado com hora marcada','Confiança em cada etapa','Confiança comprovada','Relatos autorizados de clientes atendidos em Resende e região','Detalhe do imóvel e mensagem para a corretora']) assert.ok(home.includes(text),text);
+  assert.match(home,/aria-expanded="true" aria-controls="property-filters"/);
+  assert.match(home,/data-contact-origin="floating_button"[\s\S]*?aria-label="Falar com a Iêda no WhatsApp"[\s\S]*?<svg/);
+  assert.match(read('public/js/testimonials.js'),/testimonial-attribution/);
 });

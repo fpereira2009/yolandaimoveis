@@ -73,7 +73,7 @@
   }
 
   const faqIds = new Set(['tempo-venda','valor-anuncio','documentos-venda','financiamento','fgts-programas','visitas-atendimento','regioes-atendidas','custo-anuncio']);
-  const ctaOrigins = new Set(['cta_final','como_funciona','faq','blog']);
+  const ctaOrigins = new Set(['cta_final','como_funciona','faq','blog','hero']);
   const blogSlug = value => typeof value === 'string' && value.length <= 100 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
   const visitedSteps = new Set();
   function trackEditorial(event, input = {}) {

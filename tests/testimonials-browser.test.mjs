@@ -246,7 +246,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       navOnRight: Math.abs(navBox.right - box.right) < 1,
       buttonStyles: buttons.map(button => {
         const css = getComputedStyle(button);
-        return [button.textContent, css.backgroundColor, css.color, css.borderRadius];
+        return [button.querySelector("svg")?.getAttribute("class").split(" ").at(-1), css.backgroundColor, css.color, css.borderRadius];
       }),
       typography: quote && [getComputedStyle(quote).fontFamily, getComputedStyle(author).fontFamily,
         getComputedStyle(quote).textAlign, getComputedStyle(author).textAlign],
@@ -288,14 +288,14 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   assert.deepEqual(state.sectionOrder, ['diferenciais', 'como-funciona']);
   assert.equal(state.navOnRight, true);
   assert.deepEqual(state.buttonStyles, [
-    ['<', 'rgb(245, 242, 235)', 'rgb(44, 74, 62)', '12px'],
-    ['>', 'rgb(44, 74, 62)', 'rgb(255, 255, 255)', '12px'],
+    ['lucide-chevron-left', 'rgb(245, 242, 235)', 'rgb(44, 74, 62)', '12px'],
+    ['lucide-chevron-right', 'rgb(44, 74, 62)', 'rgb(255, 255, 255)', '12px'],
   ]);
   assert.match(state.typography[0], /Caveat/);
   assert.match(state.typography[1], /Inter/);
   assert.deepEqual(state.typography.slice(2), ['left', 'right']);
   assert.equal(state.quoteColor, 'rgb(200, 109, 81)');
-  assert.equal(state.verticalAlignment, 'center');
+  assert.ok(['flex-start','flow-start','start'].includes(state.verticalAlignment));
   assert.equal(state.cardHeight[0], state.cardHeight[1]);
   assert.equal(state.review, false);
   assertPartialNext(state);
@@ -405,7 +405,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     }
   }
   await command('Emulation.setTouchEmulationEnabled', {enabled:false});
-  for (const width of [360,390,768,1280]) {
+  for (const width of [360,390,430,768,1280]) {
     await viewport(width);
     for (const path of ['/?count=4&articles=4&properties=1','/blog','/blog/guia-sintetico-1','/app/']) {
       await command('Page.navigate',{url:origin+path});
@@ -413,7 +413,25 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,width+'px '+path);
       if (path.startsWith('/?')) {
         const footer = await evaluate("document.querySelector('footer').textContent");
-        assert.match(footer,/Regiões de Atuação\s+Atendimento em Resende, Itatiaia \(incluindo o distrito de Penedo\), Quatis e Porto Real\./);
+        assert.match(footer,/Regiões de Atuação\s+Atendimento em Resende, Itatiaia \(incluindo Penedo\), Quatis e Porto Real\./);
+        assert.ok(await evaluate(`(() => {
+          const toggle=document.getElementById('property-filters-toggle');
+          const filters=document.getElementById(toggle.getAttribute('aria-controls'));
+          const floating=document.querySelector('[data-contact-origin=floating_button]');
+          const marker=document.querySelector('#inicio .bg-whatsapp');
+          toggle.click();
+          const closed=filters.hidden && toggle.getAttribute('aria-expanded')==='false';
+          toggle.click();
+          const hero=document.querySelector('[data-cta-origin=hero]');
+          const rgb=value=>value.match(/[\\d.]+/g).slice(0,3).map(Number);
+          const luma=input=>rgb(input).map(value=>value/255).map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4).reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0);
+          const primary=getComputedStyle(hero);
+          const ratio=(luma(primary.color)+.05)/(luma(primary.backgroundColor)+.05);
+          return closed && !filters.hidden && toggle.getAttribute('aria-expanded')==='true' && toggle.offsetHeight>=44 && toggle.offsetWidth>=44 &&
+            getComputedStyle(marker).backgroundColor==='rgb(37, 211, 102)' && floating.offsetHeight>=48 && floating.offsetWidth>=48 && !floating.textContent.trim() &&
+            hero.textContent.trim()==='Ver imóveis disponíveis' && ratio>=4.5 && !!document.querySelector('.testimonial-card .testimonial-attribution strong') &&
+            [...document.querySelectorAll('.property-type-controls button')].every(btn=>btn.querySelector('svg') && (!btn.getClientRects().length || btn.offsetHeight>=44 && btn.offsetWidth>=44));
+        })()`));
         assert.equal(await evaluate("getComputedStyle(document.querySelector('.faq-sign'),'::before').color"),'rgb(200, 109, 81)');
         const shelves = await evaluate(`['.property-type-track','#testimonials-track','#how-track','#blog-track'].map(selector=>{
           const element=document.querySelector(selector);
@@ -669,7 +687,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         })()`);
         assert.ok(layout.text && layout.fits,width+'px '+path);
         assert.doesNotMatch(layout.text,/Manejo|Campos Elíseos|Jardim Jalisco|Cidade Alegria|Boa Vista I e II|Mirante da (?:Serra|Colina)/);
-        if (path === '/') assert.match(layout.text,/Regiões de Atuação\s+Atendimento em Resende, Itatiaia \(incluindo o distrito de Penedo\), Quatis e Porto Real\./);
+        if (path === '/') assert.match(layout.text,/Regiões de Atuação\s+Atendimento em Resende, Itatiaia \(incluindo Penedo\), Quatis e Porto Real\./);
       }
     }
     const selectors = {
