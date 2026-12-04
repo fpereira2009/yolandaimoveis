@@ -5,6 +5,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.7] - 2026-12-03
+
+- Alinha filtros e coluna de leitura do blog público à vitrine. Reutiliza o cartão editorial em Leia também e habilita os cartões e o modal completo da vitrine nos imóveis relacionados.
+
 ## [4.13.6] — 2026-12-03
 
 - Ações de detalhes dos imóveis com texto branco sobre Musgo no modal e na ficha SSR.

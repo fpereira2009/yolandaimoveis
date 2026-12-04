@@ -5,7 +5,7 @@
 .editorial-controls {margin-inline-start:auto}
 .editorial-track:focus-visible {outline:2px solid var(--color-moss);outline-offset:2px}
 [hidden][data-blog-link],#blog[hidden],.editorial-controls[hidden] {display:none}
-.blog-prose {max-width:70ch;overflow-wrap:anywhere;font-size:var(--text-vitrine-body);line-height:1.7}
+.blog-prose {min-width:0;overflow-wrap:anywhere;font-size:var(--text-vitrine-body);line-height:1.7}
 .blog-prose :is(p,h2,h3,ul,ol,figure,blockquote,table){margin-block:1rem}
 .blog-prose :is(ul,ol){padding-inline-start:1.5rem}.blog-prose ul{list-style:disc}.blog-prose ol{list-style:decimal}
 .blog-prose h2{font-size:var(--text-vitrine-h2)}.blog-prose h3{font-size:var(--text-vitrine-description-h2)}.blog-prose a{text-decoration:underline}
@@ -78,6 +78,7 @@
 /* O texto preto mantém o contraste do CTA em Terracota no tamanho padrão. */
 
 .prose-yolanda {max-width:70ch;margin-inline:auto;font-size:var(--text-vitrine-article);line-height:1.75;color:var(--color-charcoal);overflow-wrap:anywhere}
+.blog-prose.prose-yolanda {max-width:none}
 .prose-yolanda h2 {font:700 var(--text-vitrine-description-h2)/1.4 var(--font-heading);color:var(--color-moss)}
 .prose-yolanda h3 {font:700 var(--text-vitrine-article)/1.5 var(--font-heading);color:var(--color-moss)}
 .prose-yolanda blockquote {border-left:4px solid var(--color-terracotta);background:var(--color-white);border-radius:0 var(--radius-card) var(--radius-card) 0;color:var(--color-moss)}

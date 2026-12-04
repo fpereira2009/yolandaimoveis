@@ -51,7 +51,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       res.setHeader('Cache-Control', 'no-store');
       const articleCount = Number(url.searchParams.get('articles') ?? 4);
       const blog = Array.from({length:articleCount},(_,i) => ({
-        slug:'guia-sintetico-'+(i+1), titulo:'Guia sintético de compra', resumo:'Resumo sintético',
+        slug:'guia-sintetico-'+(i+1), titulo:'Artigo sintético de compra', resumo:'Resumo sintético',
         capa_alt:'Paisagem sintética', publicado_em:'2026-12-01T10:00:00Z', atualizado_em:'2026-12-01T10:00:00Z',
         tempo_leitura_min:2, destaque:i===0?1:0, categoria:'Compra', categoria_slug:'compra',
         object_key:'blog/1/12345678-1234-4234-a234-1234567890ab.webp',
@@ -63,10 +63,15 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         const get = args => sql.includes('FROM blog_posts p') ?
           (sql.includes('p.slug=?') ? blog.filter(item => item.slug === args[0]) : blog) :
           sql.includes('FROM blog_categories') ? [{nome:'Compra',slug:'compra',artigos:articleCount}] :
-          sql.includes('FROM properties') ? [{id:1,slug:'casa-sintetica',title:'Casa sintética',neighborhood:'Centro',status:'Disponível',price:250000}] : [];
+          sql.includes('FROM property_images') ? [1,2].map(id => ({id,property_id:1,object_key:'properties/1/foto-'+id+'.webp',position:id})) :
+          sql.includes('FROM properties') ? [{id:1,slug:'casa-sintetica',title:'Casa sintética',neighborhood:'Centro',status:'Disponível',price:250000,purpose:'Comprar',city:'Resende',area_m2:100,bedrooms:2,bathrooms:1,parking:1}] : [];
         const bind = (...args) => ({bind,all:async()=>({results:get(args)}),first:async()=>get(args)[0]});
         return bind();
       }};
+      if (url.pathname.startsWith('/api/media/file/')) {
+        res.setHeader('Content-Type','image/webp');
+        return res.end(readFileSync(new URL('img/resende-hero-480.webp',publicRoot)));
+      }
       if (url.pathname === '/blog' || url.pathname.startsWith('/blog/')) {
         const previous = auditExp && url.searchParams.has('typography-base');
         if (previous && !baselineBlog) {
@@ -75,7 +80,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           baselineBlog = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
         }
         const handler = url.pathname === '/blog' ? (previous ? baselineBlog.listPage : listPage) : (previous ? baselineBlog.articlePage : articlePage);
-        const response = await handler({env:{DB,MEDIA_ENV:'preview',ASSETS:{fetch:async () => new Response(markup)}},request:new Request(url),
+        const response = await handler({env:{DB,MEDIA_ENV:'preview',MEDIA_BUCKET:{},ASSETS:{fetch:async () => new Response(markup)}},request:new Request(url),
           params:{slug:url.pathname.split('/').at(-1)}});
         res.statusCode = response.status;
         res.setHeader('Content-Type', types.html);
@@ -407,11 +412,14 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   await command('Emulation.setTouchEmulationEnabled', {enabled:false});
   for (const width of [360,390,430,768,1280]) {
     await viewport(width);
+    const filterStyle = selector => evaluate('(() => {const el=document.querySelector('+JSON.stringify(selector)+'); const css=getComputedStyle(el); return [el.offsetHeight,...["borderRadius","padding","borderWidth","fontSize","fontWeight"].map(key=>css[key])]})()');
+    let homeFilter;
     for (const path of ['/?count=4&articles=4&properties=1','/blog','/blog/guia-sintetico-1','/app/']) {
       await command('Page.navigate',{url:origin+path});
       await until(() => evaluate('document.readyState === "complete" && location.pathname + location.search === ' + JSON.stringify(path)));
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,width+'px '+path);
       if (path.startsWith('/?')) {
+        homeFilter = await filterStyle('[data-fin=Comprar]');
         const footer = await evaluate("document.querySelector('footer').textContent");
         assert.match(footer,/Regiões de Atuação\s+Atendimento em Resende, Itatiaia \(incluindo Penedo\), Quatis e Porto Real\./);
         assert.ok(await evaluate(`(() => {
@@ -707,7 +715,10 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           assert.equal(await evaluate("document.querySelector('header [data-contact-origin=header]').classList.contains('bg-terracotta') && !!document.querySelector('footer .footer-service-area')"),true);
         }
         if (path === '/blog') {
-          assert.match(await evaluate("document.querySelector('main h1').textContent"), /Guias e orientações imobiliárias/);
+          assert.deepEqual(await filterStyle('main nav[aria-label="Filtrar por categoria"] a:last-child'),homeFilter);
+          assert.ok(await evaluate("new Set([...document.querySelectorAll('main nav a.fin-pill')].map(a=>a.offsetTop)).size === 1"));
+          t.diagnostic(width+'px filtro '+JSON.stringify(homeFilter));
+          assert.match(await evaluate("document.querySelector('main h1').textContent"), /Artigos e orientações imobiliárias/);
           assert.equal(await evaluate("document.querySelector('main nav [aria-current=page]').textContent"),'Todas');
           assert.equal(await evaluate("getComputedStyle(document.querySelector('main ul')).gridTemplateColumns.split(' ').length"), width < 768 ? 1 : width < 1024 ? 2 : 3);
           assert.ok(await evaluate("document.querySelector('#public-header') && document.querySelector('#public-footer') && document.querySelector('[data-contact-origin=floating_button]') ? true : false"));
@@ -720,6 +731,21 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           assert.equal(await evaluate("document.querySelector('[data-blog-cta]').textContent"),'Conversar sobre este tema');
           assert.ok(await evaluate("!!document.querySelector('main a[href^=\\\"/imoveis/\\\"]')"));
           assert.ok(await evaluate("[...document.querySelectorAll('section h2')].some(el=>el.textContent==='Leia também')"));
+          const aligned = await evaluate("[...document.querySelector('[data-blog-article]').children].slice(0,4).map(el=>{const {left,width}=el.getBoundingClientRect();return [left,width]})");
+          assert.ok(aligned.every(box=>box[0]===aligned[0][0] && box[1]===aligned[0][1]));
+          const contact = await evaluate("(() => {const a=document.querySelector('[data-property-contact]'); const css=getComputedStyle(a);return [css.color,css.backgroundColor,a.offsetHeight,a.offsetWidth]})()");
+          assert.deepEqual(contact.slice(0,2),['rgb(255, 255, 255)','rgb(44, 74, 62)']);
+          assert.ok(contact.slice(2).every(n=>n>=44));
+          assert.ok(await evaluate("!!document.querySelector('[data-blog-article] ~ section [data-blog-cover] img') && document.body.textContent.includes('Compartilhar este artigo:')"));
+          await evaluate("document.querySelector('[data-related-properties] a[data-property-modal-code]').click()");
+          assert.equal(await evaluate("document.getElementById('property-gallery-counter').textContent"),'1 / 2');
+          await until(() => evaluate("document.querySelector('#property-gallery-swipe img').naturalWidth > 0"));
+          await evaluate("movePropertyGallery(1)");
+          assert.equal(await evaluate("document.getElementById('property-gallery-counter').textContent"),'2 / 2');
+          await until(() => evaluate("(() => {const img=document.querySelector('#property-gallery-swipe img'); return img.src.endsWith('foto-2.webp') && img.naturalWidth>0})()"));
+          await evaluate("closePropertyModal()");
+          assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth && location.pathname.startsWith('/blog/')"));
+          t.diagnostic(width+'px coluna do artigo [esquerda, largura] '+JSON.stringify(aligned[0]));
         }
         assert.ok(await evaluate("[...document.querySelectorAll('.cookie-actions button')].filter(el=>el.getClientRects().length).every(el=>el.offsetHeight>=44)"));
       }

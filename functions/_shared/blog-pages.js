@@ -3,12 +3,13 @@ import {publicProperties} from './api/public.js';
 import {escapeHtml as esc,jsonLd} from './property-seo.js';
 import {listTestimonials} from './api/testimonials.js';
 import {MIN_TESTIMONIALS} from '../../public/js/testimonial-text.js';
+import {blogCard} from '../../public/js/blog-card.js';
 import {origin} from './property-url.js';
 
 const contact = message => 'https://wa.me/5524999040775?text=' + encodeURIComponent(message);
 const linkClass = 'property-detail-control inline-flex min-w-[44px] min-h-[44px] items-center justify-center text-center px-4 py-2.5 rounded-xl font-heading text-sm font-bold leading-tight';
 const cache = 'public, max-age=0, must-revalidate';
-async function page(env,{title,description,path,content,cover='',schema=[],article=false,status=200}) {
+async function page(env,{title,description,path,content,cover='',schema=[],article=false,status=200,related=[]}) {
   // Use the static home template as the source of the shared navigation and footer.
   const [template, testimonials, categories] = await Promise.all([
     env.ASSETS.fetch(origin + '/index.html').then(response => response.text()),
@@ -20,6 +21,7 @@ async function page(env,{title,description,path,content,cover='',schema=[],artic
     .replaceAll('data-testimonials-link hidden', testimonials.length >= MIN_TESTIMONIALS ? 'data-testimonials-link' : 'data-testimonials-link hidden')
     .replaceAll('data-blog-link hidden', categories.reduce((total, item) => total + item.artigos, 0) >= MIN_ARTICLES ? 'data-blog-link' : 'data-blog-link hidden');
   const floating = template.match(/<[^<>]+data-contact-origin="floating_button"[\s\S]*?<\/a>/)?.[0] || '';
+  const modal = related.length ? template.match(/<div id="property-modal"[\s\S]*?(?=\s*<!-- NOTIFICAÇÃO TOAST -->)/)?.[0] || '' : '';
   const footer = template.match(/<footer\b[\s\S]*?<\/footer>/)[0].replace('<footer ', '<footer id="public-footer" ').replaceAll('href="#', 'href="/#');
   const canonical = origin + path;
   const preview = env.MEDIA_ENV !== 'production';
@@ -34,34 +36,21 @@ async function page(env,{title,description,path,content,cover='',schema=[],artic
     (preview ? '<meta name="robots" content="noindex,nofollow">' : '') +
     schema.map(value => '<script type="application/ld+json">' + jsonLd(value) + '</script>').join('') +
     '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">' +
-    '<link rel="stylesheet" href="/css/tokens.css?v=4.13.5"><link rel="stylesheet" href="/css/tailwind.min.css"><link rel="stylesheet" href="/css/property-features.css?v=4.13.3"><link rel="stylesheet" href="/css/editorial.css?v=4.13.1"><link rel="stylesheet" href="/css/consent.css?v=4.13.0">' +
-    '<script src="/js/consent.js?v=4.13.0" defer></script><script src="/js/analytics.js?v=4.13.0" defer></script><script src="/js/blog-client.js?v=4.13.0&amp;rev=2" defer></script>' +
+    '<link rel="stylesheet" href="/css/tokens.css?v=4.13.5"><link rel="stylesheet" href="/css/tailwind.min.css"><link rel="stylesheet" href="/css/property-features.css?v=4.13.3"><link rel="stylesheet" href="/css/editorial.css?v=4.13.7"><link rel="stylesheet" href="/css/consent.css?v=4.13.0">' +
+    '<script src="/js/consent.js?v=4.13.0" defer></script><script src="/js/analytics.js?v=4.13.0" defer></script><script type="module" src="/js/blog-client.js?v=4.13.7"></script>' +
     '<script src="/js/lucide-vitrine-472.js?v=4.7.2&amp;rev=2" defer></script>' +
     '</head><body class="bg-sand text-charcoal font-sans text-base leading-relaxed public-blog">' + header +
-    '<main class="mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl ' + (article ? 'py-8 sm:py-12 space-y-10' : 'py-10 sm:py-14 space-y-8') + '">' + content + '</main>' + footer + floating + '</body></html>';
+    '<main class="mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl ' + (article ? 'py-8 sm:py-12 space-y-10' : 'py-10 sm:py-14 space-y-8') + '">' + content + '</main>' + footer + floating + modal + (modal ? '<script type="application/json" id="blog-property-data">' + jsonLd(related) + '</script>' +
+    '<script src="/js/property-description.js?v=4.8.0" defer></script><script src="/js/crm-input-masks.js?v=4.9.0" defer></script><script src="/js/vitrine-app.js?v=4.13.7" defer></script>' : '') + '</body></html>';
   return new Response(html,{status,headers});
 }
 const dateLabel = date => date.slice(0,10).split('-').reverse().join('/');
-function card(item,index,compact=false) {
-  const url = '/blog/' + esc(item.slug);
-  const attributes = ' href="' + url + '" data-blog-card="' + esc(item.slug) +
-    '" data-blog-origin="blog" data-blog-position="' + (index+1) + '"';
-  return '<li class="min-w-0 bg-white rounded-2xl border border-sand-border overflow-hidden shadow-xs hover:shadow-soft transition">' +
-    '<a class="group flex h-full flex-col justify-between min-h-[44px] min-w-[44px]"' + attributes + '>' +
-    (compact ? '' : '<img class="w-full aspect-[16/10] object-cover" loading="lazy" src="' + esc(item.miniatura_url) + '" alt="' + esc(item.capa_alt) + '">') +
-    '<div class="p-5 space-y-2"><p class="text-xs flex flex-wrap justify-between gap-2"><span class="font-bold uppercase tracking-widest text-terracotta">' +
-    esc(item.categoria) + '</span><time datetime="' + esc(item.publicado_em) + '">' + dateLabel(item.publicado_em) + '</time></p>' +
-    '<h2 class="font-heading font-bold text-moss text-lg leading-snug line-clamp-2 group-hover:text-terracotta">' + esc(item.titulo) + '</h2>' +
-    '<p class="text-base text-charcoal/80 leading-relaxed line-clamp-3">' + esc(item.resumo) + '</p></div>' +
-    '<div class="px-5 pb-5 flex justify-between gap-2 text-sm"><span class="font-heading font-bold text-moss">Ler artigo →</span><span>' +
-    item.tempo_leitura_min + ' min</span></div></a></li>';
-}
 function unavailable(env, status = 404) {
   const title = status === 404 ? 'Artigo não encontrado' : 'Blog temporariamente indisponível';
   return page(env,{status,title,description:title,path:'/blog',content:'<h1 class="font-heading text-vitrine-hero font-extrabold text-moss leading-[1.15] tracking-tight">' + title +
     '</h1><a class="' + linkClass + ' text-moss underline" href="/blog">Ver artigos</a><a class="' + linkClass + ' text-moss underline" href="/">Voltar à vitrine</a>'});
 }
-const grid = (items,compact=false) => '<ul class="grid grid-cols-1 md:grid-cols-2 ' + (compact ? 'gap-5' : 'lg:grid-cols-3 gap-6') + '">' + items.map((item,index) => card(item,index,compact)).join('') + '</ul>';
+const grid = (items,compact=false) => '<ul class="grid grid-cols-1 md:grid-cols-2 ' + (compact ? 'gap-5' : 'lg:grid-cols-3 gap-6') + '">' + items.map((item,index) => blogCard(item,index,'blog',compact ? 'h3' : 'h2')).join('') + '</ul>';
 
 export async function listPage({request,env}) {
   const params = new URL(request.url).searchParams;
@@ -80,16 +69,16 @@ export async function listPage({request,env}) {
     const navLink = (value,text) => '<a class="' + linkClass + ' bg-white border border-sand-border" href="' + esc(pageUrl(value)) + '">' + text + '</a>';
     const pagination = pageCount > 1 ? '<nav aria-label="Paginação" class="flex flex-wrap gap-2">' +
       (number > 1 ? navLink(number-1,'Anterior') : '') + (number < pageCount ? navLink(number+1,'Próxima') : '') + '</nav>' : '';
-    const pill = (href,text,active) => '<a class="' + linkClass + ' border rounded-full text-sm ' +
-      (active ? 'bg-moss text-white border-moss' : 'bg-white text-moss border-sand-border hover:bg-terracotta-soft') +
+    const pill = (href,text,active) => '<a class="fin-pill inline-flex shrink-0 items-center justify-center whitespace-nowrap min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-heading font-semibold transition-all ' +
+      (active ? 'bg-moss text-white' : 'bg-sand text-moss hover:bg-moss-soft') +
       '" href="' + esc(href) + '"' + (active ? ' aria-current="page"' : '') + '>' + esc(text) + '</a>';
-    const filters = categories.length ? '<nav aria-label="Filtrar por categoria" class="flex flex-wrap gap-2">' +
+    const filters = categories.length ? '<nav aria-label="Filtrar por categoria" class="flex gap-2 max-w-full overflow-x-auto scroll-smooth p-1">' +
       pill('/blog','Todas',!category) + categories.map(item => pill('/blog?categoria=' + item.slug,item.nome,category === item.slug)).join('') + '</nav>' : '';
     return page(env,{title:'Blog | Yolanda Imóveis',description:'Artigos da Iêda Holanda, corretora independente em Resende e região.',path:pageUrl(number),
-      content:'<header class="border-b border-sand-border pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">' +
+      content:'<header class="border-b border-sand-border pb-6 space-y-4">' +
       '<div><a href="/" class="inline-flex min-h-[44px] min-w-[44px] items-center font-heading text-sm font-bold text-moss underline">← Voltar para a página inicial</a>' +
       '<p class="text-xs font-bold uppercase tracking-widest text-terracotta">BLOG YOLANDA</p>' +
-      '<h1 class="font-heading font-extrabold text-moss text-vitrine-hero leading-[1.15] tracking-tight mt-1">Guias e orientações imobiliárias</h1>' +
+      '<h1 class="font-heading font-extrabold text-moss text-vitrine-hero leading-[1.15] tracking-tight mt-1">Artigos e orientações imobiliárias</h1>' +
       '<p class="mt-2 text-charcoal/80 text-base sm:text-lg leading-relaxed max-w-2xl">Conteúdo prático sobre compra, venda, locação, documentação e mercado local em Resende, Itatiaia (incluindo Penedo), Quatis e Porto Real.</p></div>' +
       filters + '</header>' + (articles.length ? grid(articles) : '<p>Em breve novos artigos por aqui</p><a class="' +
         linkClass + ' bg-moss text-white" href="/#imoveis">Voltar para a vitrine de imóveis</a>') + pagination});
@@ -114,17 +103,17 @@ export async function articlePage({env,params}) {
       esc(contact('Olá Iêda Holanda! Tenho interesse no imóvel ' + item.codigo + ' - ' + item.titulo + '. ' + origin + item.url)) + '">Quero mais detalhes</a></div></li>').join('');
     const cta = contact("Olá Iêda Holanda! Li o artigo '" + article.titulo + "' no site e gostaria de conversar.");
     const category = esc(article.categoria);
-    const content = '<article data-blog-article="' + esc(article.slug) + '" data-blog-category="' + category + '" class="space-y-8">' +
+    const content = '<article data-blog-article="' + esc(article.slug) + '" data-blog-category="' + category + '" class="max-w-3xl mx-auto space-y-8">' +
       '<nav aria-label="Você está aqui" class="blog-breadcrumb text-sm text-moss"><a href="/">Início</a> / <a href="/blog">Blog</a> / ' +
       '<span class="text-terracotta font-semibold" aria-current="page">' + category + '</span></nav>' +
-      '<header class="max-w-3xl space-y-4"><p class="inline-flex px-3 py-1 rounded-full bg-terracotta-soft text-terracotta text-xs font-heading font-bold uppercase tracking-widest">' +
+      '<header class="space-y-4"><p class="inline-flex px-3 py-1 rounded-full bg-terracotta-soft text-terracotta text-xs font-heading font-bold uppercase tracking-widest">' +
       category + '</p><h1 class="font-heading font-extrabold text-moss text-2xl sm:text-3xl leading-tight break-words">' + esc(article.titulo) +
       '</h1><p class="text-sm">Iêda Holanda • CRECI-RJ 112406 • <time datetime="' + esc(article.publicado_em) + '">' + dateLabel(article.publicado_em) +
       '</time> • ' + article.tempo_leitura_min + ' min de leitura</p></header>' +
       '<figure class="rounded-3xl overflow-hidden border border-sand-border bg-white shadow-soft aspect-[16/9] max-h-[440px]">' +
       '<img fetchpriority="high" class="w-full h-full object-cover" src="' + esc(article.capa_url) + '" alt="' + esc(article.capa_alt) + '"></figure>' +
       '<div class="blog-prose prose-yolanda">' + article.corpo_html + '</div>' +
-      '<div class="max-w-3xl mx-auto space-y-6 pt-4 border-t border-sand-border"><div class="flex flex-wrap items-center gap-2"><p>Compartilhar este guia:</p>' +
+      '<div class="space-y-6 pt-4 border-t border-sand-border"><p class="text-sm text-moss"><strong class="font-heading">Iêda Holanda</strong> • Corretora de Imóveis • CRECI-RJ 112406</p><div class="flex flex-wrap items-center gap-2"><p>Compartilhar este artigo:</p>' +
       '<a class="' + linkClass + ' bg-white text-moss gap-2" data-blog-share="whatsapp" href="' + esc(contact(canonical)) + '" target="_blank" rel="noopener noreferrer">' +
       '<i data-lucide="message-circle" class="w-4 h-4 text-whatsapp" aria-hidden="true"></i>Enviar no WhatsApp</a>' +
       '<button type="button" class="' + linkClass + ' bg-white text-moss gap-2" data-blog-share="copy_link" data-url="' + esc(canonical) + '">' +
@@ -136,10 +125,10 @@ export async function articlePage({env,params}) {
       '<a class="' + linkClass + ' bg-terracotta hover:bg-terracotta-hover text-black sm:shrink-0" data-contact-origin="blog" data-blog-cta href="' + esc(cta) +
       '" target="_blank" rel="noopener noreferrer">Conversar sobre este tema</a></section></div></article>' +
       (relatedLinks ? '<section class="space-y-3"><p class="font-heading text-xs font-bold tracking-widest text-terracotta">OPORTUNIDADES NA CARTEIRA</p>' +
-      '<h2 class="font-heading text-vitrine-h2 font-extrabold text-moss">Imóveis relacionados a este guia</h2><ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">' + relatedLinks + '</ul></section>' : '') +
+      '<h2 class="font-heading text-vitrine-h2 font-extrabold text-moss">Imóveis relacionados a este artigo</h2><ul data-related-properties class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">' + relatedLinks + '</ul></section>' : '') +
       (recent.length ? '<section class="space-y-4"><h2 class="font-heading text-vitrine-h2 font-extrabold text-moss">Leia também</h2>' + grid(recent,true) + '</section>' : '');
     return page(env,{title:article.seo_title || article.titulo,description:article.seo_description || article.resumo,
-      path,article:true,cover:article.capa_url,content,schema:[
+      path,article:true,related,cover:article.capa_url,content,schema:[
         {'@context':'https://schema.org','@type':'BlogPosting',headline:article.titulo,description:article.resumo,
           datePublished:article.publicado_em,dateModified:article.atualizado_em,image:origin + article.capa_url,
           mainEntityOfPage:canonical,author:{'@type':'Person',name:'Iêda Holanda'}},
