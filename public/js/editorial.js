@@ -9,6 +9,10 @@
       controls.hidden = end <= 1;
       prev.setAttribute('aria-disabled', String(track.scrollLeft <= 1));
       next.setAttribute('aria-disabled', String(track.scrollLeft >= end - 1));
+      if (!report) {
+        prev.disabled = track.scrollLeft <= 1;
+        next.disabled = track.scrollLeft >= end - 1;
+      }
     }
     function navigate(direction) {
       const button = direction < 0 ? prev : next;

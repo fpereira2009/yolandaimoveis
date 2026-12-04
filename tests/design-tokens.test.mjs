@@ -88,7 +88,12 @@ test('catálogo inicia com controles rápidos visíveis e rodapé contém os des
 test('detalhes preservam branco sobre Musgo e blog expõe cabeçalho editorial',()=>{
  const home=read('public/index.html');
  assert.match(home,/Informação para decidir com segurança/);
- assert.match(home,/Ver todos os artigos →/);
+ const buy=home.match(/data-fin="Comprar"\s+class="([^"]+)"/)[1].split(' ').slice(1);
+ const blog=home.match(/data-cta-origin="blog" class="([^"]+)" href="\/blog">Ver todos os artigos →/)[1].split(' ').slice(2);
+ assert.deepEqual(blog,buy);
+ const icons=track=>[...home.matchAll(new RegExp('aria-controls="'+track+'"[^>]*>(<i[^>]+><\\/i>)','g'))].map(match=>match[1]);
+ assert.equal(icons('blog-track').length,2);
+ assert.deepEqual(icons('blog-track'),icons('testimonials-track'));
  assert.match(read('public/js/vitrine-app.js'),/id="interest-submit"[^\n]+\n[^\n]+bg-moss[^\n]+text-white/);
  assert.match(read('functions/_shared/property-seo.js'),/data-contact-origin="seo_sidebar"[^\n]+bg-moss[^\n]+text-white[^\n]+Quero mais detalhes/);
 });

@@ -571,6 +571,17 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
             metadata:!!track.querySelector('time'),read:track.textContent.includes('Ler artigo →')&&track.textContent.includes('2 min')};
         })()`);
         assert.ok(blog.featured && blog.metadata && blog.read && blog.target && blog.cta>=44);
+        await command('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
+        await delay(180);
+        const controls = await evaluate("(() => {const read=(el,keys)=>keys.map(key=>getComputedStyle(el)[key]);const ctaKeys=['height','borderRadius','fontSize','fontWeight','fontFamily','padding','borderWidth','backgroundColor','color'];const arrowKeys=['width','height','borderRadius','borderWidth','borderColor','backgroundColor','color','boxShadow','opacity']; const cta=document.querySelector('#blog [data-cta-origin]');const arrows=id=>[...document.querySelectorAll('button[aria-controls='+id+']')].map(el=>[read(el,arrowKeys),el.disabled,el.querySelector('svg')?.innerHTML]);return {cta:read(cta,ctaKeys),buy:read(document.querySelector('[data-fin=Comprar]'),ctaKeys),target:cta.offsetWidth,gap:parseFloat(getComputedStyle(document.querySelector('#blog .editorial-controls')).gap),blog:arrows('blog-track'),testimonials:arrows('testimonials-track')};})()");
+        assert.deepEqual(controls.cta,controls.buy);
+        assert.deepEqual(controls.blog,controls.testimonials);
+        assert.ok(controls.target>=44 && controls.gap>=8 && controls.blog.every(([box])=>parseFloat(box[0])>=44 && parseFloat(box[1])>=44));
+        for (const [bg,fg] of [controls.cta.slice(-2),...controls.blog.map(([box])=>box.slice(5,7))]) {
+          const pair=[luminance(bg),luminance(fg)].sort((a,b)=>a-b);
+          assert.ok((pair[1]+.05)/(pair[0]+.05)>=4.5);
+        }
+        t.diagnostic(width+'px controles do Blog '+JSON.stringify({cta:controls.cta.slice(0,3),navegacao:controls.blog[0][0].slice(0,3),gap:controls.gap}));
         if(width===1280) {assert.equal(blog.full,3);assert.ok(Math.abs(blog.partial-.15)<.01);}
         await evaluate("openPropertyModal('YTI-0001')");
         const details=await evaluate(`(() => {const btn=document.getElementById('interest-submit'); const css=getComputedStyle(btn);
@@ -724,7 +735,9 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         await until(() => evaluate("document.getElementById('blog-track').scrollLeft>0"));
         await until(() => evaluate("document.querySelector('[aria-controls=blog-track][data-step=\"-1\"]').getAttribute('aria-disabled')==='false'"));
         await evaluate("document.querySelector('[aria-controls=blog-track][data-step=\"-1\"]').click()");
-        await until(() => evaluate("document.getElementById('blog-track').scrollLeft===0"));
+        await until(() => evaluate("document.getElementById('blog-track').scrollLeft===0 && !document.querySelector('[aria-controls=blog-track][data-step=\\\"1\\\"]').disabled"));
+        await evaluate("document.getElementById('blog-track').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}))");
+        await until(() => evaluate("document.getElementById('blog-track').scrollLeft>0"));
         const howPosition = () => evaluate("document.getElementById('how-track').scrollLeft");
         await evaluate("document.getElementById('how-track').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}))");
         await until(async () => (await howPosition()) > 0);

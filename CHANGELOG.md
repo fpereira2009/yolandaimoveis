@@ -5,6 +5,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.13] - 2026-12-04
+
+- Padroniza o acesso à lista de artigos com o filtro Comprar e as setas do Blog com as de Depoimentos.
+
 ## [4.13.12] - 2026-12-04
 
 - Restaura a saudação de Meu dia a partir do cabeçalho do CRM e renova as URLs dos scripts para carregar o editor visual atualizado.

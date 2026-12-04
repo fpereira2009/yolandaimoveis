@@ -113,9 +113,7 @@
 .floating-whatsapp:focus-visible {outline:2px solid var(--color-moss);outline-offset:3px}
 
 #blog .editorial-controls {margin-inline-start:0}
-#blog .editorial-controls button {border-radius:var(--radius-pill);background:var(--color-white);color:var(--color-moss);border-color:var(--color-sand-border);box-shadow:var(--shadow-card)}
-#blog .editorial-controls button:not([aria-disabled="true"]):hover {background:var(--color-sand)}
-#blog .editorial-controls button[aria-disabled="true"] {background:var(--color-sand);opacity:.65}
+:is(.testimonial-nav,#blog .editorial-controls).property-type-controls:not([hidden]) {gap:.5rem}
 #blog-track[data-count="1"] {grid-auto-columns:100%}
 @media(min-width:768px) and (max-width:1023px) {
   #blog-track:not([data-count="1"]) {grid-auto-columns:calc((100% - var(--editorial-gap))/2)}
