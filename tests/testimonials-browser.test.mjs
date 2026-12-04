@@ -314,6 +314,9 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.ok(w >= 968 && h >= 740);
     t.diagnostic('localhost: JPEG 1080 × 1920 exportado pela aba Imóveis, com foto centralizada e fallback sem foto');
   }
+  const articleButtonStyle = selector => evaluate('(() => {const el=document.querySelector('+JSON.stringify(selector)+'); const css=getComputedStyle(el); return [el.offsetHeight,getComputedStyle(el.querySelector("svg")).stroke,...["borderRadius","padding","fontSize","fontWeight","fontFamily","lineHeight","backgroundColor","color","boxShadow","borderWidth","columnGap"].map(key=>css[key])]})()');
+  const ownerSubmit = '#anunciar button[type=submit]';
+  const brokerContact = '#sobre [data-contact-origin=broker]';
   if (process.env.YTI_CHECK_EXP_ARTICLE === '1') {
     const response = await fetch(exp+'/api/artigos?limit=1');
     assert.equal(response.status,200);
@@ -323,22 +326,16 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       await viewport(width);
       await command('Page.navigate',{url:exp+'/'});
       await until(() => evaluate("location.pathname==='/' && document.readyState==='complete'"));
-      const startHeight = await evaluate("document.querySelector('#como-funciona [data-contact-origin]').offsetHeight");
+      const shareModel = await articleButtonStyle(ownerSubmit);
+      const contactModel = await articleButtonStyle(brokerContact);
       await command('Page.navigate',{url:exp+articlePath});
-      await until(() => evaluate('location.pathname==='+JSON.stringify(articlePath)+" && document.readyState==='complete'"));
-      const result = await evaluate('('+function readArticleIcons() {
-        const icons = [...document.querySelectorAll('[data-blog-share=whatsapp] > svg, [data-blog-cta] > svg')];
-        return {icons:icons.map(svg => ({
-          fill:getComputedStyle(svg.querySelector('circle')).fill,
-          paths:[...svg.querySelectorAll('path')].map(path => [getComputedStyle(path).stroke,getComputedStyle(path).fill]),
-          size:[svg.clientWidth,svg.clientHeight],
-        })), sharing:[...document.querySelectorAll('[data-blog-share]')].map(button=>button.offsetHeight),
-        overflow:document.documentElement.scrollWidth > innerWidth};
-      }.toString()+')()');
-      assert.deepEqual(result.icons,Array.from({length:2},()=>({fill:'rgb(37, 211, 102)',paths:[['rgb(255, 255, 255)','none'],['rgb(255, 255, 255)','none']],size:[20,20]})));
-      assert.deepEqual(result.sharing,[startHeight,startHeight]);
-      assert.equal(result.overflow,false);
-      t.diagnostic(width+'px localhost: ícones 20 × 20, verde e traço branco, compartilhamento '+startHeight+'px, sem overflow');
+      await until(() => evaluate('location.pathname==='+JSON.stringify(articlePath)+" && !!document.querySelector('[data-blog-cta] svg')"));
+      for (const channel of ['whatsapp','copy_link']) {
+        assert.deepEqual(await articleButtonStyle('[data-blog-share='+channel+']'),shareModel);
+      }
+      assert.deepEqual(await articleButtonStyle('[data-blog-cta]'),contactModel);
+      assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+      t.diagnostic(width+ 'px localhost: modelos do artigo com paridade de estilos e sem overflow');
     }
   }
   if (process.env.YTI_CHECK_EXP_CRM === '1') {
@@ -565,14 +562,13 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       await command('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
       await evaluate("window.scrollTo({top:0,behavior:'instant'})");
     };
-    const articleButtonStyle = selector => evaluate('(() => {const el=document.querySelector('+JSON.stringify(selector)+'); const css=getComputedStyle(el); return [el.offsetHeight,...["borderRadius","padding","fontSize","fontWeight","fontFamily","lineHeight","backgroundColor","color","boxShadow","borderWidth","columnGap"].map(key=>css[key])]})()');
     let homeFilter, homeSelected, homeHovered, homeShareStyle, homeContactStyle, homeContactHover;
     for (const path of ['/?count=4&articles=4&properties=1','/blog','/blog/arquivo','/blog/guia-sintetico-1','/app/']) {
       await command('Page.navigate',{url:origin+path});
       await until(() => evaluate('document.readyState === "complete" && location.pathname + location.search === ' + JSON.stringify(path)));
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,width+'px '+path);
       if (path.startsWith('/?')) {
-        homeShareStyle = await articleButtonStyle('#como-funciona [data-contact-origin]');
+        homeShareStyle = await articleButtonStyle(ownerSubmit);
         homeContactStyle = await articleButtonStyle('#sobre [data-contact-origin=broker]');
         await hover('#sobre [data-contact-origin=broker]');
         homeContactHover = await articleButtonStyle('#sobre [data-contact-origin=broker]');
@@ -1085,22 +1081,35 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           assert.ok(await evaluate("[...document.querySelectorAll('section h2')].some(el=>el.textContent==='Leia também')"));
           const ctaSelector = '[data-blog-cta]';
           const ctaStyle = await articleButtonStyle(ctaSelector);
-          assert.deepEqual(ctaStyle.slice(1),homeContactStyle.slice(1));
+          assert.deepEqual(ctaStyle,homeContactStyle);
           await hover(ctaSelector);
           const ctaHover = await articleButtonStyle(ctaSelector);
-          assert.deepEqual(ctaHover.slice(1),homeContactHover.slice(1));
+          assert.deepEqual(ctaHover,homeContactHover);
           await clearHover();
           const shares = await Promise.all(['whatsapp','copy_link'].map(channel => articleButtonStyle('[data-blog-share='+channel+']')));
           for (const style of shares) {
-            assert.deepEqual(style.slice(0,-1),homeShareStyle.slice(0,-1));
+            assert.deepEqual(style,homeShareStyle);
             assert.equal(style.at(-1),'8px');
           }
           const targets = await evaluate("(() => { const share=[...document.querySelectorAll('[data-blog-share]')];const rects=share.map(el=>el.getBoundingClientRect());const [a,b]=rects;const gap=Math.max(b.left-a.right,b.top-a.bottom);return {gap,widths:[...rects,document.querySelector('[data-blog-cta]').getBoundingClientRect()].map(rect=>rect.width)} })()");
           assert.ok(targets.gap >= 8 && targets.widths.every(n => n >= 44));
           const luminance = color => color.match(/\d+/g).map(Number).map(value => value/255).map(value => value<=0.04045 ? value/12.92 : ((value+0.055)/1.055)**2.4).reduce((sum,value,index)=>sum+value*[0.2126,0.7152,0.0722][index],0);
-          const contrast = style => (luminance(style[8])+0.05)/(luminance(style[7])+0.05);
+          const contrast = style => (luminance(style[9])+0.05)/(luminance(style[8])+0.05);
           assert.ok([ctaStyle,ctaHover,...shares].every(style => style[0]>=44 && contrast(style)>=4.5));
           t.diagnostic(width + 'px botões artigo: ' + JSON.stringify({shares:shares[0],cta:ctaStyle,alturaReferencia:homeContactStyle[0],contraste:[contrast(ctaStyle),contrast(ctaHover),contrast(shares[0])],folga:targets.gap}));
+          if (width === 360) {
+            await evaluate('(' + function exerciseSharing() {
+              const article = document.querySelector('[data-blog-article]');
+              window.capturedEditorial = [];
+              window.YTIAnalytics.trackEditorial = (event,payload) => window.capturedEditorial.push([event,payload.channel ?? null]);
+              Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async url => {window.copiedArticle = url;}}});
+              article.addEventListener('click',event => event.preventDefault());
+              for (const control of article.querySelectorAll('[data-blog-share], [data-blog-cta]')) control.click();
+            }.toString() + ')()');
+            await until(() => evaluate("document.querySelector('[data-blog-status]').textContent === 'Copiado!'"));
+            assert.equal(await evaluate("window.copiedArticle === document.querySelector('[data-blog-share=copy_link]').dataset.url"),true);
+            assert.deepEqual(await evaluate('window.capturedEditorial'),[['blog_share','whatsapp'],['blog_cta_click',null],['blog_share','copy_link']]);
+          }
           const aligned = await evaluate("[...document.querySelector('[data-blog-article]').children].slice(0,4).map(el=>{const {left,width}=el.getBoundingClientRect();return [left,width]})");
           assert.ok(aligned.every(box=>box[0]===aligned[0][0] && box[1]===aligned[0][1]));
           const contact = await evaluate("(() => {const a=document.querySelector('[data-property-contact]'); const css=getComputedStyle(a);return [css.color,css.backgroundColor,a.offsetHeight,a.offsetWidth]})()");

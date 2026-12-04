@@ -21,7 +21,7 @@ import {blogCard} from './blog-card.js?v=4.13.15';
     const channel = share.dataset.blogShare;
     if (channel === 'copy_link') {
       const status = article.querySelector('[data-blog-status]');
-      try { await navigator.clipboard.writeText(share.dataset.url); status.textContent = 'Link copiado.'; }
+      try { await navigator.clipboard.writeText(share.dataset.url); status.textContent = 'Copiado!'; }
       catch { status.textContent = 'Não foi possível copiar o link.'; return; }
     }
     send('blog_share',{slug,channel});

@@ -7,14 +7,8 @@ import {blogCard} from '../../public/js/blog-card.js';
 import {origin} from './property-url.js';
 
 const contact = message => 'https://wa.me/5524999040775?text=' + encodeURIComponent(message);
-const articleShareClass = 'property-detail-control gap-2 px-5 py-2.5 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-xs';
+const articleShareClass = 'px-6 py-3.5 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-sm flex items-center justify-center gap-2 transition-colors';
 const articleContactClass = 'inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-sm sm:text-base shadow-md transition-all';
-const articleWhatsAppIcon = '<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
-  '<circle cx="12" cy="12" r="12" fill="var(--color-whatsapp)"/>' +
-  '<g transform="translate(4 4) scale(.67)" fill="none" stroke="var(--color-white)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-  '<path d="M7.4 20.1 2 22l1.8-5.2A9.5 9.5 0 1 1 7.4 20.1Z"/>' +
-  '<path d="m8.5 7-1.2 1.2c-.8.8.2 3.5 2.5 5.8s5 3.3 5.8 2.5l1.2-1.2-2.5-2.1-1.2 1.2c-1.6-.8-2.7-1.9-3.5-3.5l1.2-1.2Z"/>' +
-  '</g></svg>';
 const linkClass = 'property-detail-control inline-flex min-w-[44px] min-h-[44px] items-center justify-center text-center px-4 py-2.5 rounded-xl font-heading text-sm font-bold leading-tight';
 const cache = 'public, max-age=0, must-revalidate';
 async function page(env,{title,description,path,content,cover='',schema=[],article=false,status=200,related=[],archiveVariant=false}) {
@@ -45,8 +39,8 @@ async function page(env,{title,description,path,content,cover='',schema=[],artic
     (robots ? '<meta name="robots" content="' + robots.replace(' ','') + '">' : '') +
     schema.map(value => '<script type="application/ld+json">' + jsonLd(value) + '</script>').join('') +
     '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">' +
-    '<link rel="stylesheet" href="/css/tokens.css?v=4.13.5"><link rel="stylesheet" href="/css/tailwind.min.css"><link rel="stylesheet" href="/css/property-features.css?v=4.13.3"><link rel="stylesheet" href="/css/editorial.css?v=4.13.17"><link rel="stylesheet" href="/css/consent.css?v=4.13.0">' +
-    '<script src="/js/consent.js?v=4.13.0" defer></script><script src="/js/analytics.js?v=4.13.14" defer></script><script type="module" src="/js/blog-client.js?v=4.13.15"></script>' +
+    '<link rel="stylesheet" href="/css/tokens.css?v=4.13.5"><link rel="stylesheet" href="/css/tailwind.min.css"><link rel="stylesheet" href="/css/property-features.css?v=4.13.3"><link rel="stylesheet" href="/css/editorial.css?v=4.13.18"><link rel="stylesheet" href="/css/consent.css?v=4.13.0">' +
+    '<script src="/js/consent.js?v=4.13.0" defer></script><script src="/js/analytics.js?v=4.13.14" defer></script><script type="module" src="/js/blog-client.js?v=4.13.18"></script>' +
     '<script src="/js/lucide-vitrine-472.js?v=4.7.2&amp;rev=2" defer></script>' +
     '</head><body class="bg-sand text-charcoal font-sans text-base leading-relaxed public-blog">' + header +
     '<main class="mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl ' + (article ? 'py-8 sm:py-12 space-y-10' : 'py-10 sm:py-14 space-y-8') + '">' + content + '</main>' + footer + floating + modal + (modal ? '<script type="application/json" id="blog-property-data">' + jsonLd(related) + '</script>' +
@@ -192,15 +186,15 @@ export async function articlePage({env,params}) {
       '<div class="blog-prose prose-yolanda">' + article.corpo_html + '</div>' +
       '<div class="space-y-6 pt-4 border-t border-sand-border"><p class="text-sm text-moss"><strong class="font-heading">Iêda Holanda</strong> • Corretora de Imóveis • CRECI-RJ 112406</p><div class="flex flex-wrap items-center gap-2"><p>Compartilhar este artigo:</p>' +
       '<a class="' + articleShareClass + '" data-blog-share="whatsapp" href="' + esc(contact(canonical)) + '" target="_blank" rel="noopener noreferrer">' +
-      articleWhatsAppIcon + 'Enviar no WhatsApp</a>' +
+      '<i data-lucide="send" class="w-4 h-4 text-terracotta" aria-hidden="true"></i><span>Enviar no WhatsApp</span></a>' +
       '<button type="button" class="' + articleShareClass + '" data-blog-share="copy_link" data-url="' + esc(canonical) + '">' +
-      '<i data-lucide="link" class="w-4 h-4" aria-hidden="true"></i>Copiar link</button></div><p role="status" data-blog-status></p>' +
+      '<i data-lucide="link" class="w-4 h-4 text-terracotta" aria-hidden="true"></i><span>Copiar link</span></button></div><p role="status" data-blog-status></p>' +
       '<section class="bg-moss text-sand rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 shadow-soft">' +
       '<div class="space-y-2"><p class="font-heading text-xs font-bold tracking-widest text-terracotta-on-dark">ATENDIMENTO IÊDA HOLANDA</p>' +
       '<h2 class="font-heading text-vitrine-h2 font-extrabold">Ficou com alguma dúvida sobre este assunto?</h2>' +
       '<p>Converse diretamente comigo pelo WhatsApp para avaliar o seu momento.</p></div>' +
       '<a class="' + articleContactClass + ' text-center sm:shrink-0" data-contact-origin="blog" data-blog-cta href="' + esc(cta) +
-      '" target="_blank" rel="noopener noreferrer">' + articleWhatsAppIcon + '<span>Conversar sobre este tema</span></a></section></div></article>' +
+      '" target="_blank" rel="noopener noreferrer"><i data-lucide="message-circle" class="w-5 h-5" aria-hidden="true"></i><span>Conversar sobre este tema</span></a></section></div></article>' +
       (relatedLinks ? '<section class="space-y-3"><p class="font-heading text-xs font-bold tracking-widest text-terracotta">OPORTUNIDADES NA CARTEIRA</p>' +
       '<h2 class="font-heading text-vitrine-h2 font-extrabold text-moss">Imóveis relacionados a este artigo</h2><ul data-related-properties class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">' + relatedLinks + '</ul></section>' : '') +
       (recent.length ? '<section class="space-y-4"><h2 class="font-heading text-vitrine-h2 font-extrabold text-moss">Leia também</h2>' + grid(recent,true) + '</section>' : '');

@@ -8,6 +8,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 ## [4.13.18] - 2026-12-04
 
 - Salvar Card exporta um JPEG vertical de 1080 × 1920 para Stories, com foto em recorte centralizado e espaço para o adesivo de link «Mais detalhes».
+- Os botões de compartilhamento e contato dos artigos seguem os modelos Enviar pelo WhatsApp e Conversar diretamente com a Iêda da vitrine.
 
 ## [4.13.17] - 2026-12-04
 

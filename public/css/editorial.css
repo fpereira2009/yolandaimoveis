@@ -83,6 +83,11 @@
 .prose-yolanda h3 {font:700 var(--text-vitrine-article)/1.5 var(--font-heading);color:var(--color-moss)}
 .prose-yolanda blockquote {border-left:4px solid var(--color-terracotta);background:var(--color-white);border-radius:0 var(--radius-card) var(--radius-card) 0;color:var(--color-moss)}
 
+@media (max-width:399px) {
+  /* The longer Sobre label takes two lines at this width. */
+  .public-blog [data-blog-cta] {min-height:4.5rem}
+}
+
 .public-blog main .bg-terracotta-soft,.public-blog main .hover\:bg-terracotta-soft:hover {background:var(--color-terracotta-soft)}
 .public-blog #public-header > div > a,
 .public-blog :is(.blog-breadcrumb,#public-header nav,#mobile-menu,footer nav) a,
