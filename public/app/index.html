@@ -388,12 +388,12 @@
 <label class="block">Corpo do Artigo (mínimo 300 caracteres para publicar) *<textarea name="corpo_md" title="Artigo" maxlength="100000" rows="10" class="block w-full rounded-xl border border-sand-border p-3"></textarea><span data-blog-body-count class="text-xs"></span></label>
 <label class="block">Imóveis relacionados (até 3 códigos)<select name="property" title="Associar imóvel"  class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></select></label>
 <ul class="space-y-2" aria-label="Imóveis associados" data-blog-properties></ul>
-<button type="button" data-blog-upload-open title="Imagens do artigo" aria-haspopup="dialog" aria-controls="blog-upload-dialog" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white"><i data-lucide="image" aria-hidden="true" class="inline-block w-4 h-4 mr-1"></i>Imagens do artigo<span data-blog-image-count></span></button>
+<button type="button" data-blog-upload-open title="Carregar Imagens" aria-haspopup="dialog" aria-controls="blog-upload-dialog" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white"><i data-lucide="image" aria-hidden="true" class="inline-block w-4 h-4 mr-1"></i>Carregar Imagens<span data-blog-image-count></span></button>
 <label class="block">Título SEO<input name="seo_title" title="Título SEO" maxlength="90"  class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
 <label class="block">Texto SEO<input name="seo_description" title="Texto SEO" maxlength="180"  class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
-<label class="block min-h-[44px]"><input type="checkbox" name="destaque" title="Destaque"> Destaque</label>
+<fieldset class="rounded-xl border border-sand-border bg-sand p-3"><legend class="font-heading font-bold text-moss">Destaque na vitrine</legend><label class="inline-flex min-h-[44px] min-w-[44px] items-center gap-2"><input type="checkbox" name="destaque" title="Artigo em destaque"> Artigo em destaque</label></fieldset>
 </fieldset>
-<aside class="min-w-0 lg:col-span-5 bg-sand rounded-2xl border border-sand-border p-4 space-y-3"><h3 class="font-heading font-bold text-moss text-xs tracking-widest">PRÉ-VISUALIZAÇÃO AO VIVO</h3><p data-blog-reading class="text-xs"></p><div data-blog-preview class="blog-prose"></div></aside>
+<aside class="min-w-0 lg:col-span-5 bg-sand rounded-2xl border border-sand-border p-4 space-y-3"><h3 class="font-heading font-bold text-moss text-xs tracking-widest">PRÉ-VISUALIZAÇÃO AO VIVO</h3><p data-blog-reading class="text-xs"></p><div data-blog-preview tabindex="0" role="region" aria-label="Pré-visualização do artigo" class="blog-prose max-h-96 overflow-y-auto rounded-xl border border-sand-border p-3"></div></aside>
 <div data-blog-errors hidden role="alert" class="lg:col-span-12 bg-terracotta-soft border border-terracotta/40 rounded-xl p-4"></div><footer class="flex flex-wrap gap-2 lg:col-span-12"><button title="Salvar como Rascunho" type="button" data-blog-draft class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss">Salvar como Rascunho</button><button type="submit" value="save" class="min-h-[44px] rounded-xl bg-terracotta px-4 font-heading font-bold text-white hover:bg-terracotta-hover" title="Salvar Artigo">Salvar Artigo</button><button type="submit" data-blog-publish value="publish" class="min-h-[44px] rounded-xl bg-moss px-4 font-heading font-bold text-white" title="Publicar">Validar e Publicar no Site</button><button type="button" data-blog-delete hidden class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-terracotta hover:bg-terracotta-soft" title="Excluir">Excluir</button><button type="button" data-blog-dialog-close class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white" title="Fechar">Fechar</button></footer>
 </form></section>
 
@@ -787,11 +787,18 @@
     </dialog>
     <script src="/app/meu-dia.js?v=4.13.0"></script>
     <script src="/app/hub.js?v=4.11.10"></script>
+<dialog id="blog-image-draft-dialog" class="crm-blog-dialog" aria-labelledby="blog-image-draft-title" aria-describedby="blog-image-draft-message">
+<h2 id="blog-image-draft-title" class="font-heading text-base font-bold text-moss">Salvar rascunho</h2>
+<p id="blog-image-draft-message" class="my-3">Para seguir com o carregamento de imagens precisamos salvar um rascunho do texto. Deseja salvar o rascunho agora?</p>
+<p data-blog-image-draft-warning hidden class="text-sm mb-3">O artigo publicado voltará para rascunho.</p>
+<div class="flex gap-2"><button type="button" data-blog-image-draft-yes title="Salvar rascunho" class="min-h-[44px] min-w-[44px] rounded-xl bg-moss px-4 font-heading font-bold text-white">Sim</button><button type="button" data-blog-image-draft-no autofocus title="Continuar editando" class="min-h-[44px] min-w-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss">Não</button></div>
+</dialog>
 <dialog id="blog-upload-dialog" class="crm-blog-dialog" aria-labelledby="blog-upload-title">
 <header class="flex justify-between items-center gap-2 mb-4"><h2 id="blog-upload-title" class="font-heading text-xl font-bold text-moss">Imagens do artigo</h2><button type="button" autofocus data-blog-dialog-close aria-label="Fechar" title="Fechar" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white"><i data-lucide="x" aria-hidden="true" class="w-4 h-4"></i></button></header>
 <p data-upload-count aria-live="polite" class="text-xs"></p>
 <form class="space-y-3 mt-4"><p data-upload-hint></p><p data-upload-feedback role="status"></p><fieldset data-upload-fields class="min-w-0 space-y-3">
 <label class="block">Arquivo de imagem<input name="image_file" title="Arquivo de imagem" required type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
+<img data-upload-preview hidden alt="Prévia da imagem selecionada" class="w-full max-w-48 max-h-40 rounded-xl object-contain">
 <label class="block">Nome Imagem<input name="image_alt" title="Nome Imagem" maxlength="180" required class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
 <label class="block">Legenda (opcional)<input name="image_caption" title="Legenda (opcional)" maxlength="180"  class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
 <div class="flex flex-wrap gap-2"><button type="submit" class="min-h-[44px] rounded-xl bg-terracotta px-4 font-heading font-bold text-white hover:bg-terracotta-hover" title="Enviar imagem">Enviar imagem</button></div></fieldset>
@@ -803,6 +810,6 @@
 </section>
 <footer class="mt-4"><button type="button" data-blog-dialog-close title="Concluir" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white">Concluir</button></footer>
 </dialog>
-<script type="module" src="/js/crm-blog.js?v=4.13.0&amp;rev=5"></script>
+<script type="module" src="/js/crm-blog.js?v=4.13.8"></script>
 </body>
 </html>

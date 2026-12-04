@@ -42,7 +42,7 @@ export async function onRequest({ request, env, params }) {
     // MEDIA_ENV controla apenas a disponibilidade da integração R2.
     if (res === 'diagnostics' && id === 'disputes' && !sub && method === 'GET') {
       return json({
-        apiVersion: '4.13.7',
+        apiVersion: '4.13.8',
         mediaEnv: env.MEDIA_ENV || null,
         disputeRulesEnabled: true,
         mediaEnabled: mediaEnabled(env),

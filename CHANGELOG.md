@@ -5,6 +5,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.8] - 2026-12-03
+
+- Confirma o salvamento de rascunhos antes do upload, mostra miniatura otimizada antes do envio, destaca a opção de vitrine e limita a altura da prévia do artigo.
+- Numera linhas selecionadas em sequência e continua listas no editor de artigos.
+
 - Move envio, capa e biblioteca de imagens dos artigos para um modal do CRM, preservando a edição ao fechar.
 
 - Compacta o cabeçalho do CRM e reorganiza o editor de artigos. Destaca artigos na lista, concentra a exclusão no editor e oferece apenas imóveis disponíveis ou reservados para novos vínculos.

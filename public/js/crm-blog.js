@@ -10,6 +10,11 @@ const articlesPanel = document.getElementById('blog-articles-panel');
 const categoriesDialog = document.getElementById('blog-categories-dialog');
 const upload = document.getElementById('blog-upload-dialog');
 const uploadForm = upload.querySelector('form');
+const draftDialog = document.getElementById('blog-image-draft-dialog');
+const imageFile = uploadForm.elements.image_file;
+const uploadPreview = upload.querySelector('[data-upload-preview]');
+const uploadFeedback = upload.querySelector('[data-upload-feedback]');
+let preparation, previewUrl, savedContent;
 const imageTrigger = editor.querySelector('[data-blog-upload-open]');
 const coverField = upload.querySelector('[name=capa_image_id]');
 const coverAlt = upload.querySelector('[name=capa_alt]');
@@ -212,8 +217,8 @@ coverAlt.addEventListener('input',preview);
 async function open(postId, show = true) {
   if (!categories.length) await load();
   form.reset();
-  uploadForm.reset();
-  upload.querySelector('[data-upload-feedback]').textContent = '';
+  resetUpload();
+  uploadFeedback.textContent = '';
   id = postId;
   const [post, listing] = await Promise.all([id ? api('/blog-posts/' + id) : {}, api('/properties')]);
   properties = listing.items.filter(property => /^YTI-\d{4}$/.test(property.code));
@@ -233,6 +238,7 @@ async function open(postId, show = true) {
   related = JSON.parse(post.imoveis_relacionados ?? '[]');
   renderAssociations();
   gallery(post.capa_image_id);
+  savedContent = JSON.stringify(articleContent());
   editing(true);
   updateStatus();
   editor.querySelector('[data-blog-editor-title]').textContent = id ? 'Editar artigo' : 'Novo artigo';
@@ -255,10 +261,28 @@ const wrap = (before, after = '', fallback = 'Texto') => {
 const tools = [
   ['heading-2','H2','\n\n## ','\n\n'],['heading-3','H3','\n\n### ','\n\n'],
   ['bold','Negrito','**','**'],['italic','Itálico','*','*'],
-  ['list','Lista com marcadores','\n\n- ','\n\n'],['list-ordered','Lista numerada','\n\n1. ','\n\n'],
+  ['list','Lista com marcadores','\n\n- ','\n\n'],
   ['quote','Citação','\n\n> ','\n\n'],['link','Link','[','](https://example.com)'],
   ['table','Tabela','\n\n| Coluna | Valor |\n| --- | --- |\n| ',' | Valor |\n\n'],
 ];
+function numberList() {
+  const field = fields.corpo_md;
+  const {value,selectionStart:start,selectionEnd:end} = field;
+  const lineStart = value.slice(0,start).lastIndexOf('\n')+1;
+  if (start === end) {
+    const previous = value.slice(lineStart,start).match(/^\s*(\d+)\.\s+\S.*$/);
+    const next = previous && (start === value.length || value[start] === '\n') ? '\n' + (Number(previous[1])+1) + '. ' : '\n\n1. ';
+    field.setRangeText(next,start,end,'end');
+  } else {
+    const lineEnd = value.indexOf('\n',end - (value[end-1] === '\n' ? 1 : 0));
+    const stop = lineEnd < 0 ? value.length : lineEnd;
+    let number = 0;
+    const lines = value.slice(lineStart,stop).split('\n').map(line => line.trim() ? (++number) + '. ' + line.trim().replace(/^\d+\.\s+/, '') : line);
+    field.setRangeText(lines.join('\n'),lineStart,stop,'select');
+  }
+  field.focus();
+  preview();
+}
 function tool(icon, label, action) {
   const control = button(label,action);
   control.setAttribute('aria-label',label);
@@ -275,7 +299,7 @@ function insertImage(image) {
   upload.querySelector('[data-upload-feedback]').textContent = 'Imagem inserida no corpo do artigo.';
   upload.querySelector('[data-blog-library] button')?.focus();
 }
-editor.querySelector('[data-blog-tools]').append(...tools.map(([icon,label,before,after]) => tool(icon,label,() => wrap(before,after))));
+editor.querySelector('[data-blog-tools]').append(...tools.map(([icon,label,before,after]) => tool(icon,label,() => wrap(before,after))),tool('list-ordered','Lista numerada',numberList));
 window.lucide?.createIcons();
 fields.corpo_md.addEventListener('paste', event => {
   const html = event.clipboardData?.getData('text/html');
@@ -309,6 +333,11 @@ function validationErrors(messages) {
   }
   panel.replaceChildren(list);
 }
+function articleContent() {
+  const body = Object.fromEntries(['titulo','resumo','corpo_md','seo_title','seo_description'].map(key => [key, fields[key].value]));
+  return Object.assign(body,{capa_alt:coverAlt.value,categoria_id:Number(fields.categoria_id.value),capa_image_id:Number(coverField.value) || null,
+    destaque:fields.destaque.checked,imoveis_relacionados:[...related]});
+}
 async function saveArticle(mode) {
   if (saving || editToggle.getAttribute('aria-pressed') === 'false') return;
   saving = true;
@@ -327,16 +356,17 @@ async function saveArticle(mode) {
     }
     validationErrors(messages);
     if (messages.length) return;
-    const body = Object.fromEntries(['titulo','resumo','corpo_md','seo_title','seo_description'].map(key => [key, fields[key].value]));
-    Object.assign(body,{capa_alt:coverAlt.value,categoria_id:Number(fields.categoria_id.value),capa_image_id:Number(coverField.value) || null,
-      destaque:fields.destaque.checked,imoveis_relacionados:related, status:next});
+    const content = articleContent();
+    const body = {...content,status:next};
     const saved = await api('/blog-posts' + (id ? '/' + id : ''),{method:id ? 'PATCH' : 'POST',body});
     id = saved.id;
     status = saved.status;
+    savedContent = JSON.stringify(content);
     updateStatus();
     editor.querySelector('[data-blog-editor-title]').textContent = 'Editar artigo';
     await load();
     showToast(mode === 'draft' ? 'Rascunho salvo.' : 'Artigo salvo.');
+    return true;
   } finally { saving = false; }
 }
 deleteButton.addEventListener('click',safely(async () => {
@@ -359,10 +389,60 @@ form.addEventListener('submit',safely(event => {
   event.preventDefault();
   return saveArticle(event.submitter?.value || 'save');
 }));
-imageTrigger.addEventListener('click', () => {
+function showImages() {
   refreshImages();
   upload.showModal();
+}
+imageTrigger.addEventListener('click', () => {
+  if (saving) return;
+  if (!id || JSON.stringify(articleContent()) !== savedContent) {
+    draftDialog.querySelector('[data-blog-image-draft-warning]').hidden = status !== 'publicado';
+    draftDialog.showModal();
+  } else showImages();
 });
+const declineDraft = () => {
+  draftDialog.close();
+  fields.corpo_md.focus();
+};
+draftDialog.querySelector('[data-blog-image-draft-no]').addEventListener('click',declineDraft);
+draftDialog.addEventListener('cancel',event => {
+  event.preventDefault();
+  declineDraft();
+});
+draftDialog.querySelector('[data-blog-image-draft-yes]').addEventListener('click',safely(async () => {
+  draftDialog.close();
+  if (await saveArticle('draft')) showImages();
+  else if ([...fields.titulo.value.trim()].length < 10) fields.titulo.focus();
+  else if (!fields.categoria_id.value) fields.categoria_id.focus();
+  else fields.corpo_md.focus();
+}));
+function clearUploadPreview() {
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = undefined;
+  uploadPreview.removeAttribute('src');
+  uploadPreview.hidden = true;
+}
+function resetUpload() {
+  uploadForm.reset();
+  preparation = undefined;
+  clearUploadPreview();
+}
+function prepareImage(file) {
+  clearUploadPreview();
+  if (!file) { preparation = undefined; return; }
+  const current = {file,promise:optimizeImage(file).then(result=>({result}),error=>({error}))};
+  preparation = current;
+  uploadFeedback.textContent = 'Preparando miniatura…';
+  current.promise.then(({result,error}) => {
+    if (preparation !== current) return;
+    if (error) { uploadFeedback.textContent = error.message; return; }
+    previewUrl = URL.createObjectURL(result.thumb.blob);
+    uploadPreview.src = previewUrl;
+    uploadPreview.hidden = false;
+    if (!uploading) uploadFeedback.textContent = 'Miniatura pronta.';
+  });
+}
+imageFile.addEventListener('change',() => prepareImage(imageFile.files[0]));
 upload.addEventListener('close', () => imageTrigger.focus());
 upload.addEventListener('click', event => {
   if (event.target !== upload) return;
@@ -373,20 +453,24 @@ uploadForm.addEventListener('submit',async event => {
   event.preventDefault();
   if (uploading || !id || status !== 'rascunho' || images.length >= 20) return;
   const uploadFields = uploadForm.elements;
-  const file = uploadFields.image_file.files[0];
+  const file = imageFile.files[0];
   const alt = uploadFields.image_alt.value.trim();
-  const feedback = upload.querySelector('[data-upload-feedback]');
+  const feedback = uploadFeedback;
   if (!file || !alt) {
     feedback.textContent = 'Selecione uma imagem e informe o texto alternativo.';
     return;
   }
   const postId = id;
   const caption = uploadFields.image_caption.value;
+  if (preparation?.file !== file) prepareImage(file);
+  const prepared = preparation;
   uploading = true;
   updateStatus();
   feedback.textContent = 'Enviando imagem…';
   try {
-    const {full,thumb} = await optimizeImage(file);
+    const {result,error} = await prepared.promise;
+    if (error) throw error;
+    const {full,thumb} = result;
     const payload = new FormData();
     const extension = full.blob.type === 'image/webp' ? '.webp' : '.jpg';
     payload.set('main',full.blob,'full'+extension);
@@ -403,7 +487,7 @@ uploadForm.addEventListener('submit',async event => {
     images.push(payloadResult.item);
     gallery(cover);
     if (!coverAlt.value) coverAlt.value = alt;
-    uploadForm.reset();
+    resetUpload();
     preview();
     feedback.textContent = 'Imagem enviada. Salve o artigo para confirmar a capa.';
   } catch (error) {
