@@ -5,6 +5,7 @@
 import { mediaEnabled, mediaPath, parsePropertyCode, propertyImageRows, serializeImage } from '../../_shared/property-media.js';
 import { authenticate } from '../../_shared/access-auth.js';
 import { verifyWriteOrigin, readJson } from '../../_shared/request-guards.js';
+import {renderMarkdown} from '../../../public/js/blog-markdown.js';
 import {postImages} from '../../_shared/api/blog.js';
 import { HttpError } from '../../_shared/api/common.js';
 
@@ -227,6 +228,40 @@ async function uploadBlog(env, id, request) {
   }
 }
 
+async function changeBlogImage(env, postId, imageId, request) {
+  const post = await env.DB.prepare('SELECT corpo_md,capa_image_id,capa_alt,status,atualizado_em FROM blog_posts WHERE id=?').bind(postId).first();
+  const images = post ? await postImages(env,postId) : [];
+  const image = images.find(item => item.id === imageId);
+  if (!image) throw new ApiError(404, 'Imagem não encontrada.');
+  const removing = request.method === 'DELETE';
+  const isCover = post.capa_image_id === imageId;
+  let operations, metadata, markdown = post.corpo_md;
+  const unchanged = 'EXISTS (SELECT 1 FROM blog_posts WHERE id=? AND atualizado_em=?)';
+  if (removing) {
+    markdown = markdown.replace(/!\[[^\]\r\n]*\]\(([^)\r\n]+)\)/g,(match,url) => url === image.url ? '' : match);
+    operations = [env.DB.prepare('INSERT INTO blog_orphan_images(object_key,thumb_key) SELECT object_key,thumb_key FROM blog_post_images WHERE id=? AND post_id=? AND ' + unchanged)
+      .bind(imageId,postId,postId,post.atualizado_em),env.DB.prepare('DELETE FROM blog_post_images WHERE id=? AND post_id=? AND changes()=1').bind(imageId,postId)];
+  } else {
+    const body = await readJson(request,4096);
+    const alt = typeof body?.alt === 'string' ? body.alt.trim() : '';
+    const legenda = typeof body?.legenda === 'string' ? body.legenda.trim() : '';
+    if (!alt || alt.length > 180 || legenda.length > 180) throw new ApiError(400,'Informe nome e legenda de até 180 caracteres.');
+    metadata = {...image,alt,legenda};
+    operations = [env.DB.prepare('UPDATE blog_post_images SET alt=?,legenda=? WHERE id=? AND post_id=? AND ' + unchanged)
+      .bind(alt,legenda,imageId,postId,postId,post.atualizado_em)];
+  }
+  const kept = removing ? images.filter(item => item.id !== imageId) : images.map(item => item.id === imageId ? metadata : item);
+  const html = renderMarkdown(markdown,new Map(kept.map(item => [item.url,item])));
+  const status = removing && isCover ? 'rascunho' : post.status;
+  const cover = removing && isCover ? null : post.capa_image_id;
+  const alt = isCover ? metadata?.alt || '' : post.capa_alt;
+  operations.push(env.DB.prepare('UPDATE blog_posts SET corpo_md=?,corpo_html=?,capa_image_id=?,capa_alt=?,status=?,atualizado_em=? WHERE id=? AND changes()=1 RETURNING id')
+    .bind(markdown,html,cover,alt,status,new Date().toISOString(),postId));
+  const results = await env.DB.batch(operations);
+  if (!results.at(-1)?.results?.length) throw new ApiError(409,'O artigo mudou. Reabra o editor e tente novamente.');
+  return json({item:metadata,status});
+}
+
 export async function onRequest({ request, env, params }) {
   try {
     if (!mediaEnabled(env)) throw new ApiError(503, 'Galeria R2 indisponível. Confira MEDIA_ENV, DB e MEDIA_BUCKET.');
@@ -255,6 +290,9 @@ export async function onRequest({ request, env, params }) {
       }
     }
     if (parts[0] === 'blog' && parts.length === 3 && parts[2] === 'images' && method === 'PUT' && /^[1-9]\d*$/.test(parts[1])) return await uploadBlog(env,Number(parts[1]),request);
+    if (parts[0] === 'blog' && parts.length === 4 && parts[2] === 'images' && /^[1-9]\d*$/.test(parts[1]) && /^[1-9]\d*$/.test(parts[3]) && ['PATCH','DELETE'].includes(method)) {
+      return await changeBlogImage(env,Number(parts[1]),Number(parts[3]),request);
+    }
     if (parts[0] !== 'properties' || parts[2] !== 'images' || parts.length > 4) throw new ApiError(404, 'Rota não encontrada.');
     const propertyId = await existingProperty(env, parts[1]);
     if (parts.length === 3) {

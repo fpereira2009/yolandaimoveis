@@ -1,6 +1,6 @@
 import {optimizeImage} from './image-optimizer.js?v=4.13.0';
 import {clipboardMarkdown} from './blog-paste.js?v=4.13.0';
-import {renderMarkdown} from './blog-markdown.js?v=4.13.0';
+import {renderMarkdown} from './blog-markdown.js?v=4.13.9';
 
 const view = document.getElementById('view-blog');
 const editor = document.getElementById('blog-editor');
@@ -16,8 +16,10 @@ const uploadPreview = upload.querySelector('[data-upload-preview]');
 const uploadFeedback = upload.querySelector('[data-upload-feedback]');
 let preparation, previewUrl, savedContent;
 const imageTrigger = editor.querySelector('[data-blog-upload-open]');
-const coverField = upload.querySelector('[name=capa_image_id]');
-const coverAlt = upload.querySelector('[name=capa_alt]');
+const coverField = fields.capa_image_id;
+const coverPreview = editor.querySelector('[data-blog-cover-preview]');
+const picker = document.getElementById('blog-image-picker');
+const selectedCover = () => images.find(image => String(image.id) === coverField.value);
 let uploading = false;
 let posts = [], categories = [], images = [], properties = [], related = [], id, status, customSeo;
 const seoFields = {seo_title:'titulo', seo_description:'resumo'};
@@ -157,7 +159,7 @@ function preview() {
   heading.textContent = fields.titulo.value;
   const prose = document.createElement('div');
   prose.innerHTML = renderMarkdown(fields.corpo_md.value,new Map(images.map(image => [image.url,image])));
-  const cover = images.find(image => image.id === Number(coverField.value));
+  const cover = selectedCover();
   const badge = document.createElement('p');
   badge.className = 'font-heading text-xs font-bold uppercase tracking-widest mt-3';
   badge.style.color = '#C86D51';
@@ -168,7 +170,7 @@ function preview() {
   if (cover) {
     const image = document.createElement('img');
     image.src = cover.url;
-    image.alt = coverAlt.value || cover.alt;
+    image.alt = cover.alt;
     image.className = 'w-full rounded-2xl';
     container.append(image);
   }
@@ -177,43 +179,102 @@ function preview() {
 function imageReferences(markdown, image, replacement) {
   return markdown.replace(/!\[[^\]\r\n]*\]\(([^)\r\n]+)\)/g,(match,url) => url === image.url ? replacement : match);
 }
+function thumbnailFor(image) {
+  const thumbnail = document.createElement('img');
+  thumbnail.src = image.thumb_url || image.url;
+  thumbnail.alt = image.alt;
+  thumbnail.className = 'w-20 h-14 object-cover rounded-xl';
+  return thumbnail;
+}
+async function changeImage(image, method, body) {
+  const postId = id;
+  const path = '/media/blog/' + postId + '/images/' + image.id;
+  const result = await api(path,{method,body});
+  if (id !== postId) return false;
+  const cover = coverField.value;
+  const saved = JSON.parse(savedContent);
+  if (method === 'DELETE') {
+    images = images.filter(item => item.id !== image.id);
+    fields.corpo_md.value = imageReferences(fields.corpo_md.value,image,'');
+    saved.corpo_md = imageReferences(saved.corpo_md,image,'');
+    if (saved.capa_image_id === image.id) { saved.capa_image_id = null; saved.capa_alt = ''; }
+  } else {
+    images = images.map(item => item.id === image.id ? result.item : item);
+    if (saved.capa_image_id === image.id) saved.capa_alt = result.item.alt;
+  }
+  savedContent = JSON.stringify(saved);
+  const statusChanged = status !== result.status;
+  status = result.status;
+  gallery(cover);
+  preview();
+  if (statusChanged) await load();
+  return true;
+}
 function refreshImages() {
-  const cover = images.find(image => String(image.id) === coverField.value);
+  const cover = selectedCover();
   imageTrigger.querySelector('[data-blog-image-count]').textContent = images.length ? ' (' + images.length + (cover ? ' · capa definida' : '') + ')' : '';
-  upload.querySelector('[data-upload-count]').textContent = 'Imagens carregadas: ' + images.length + ' de 20';
+  coverPreview.hidden = !cover;
+  if (cover) { coverPreview.src = cover.thumb_url || cover.url; coverPreview.alt = cover.alt; }
+  else coverPreview.removeAttribute('src');
   upload.querySelector('[data-blog-library]').replaceChildren(...images.map(image => {
     const item = document.createElement('li');
     item.className = 'flex flex-wrap items-center gap-2 border-b border-sand-border py-2';
-    const thumbnail = document.createElement('img');
-    thumbnail.src = image.thumb_url || image.url;
-    thumbnail.alt = image.alt;
-    thumbnail.className = 'w-20 h-14 object-cover rounded-xl';
     const label = document.createElement('span');
-    label.textContent = [image.alt,image.legenda,image === cover ? 'Capa' : ''].filter(Boolean).join(' · ');
-    const insert = button('Inserir no artigo', () => insertImage(image));
-    const remove = button('Remover do texto', () => {
-      fields.corpo_md.value = imageReferences(fields.corpo_md.value,image,'');
-      preview();
-      refreshImages();
-      upload.querySelector('[data-blog-library] button')?.focus();
+    label.textContent = [image.alt,image.legenda].filter(Boolean).join(' · ');
+    const edit = button('Editar', () => {
+      const imageForm = document.createElement('form');
+      imageForm.className = 'w-full space-y-2';
+      const inputs = [['Nome da imagem',image.alt],['Legenda',image.legenda]].map(([title,value]) => {
+        const label = document.createElement('label');
+        label.textContent = title;
+        const input = document.createElement('input');
+        input.title = title;
+        input.value = value || '';
+        input.maxLength = 180;
+        input.className = 'block w-full min-h-[44px] rounded-xl border border-sand-border px-3';
+        label.append(input);
+        imageForm.append(label);
+        return input;
+      });
+      inputs[0].required = true;
+      const save = button('Salvar foto', () => {});
+      save.type = 'submit';
+      imageForm.append(save,button('Cancelar', () => { imageForm.remove();edit.disabled = false;edit.focus(); }));
+      imageForm.addEventListener('submit',async event => {
+        event.preventDefault();
+        if (save.disabled) return;
+        save.disabled = true;
+        try {
+          if (await changeImage(image,'PATCH',{alt:inputs[0].value,legenda:inputs[1].value})) upload.querySelector('[data-blog-library] button')?.focus();
+          uploadFeedback.textContent = 'Foto atualizada.';
+        } catch (error) { uploadFeedback.textContent = error.message; }
+        finally { save.disabled = false; }
+      });
+      item.append(imageForm);
+      edit.disabled = true;
+      inputs[0].focus();
     });
-    remove.disabled = imageReferences(fields.corpo_md.value,image,'') === fields.corpo_md.value;
-    item.append(thumbnail,label,insert,remove);
+    const remove = button('Excluir',async () => {
+      const publishedCover = status === 'publicado' && JSON.parse(savedContent).capa_image_id === image.id;
+      if (!confirm(publishedCover ? 'Excluir a capa? O artigo voltará para rascunho.' : 'Excluir esta foto do artigo?')) return;
+      remove.disabled = true;
+      try {
+        if (await changeImage(image,'DELETE')) upload.querySelector('[data-blog-library] button, footer button')?.focus();
+        uploadFeedback.textContent = 'Foto excluída.';
+      } catch (error) { uploadFeedback.textContent = error.message; }
+      finally { remove.disabled = false; }
+    });
+    item.append(thumbnailFor(image),label,edit,remove);
     return item;
   }));
   updateStatus();
 }
 function gallery(cover) {
   coverField.replaceChildren(option('', 'Sem capa'), ...images.map(image => option(image.id,image.alt)));
-  coverField.value = cover ?? '';
+  coverField.value = images.some(image => String(image.id) === String(cover)) ? cover : '';
   refreshImages();
 }
-coverField.addEventListener('change', () => {
-  coverAlt.value = images.find(image => String(image.id) === coverField.value)?.alt || '';
-  refreshImages();
-  preview();
-});
-coverAlt.addEventListener('input',preview);
+coverField.addEventListener('change', () => { refreshImages(); preview(); });
 async function open(postId, show = true) {
   if (!categories.length) await load();
   form.reset();
@@ -229,7 +290,6 @@ async function open(postId, show = true) {
   for (const name of ['titulo','resumo','corpo_md','categoria_id']) {
     fields[name].value = post[name] ?? '';
   }
-  coverAlt.value = post.capa_alt ?? '';
   fields.destaque.checked = Boolean(post.destaque);
   for (const [seo, source] of Object.entries(seoFields)) {
     fields[seo].value = post[seo] || fields[source].value;
@@ -286,7 +346,7 @@ function numberList() {
 function tool(icon, label, action) {
   const control = button(label,action);
   control.setAttribute('aria-label',label);
-  control.classList.add('min-w-[44px]');
+  control.className = 'shrink-0 w-11 h-11 inline-flex items-center justify-center rounded-xl border border-sand-border text-moss hover:bg-moss hover:text-white';
   control.innerHTML = '<i data-lucide="' + icon + '" class="w-4 h-4" aria-hidden="true"></i>';
   return control;
 }
@@ -295,11 +355,24 @@ function insertImage(image) {
   const field = fields.corpo_md;
   field.setRangeText('\n\n![' + alt + '](' + image.url + ')\n\n',field.selectionStart,field.selectionEnd,'end');
   preview();
-  refreshImages();
-  upload.querySelector('[data-upload-feedback]').textContent = 'Imagem inserida no corpo do artigo.';
-  upload.querySelector('[data-blog-library] button')?.focus();
+  picker.close();
+  field.focus();
 }
-editor.querySelector('[data-blog-tools]').append(...tools.map(([icon,label,before,after]) => tool(icon,label,() => wrap(before,after))),tool('list-ordered','Lista numerada',numberList));
+const pickImage = tool('image','Inserir imagem', () => {
+  picker.querySelector('[data-blog-picker-empty]').hidden = Boolean(images.length);
+  picker.querySelector('[data-blog-image-options]').replaceChildren(...images.map(image => {
+    const item = document.createElement('li');
+    const select = button(image.alt, () => insertImage(image));
+    select.classList.add('flex','items-center','gap-2');
+    select.prepend(thumbnailFor(image));
+    item.append(select);
+    return item;
+  }));
+  picker.showModal();
+});
+pickImage.setAttribute('aria-haspopup','dialog');
+pickImage.setAttribute('aria-controls',picker.id);
+editor.querySelector('[data-blog-tools]').append(...tools.map(([icon,label,before,after]) => tool(icon,label,() => wrap(before,after))),tool('list-ordered','Lista numerada',numberList),pickImage);
 window.lucide?.createIcons();
 fields.corpo_md.addEventListener('paste', event => {
   const html = event.clipboardData?.getData('text/html');
@@ -335,7 +408,7 @@ function validationErrors(messages) {
 }
 function articleContent() {
   const body = Object.fromEntries(['titulo','resumo','corpo_md','seo_title','seo_description'].map(key => [key, fields[key].value]));
-  return Object.assign(body,{capa_alt:coverAlt.value,categoria_id:Number(fields.categoria_id.value),capa_image_id:Number(coverField.value) || null,
+  return Object.assign(body,{capa_alt:selectedCover()?.alt || '',categoria_id:Number(fields.categoria_id.value),capa_image_id:Number(coverField.value) || null,
     destaque:fields.destaque.checked,imoveis_relacionados:[...related]});
 }
 async function saveArticle(mode) {
@@ -351,7 +424,7 @@ async function saveArticle(mode) {
     if (related.some(code => !properties.some(property => property.code === code))) messages.push('Remova os códigos de imóveis que já não estão cadastrados.');
     if (next === 'publicado') {
       if (!fields.resumo.value.trim()) messages.push('Preencha o resumo.');
-      if (!coverField.value || !coverAlt.value.trim()) messages.push('Selecione a capa e informe o texto alternativo.');
+      if (!selectedCover()) messages.push('Selecione a capa e informe o texto alternativo.');
       if ([...fields.corpo_md.value.trim()].length < 300) messages.push('Escreva ao menos 300 caracteres no corpo do artigo.');
     }
     validationErrors(messages);
@@ -486,7 +559,6 @@ uploadForm.addEventListener('submit',async event => {
     const cover = coverField.value || payloadResult.item.id;
     images.push(payloadResult.item);
     gallery(cover);
-    if (!coverAlt.value) coverAlt.value = alt;
     resetUpload();
     preview();
     feedback.textContent = 'Imagem enviada. Salve o artigo para confirmar a capa.';

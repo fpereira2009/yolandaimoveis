@@ -13,7 +13,7 @@ function inline(text, images) {
       result += '<' + tag + '>' + escape(bold || italic) + '</' + tag + '>';
     } else if (image) {
       const metadata = images.get(destination);
-      if (metadata && /^\/api\/media\/file\/blog\/[1-9]\d*\/[a-f0-9-]{36}\.(?:jpg|webp)$/.test(destination)) result += '<figure><img src="' + escape(destination) + '" alt="' + escape(label) +
+      if (metadata && /^\/api\/media\/file\/blog\/[1-9]\d*\/[a-f0-9-]{36}\.(?:jpg|webp)$/.test(destination)) result += '<figure><img src="' + escape(destination) + '" alt="' + escape(metadata.alt || label) +
         '" loading="lazy">' + (metadata.legenda ? '<figcaption>' + escape(metadata.legenda) + '</figcaption>' : '') + '</figure>';
       else result += escape(label);
     } else if (/^(?:https?:\/\/[^/\\\s]+|\/(?![/\\]))/i.test(destination) && !/[\\\u0000-\u001f]/.test(destination)) {

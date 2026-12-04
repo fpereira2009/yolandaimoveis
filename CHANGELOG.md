@@ -5,6 +5,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.9] - 2026-12-04
+
+- Separa o gerenciamento de fotos da inserção no texto e da escolha da capa, com barra de ferramentas em uma linha e bloco Detalhes Finais.
+- Permite renomear, legendar e excluir fotos. A exclusão registra os arquivos como órfãos para limpeza manual e retorna o artigo a rascunho se a foto era sua capa publicada.
+
 ## [4.13.8] - 2026-12-03
 
 - Confirma o salvamento de rascunhos antes do upload, mostra miniatura otimizada antes do envio, destaca a opção de vitrine e limita a altura da prévia do artigo.
