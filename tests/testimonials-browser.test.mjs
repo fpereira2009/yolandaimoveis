@@ -767,6 +767,9 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         assert.equal(await evaluate("Boolean(document.querySelector('[data-crm-module=blog]')) && !window.YTIConsent"),true);
         await evaluate("document.querySelector('[data-crm-module=blog]').click()");
         assert.equal(await evaluate("!document.getElementById('view-blog').classList.contains('hidden')"),true);
+        await until(() => evaluate("document.querySelector('[data-blog-testimonials]').textContent === '1'"));
+        assert.ok(await evaluate("document.getElementById('blog-editor').hidden"));
+        await evaluate("document.querySelector('[data-blog-new]').click()");
         await until(() => evaluate("!document.getElementById('blog-editor').hidden"));
         assert.match(await evaluate("document.querySelector('#view-blog h2').textContent"), /Gestão do Blog/);
         assert.ok(await evaluate("document.querySelector('[data-blog-new]').offsetHeight >= 44"));
@@ -877,6 +880,60 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           assert.deepEqual(await evaluate('window.imageUploadParts'),['main','thumb','width','height','thumbWidth','thumbHeight']);
           await evaluate("document.querySelector('#blog-upload-dialog footer button').click()");
           assert.ok(await evaluate("document.querySelector('[data-blog-image-count]').textContent.includes('capa definida') && document.querySelector('#blog-editor [name=titulo]').value==='Novo artigo sintético'"));
+        }
+        if ([360,390,1280].includes(width)) {
+          const closed = () => evaluate("document.getElementById('blog-editor').hidden");
+          await evaluate((
+            function mockSaves() {
+              const fetchFixture = window.fetch;
+              let saved;
+              window.editorWrites = [];
+              window.fetch = async (url, options) => {
+                if (url === '/api/blog-posts' && options?.method !== 'POST' && saved) {
+                  const listing = await (await fetchFixture(url,options)).json();
+                  return Response.json({...listing,items:[...listing.items,saved]});
+                }
+                if ((url === '/api/blog-posts' && options?.method === 'POST') || url === '/api/blog-posts/33') {
+                  if (!options?.body) return Response.json(saved);
+                  const post = JSON.parse(options.body);
+                  window.editorWrites.push(options.method + ' ' + post.status);
+                  if (window.rejectBlogPublication) return Response.json({error:'Conflito sintético'},{status:409});
+                  saved = {...post,id:33,imoveis_relacionados:JSON.stringify(post.imoveis_relacionados),
+                    images:[{id:33,url:'/api/media/file/blog/1/12345678-1234-4234-a234-1234567890ab.webp',alt:'Capa sintética'}]};
+                  return Response.json(saved,{status:options.method === 'POST' ? 201 : 200});
+                }
+                return fetchFixture(url,options);
+              };
+            }
+          ).toString().replace(/^/, '(').concat(')()'));
+          await evaluate("document.querySelector('[data-blog-new]').click()");
+          await until(() => evaluate("document.querySelector('#blog-editor [name=titulo]').value === ''"));
+          await evaluate("(() => {const f=document.querySelector('#blog-editor form').elements; f.titulo.value='Ciclo sintético do editor'; f.categoria_id.value='1'; f.resumo.value='Resumo sintético'; const body=document.querySelector('#blog-visual-body');body.textContent='Corpo curto';body.dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('[data-blog-draft]').click()})()");
+          await until(closed);
+          const reopen = async () => {
+            const edit = "[...document.querySelectorAll('[data-blog-post-list] tr')].find(row => row.textContent.includes('Ciclo sintético do editor'))?.querySelector('button[title=Editar]')";
+            await until(() => evaluate('Boolean(' + edit + ')'));
+            await evaluate(edit + '.click()');
+            await until(async () => !(await closed()));
+          };
+          await reopen();
+          await evaluate("document.querySelector('#blog-editor button[value=save]').click()");
+          await until(closed);
+          await reopen();
+          await evaluate("document.querySelector('[data-blog-publish]').click()");
+          assert.match(await evaluate("document.querySelector('[data-blog-errors]').textContent"),/300 caracteres/);
+          assert.equal(await closed(),false);
+          await evaluate("(() => {const body=document.querySelector('#blog-visual-body');body.textContent='Conteúdo sintético para publicação. '.repeat(12);body.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#blog-editor [name=capa_image_id]').value='33';window.rejectBlogPublication=true;document.querySelector('[data-blog-publish]').click()})()");
+          await until(() => evaluate("window.editorWrites.length === 3 && !document.querySelector('[data-blog-publish]').disabled"));
+          assert.equal(await closed(),false);
+          assert.match(await evaluate("document.querySelector('#blog-visual-body').textContent"),/Conteúdo sintético/);
+          await evaluate("window.rejectBlogPublication=false;document.querySelector('[data-blog-publish]').click()");
+          await until(closed);
+          assert.deepEqual(await evaluate('window.editorWrites'),['POST rascunho','PATCH rascunho','PATCH publicado','PATCH publicado']);
+          await reopen();
+          await evaluate("document.querySelector('[data-crm-module=dia]').click();document.querySelector('[data-crm-module=blog]').click()");
+          assert.equal(await closed(),true);
+          t.diagnostic(width + 'px: ciclo do editor do Blog, com respostas HTTP simuladas');
         }
         assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
         assert.deepEqual(await evaluate('window.crmConsoleErrors'),[]);
@@ -995,7 +1052,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         if (path === '/app/') {
           await until(() => evaluate("typeof window.loadCrmBlog === 'function'"));
           await evaluate("document.querySelector('[data-crm-module=blog]').click()");
-          await until(() => evaluate("!document.getElementById('blog-editor').hidden && document.querySelector('[data-blog-post-list] tr') !== null"));
+          await until(() => evaluate("document.getElementById('blog-editor').hidden && document.querySelector('[data-blog-post-list] tr') !== null"));
           assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth && document.querySelector('[data-blog-new]').offsetHeight >= 44"));
           await evaluate("document.querySelector('[data-blog-tab=categories]').click()");
           assert.ok(await evaluate("!document.getElementById('blog-categories-dialog').hidden && document.querySelector('[data-blog-category-list] input') !== null"));
@@ -1024,7 +1081,10 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       await until(() => evaluate('document.readyState === "complete" && location.href === ' + JSON.stringify(url)));
       for (const tab of ['dia','funil','crc','blog','inteligencia']) {
         await evaluate('document.querySelector(' + JSON.stringify('[data-crm-module='+tab+']') + ').click()');
-        if (tab === 'blog') await until(() => evaluate("!document.getElementById('blog-editor').hidden"));
+        if (tab === 'blog') {
+          await evaluate("if (document.getElementById('blog-editor').hidden) document.querySelector('[data-blog-new]').click()");
+          await until(() => evaluate("!document.getElementById('blog-editor').hidden"));
+        }
         if (tab === 'inteligencia') await until(() => evaluate("!!document.querySelector('.crm-week-summary h2')"));
         if (candidate && ['dia','blog','inteligencia'].includes(tab)) {
           const id = tab === 'inteligencia' ? 'analytics' : tab;

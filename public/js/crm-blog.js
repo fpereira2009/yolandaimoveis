@@ -334,13 +334,23 @@ function gallery(cover) {
   refreshImages();
 }
 coverField.addEventListener('change', () => { refreshImages(); preview(); });
-async function open(postId, show = true) {
+let editorRequest = 0;
+function closeEditor(focus = true) {
+  editorRequest++;
+  editor.hidden = true;
+  savedContent = undefined;
+  if (focus) view.querySelector('[data-blog-new]').focus();
+}
+async function open(postId) {
+  if (saving) return;
+  const request = ++editorRequest;
   if (!categories.length) await load();
+  const [post, listing] = await Promise.all([postId ? api('/blog-posts/' + postId) : {}, api('/properties')]);
+  if (request !== editorRequest) return;
   form.reset();
   resetUpload();
   uploadFeedback.textContent = '';
   id = postId;
-  const [post, listing] = await Promise.all([id ? api('/blog-posts/' + id) : {}, api('/properties')]);
   properties = listing.items.filter(property => /^YTI-\d{4}$/.test(property.code));
   status = post.status || 'rascunho';
   customSeo = new Set();
@@ -366,10 +376,8 @@ async function open(postId, show = true) {
   validationErrors([]);
   setTab('articles');
   editor.hidden = false;
-  if (show) {
-    editor.scrollIntoView({block:'start'});
-    (id ? editToggle : fields.titulo).focus({preventScroll:true});
-  }
+  editor.scrollIntoView({block:'start'});
+  (id ? editToggle : fields.titulo).focus({preventScroll:true});
 }
 const tools = [
   ['heading-2','H2',() => visual.block('h2')],['heading-3','H3',() => visual.block('h3')],
@@ -433,9 +441,10 @@ function articleContent() {
   return Object.assign(body,{capa_alt:selectedCover()?.alt || '',categoria_id:Number(fields.categoria_id.value),capa_image_id:Number(coverField.value) || null,
     destaque:fields.destaque.checked,imoveis_relacionados:[...related]});
 }
-async function saveArticle(mode) {
+async function saveArticle(mode, {keepOpen = false} = {}) {
   if (saving || editToggle.getAttribute('aria-pressed') === 'false') return;
   saving = true;
+  const request = editorRequest;
   try {
     const next = mode === 'draft' || (mode === 'publish' && status === 'publicado') ? 'rascunho'
       : mode === 'publish' ? 'publicado' : status;
@@ -460,9 +469,16 @@ async function saveArticle(mode) {
     savedContent = JSON.stringify(content);
     updateStatus();
     editor.querySelector('[data-blog-editor-title]').textContent = 'Editar artigo';
+    const current = request === editorRequest;
+    if (current && !keepOpen) closeEditor();
+    if (!announceOverflow(saved)) {
+      const message = mode === 'publish'
+        ? (next === 'publicado' ? 'Artigo publicado.' : 'Artigo despublicado.')
+        : (mode === 'draft' ? 'Rascunho salvo.' : 'Artigo salvo.');
+      showToast(message);
+    }
     await load();
-    if (!announceOverflow(saved)) showToast(mode === 'draft' ? 'Rascunho salvo.' : 'Artigo salvo.');
-    return true;
+    return !keepOpen || request === editorRequest;
   } finally { saving = false; }
 }
 deleteButton.addEventListener('click',safely(async () => {
@@ -507,7 +523,8 @@ draftDialog.addEventListener('cancel',event => {
 });
 draftDialog.querySelector('[data-blog-image-draft-yes]').addEventListener('click',safely(async () => {
   draftDialog.close();
-  if (await saveArticle('draft')) showImages();
+  if (await saveArticle('draft', {keepOpen:true})) showImages();
+  else if (editor.hidden) return;
   else if ([...fields.titulo.value.trim()].length < 10) fields.titulo.focus();
   else if (!fields.categoria_id.value) fields.categoria_id.focus();
   else visualBody.focus();
@@ -662,19 +679,12 @@ view.querySelector('[data-blog-new]').addEventListener('click',safely(() => open
 document.querySelectorAll('[data-blog-dialog-close]').forEach(control => control.addEventListener('click',() => {
   const dialog = control.closest('dialog');
   if (dialog) dialog.close();
-  else {
-    editor.hidden = true;
-    view.querySelector('[data-blog-new]').focus();
-  }
+  else closeEditor();
 }));
-let opened = false;
 window.loadCrmBlog = safely(async () => {
+  closeEditor(false);
   await load();
   const {items} = await api('/clients');
   view.querySelector('[data-blog-testimonials]').textContent = items.filter(client => client.depoimento_autorizado).length;
-  if (!opened) {
-    opened = true;
-    await open(undefined,false);
-  }
 });
 window.openNewBlog = safely(() => open());

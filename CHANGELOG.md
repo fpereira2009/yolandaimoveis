@@ -5,6 +5,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.16] - 2026-12-04
+
+- O editor do Blog inicia fechado e volta à lista após salvar ou publicar com sucesso. Erros preservam o formulário e o rascunho criado para carregar imagens mantém o editor aberto.
+
 ## [4.13.15] - 2026-12-04
 
 - Separa o arquivo público em /blog/arquivo e padroniza o recorte das capas nas duas listagens.
