@@ -256,7 +256,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     await evaluate("document.querySelector('[data-crm-module=imoveis]').click()");
     await until(() => evaluate("!!document.querySelector('.crm-property-save-card')"));
     const cards = await evaluate('(' + (async function auditSocialCard() {
-      const first = crmProps.find(property => property.photo_url);
+      const first = crmProps.find(property => property.code === 'YTI-9003');
       const button = [...document.querySelectorAll('.crm-property-save-card')].find(button => button.getAttribute('onclick').includes(first.code));
       const text = [], pictures = [];
       let download;
@@ -264,7 +264,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       const drawImage = CanvasRenderingContext2D.prototype.drawImage;
       const click = HTMLAnchorElement.prototype.click;
       CanvasRenderingContext2D.prototype.fillText = function(value,x,y,...rest) {
-        if (this.canvas.width === 1080) text.push({value,x,y});
+        if (this.canvas.width === 1080) text.push({value,x,y,font:this.font,color:this.fillStyle});
         return drawText.call(this,value,x,y,...rest);
       };
       CanvasRenderingContext2D.prototype.drawImage = function(img,...args) {
@@ -280,7 +280,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         img.src = download.url;
         await img.decode();
         const reader = document.createElement('canvas').getContext('2d');
-        const palette = [[40,250],[40,1900],[370,1555],[90,1160]].map(([x,y]) => {
+        const palette = [[40,75],[40,90],[40,1820],[40,1900],[402,1692],[72,1080]].map(([x,y]) => {
           reader.drawImage(img,x,y,1,1,0,0,1,1);
           return [...reader.getImageData(0,0,1,1).data].slice(0,3);
         });
@@ -289,30 +289,43 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       button.click();
       for(let attempt=0; !download && attempt<100; attempt++) await new Promise(resolve=>setTimeout(resolve,100));
       const withPhoto = await decode();
-      first.photo_url = '';
+      first.description = '**Descrição longa.** '.repeat(60);
       await downloadPropertySocialCard(first.code);
-      return [withPhoto,await decode()];
+      const longDescription = await decode();
+      first.photo_url = '';
+      first.description = '';
+      await downloadPropertySocialCard(first.code);
+      return [withPhoto,longDescription,await decode()];
     }).toString() + ')()');
     for (const card of cards) {
-      assert.match(card.name,/^card-YTI-\d{4}\.jpg$/);
+      assert.equal(card.name,'card-YTI-9003.jpg');
       assert.equal(card.mime,'data:image/jpeg');
       assert.deepEqual(card.size,[1080,1920]);
       const find = fragment => card.text.find(item => item.value.includes(fragment));
-      assert.ok(find('Yolanda Transações Imobiliárias').y > 220);
+      assert.ok(find('Yolanda Transações Imobiliárias').y < 82);
       assert.ok(find('Área Total').y < find('Mais detalhes').y && find('Mais detalhes').y < find('WhatsApp:').y);
-      assert.ok(1920-card.text.at(-1).y >= 200);
-      const expected = [[44,74,62],[44,74,62],[200,109,81],[255,255,255]];
-      assert.ok(card.palette.every((color,index) => color.every((channel,c) => Math.abs(channel-expected[index][c]) <= 5)));
+      assert.equal(find('Mais detalhes').x,540);
+      assert.ok(find('WhatsApp:').y >= 1848 && card.text.at(-1).y < 1920);
+      const expected = [[44,74,62],[245,242,235],[245,242,235],[44,74,62],[200,109,81],[255,255,255]];
+      assert.ok(card.palette.every((color,index) => color.every((channel,c) => Math.abs(channel-expected[index][c]) <= 5)),JSON.stringify(card.palette));
     }
+    const description = card => card.text.filter(entry => entry.font.includes('27px') && entry.font.includes('Inter'));
+    assert.ok(description(cards[0]).length > 0);
+    assert.equal(description(cards[1]).length,4);
+    assert.match(description(cards[1]).at(-1).value,/…$/);
+    assert.ok(description(cards[1]).every(entry => !entry.value.includes('*') && entry.color === '#232825'));
+    assert.equal(description(cards[2]).length,0);
+    const specsY = card => card.text.find(entry => entry.value === 'Área Total').y;
+    assert.ok(specsY(cards[1]) > specsY(cards[0]) && specsY(cards[0]) > specsY(cards[2]));
     const photo = cards[0].pictures.find(image => image.path.startsWith('/api/media/file/properties/'));
     assert.ok(photo);
-    assert.equal(cards[1].pictures.some(image => image.path.startsWith('/api/media/file/properties/')),false);
+    assert.equal(cards[2].pictures.some(image => image.path.startsWith('/api/media/file/properties/')),false);
     assert.ok(cards[0].pictures.some(image => image.path === '/img/logo.png'));
     const [x,y,w,h] = photo.box;
     assert.ok(Math.abs(w / h - photo.source[0] / photo.source[1]) < 0.001);
-    assert.ok(Math.abs(x + w/2 - 540) < 0.001 && Math.abs(y+h/2-716) < 0.001);
-    assert.ok(w >= 968 && h >= 740);
-    t.diagnostic('localhost: JPEG 1080 × 1920 exportado pela aba Imóveis, com foto centralizada e fallback sem foto');
+    assert.ok(Math.abs(x + w/2 - 540) < 0.001 && Math.abs(y+h/2-498) < 0.001);
+    assert.ok(w >= 980 && h >= 780);
+    t.diagnostic('localhost: JPEG 1080 × 1920 exportado pela aba Imóveis, com faixas de 82/72 px, descrições curta, longa e vazia e selo centralizado');
   }
   const articleButtonStyle = selector => evaluate('(() => {const el=document.querySelector('+JSON.stringify(selector)+'); const css=getComputedStyle(el); return [el.offsetHeight,getComputedStyle(el.querySelector("svg")).stroke,...["borderRadius","padding","fontSize","fontWeight","fontFamily","lineHeight","backgroundColor","color","boxShadow","borderWidth","columnGap"].map(key=>css[key])]})()');
   const ownerSubmit = '#anunciar button[type=submit]';

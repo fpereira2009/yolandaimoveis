@@ -57,14 +57,14 @@
                 }
             }
             if (current && lines.length < maxLines) lines.push(current);
-            if (lines.length === maxLines && words.join(' ') !== lines.join(' ')) {
-                let last = lines[maxLines - 1];
-                while (ctx.measureText(last + '…').width > maxWidth && last.length > 4) {
-                    last = last.slice(0, -1);
-                }
-                lines[maxLines - 1] = last.replace(/[.,;:\s]+$/, '') + '…';
-            }
-            return lines;
+            const overflow = words.join(' ') !== lines.join(' ');
+            return lines.map((line, index) => {
+                const truncate = ctx.measureText(line).width > maxWidth || (overflow && index === lines.length - 1);
+                if (!truncate) return line;
+                const characters = Array.from(line);
+                while (characters.length && ctx.measureText(characters.join('') + '…').width > maxWidth) characters.pop();
+                return characters.join('').trimEnd() + '…';
+            });
         }
 
         async function downloadPropertySocialCard(code, btnEl) {
@@ -96,37 +96,37 @@
                     loadCleanSocialImage(p.photo_url),
                     loadCanvasImageSafe('/img/logo.png'),
                     document.fonts.load('800 44px ' + headingFont).catch(() => []),
-                    document.fonts.load('600 24px ' + bodyFont).catch(() => [])
+                    document.fonts.load('600 24px ' + bodyFont).catch(() => []),
+                    document.fonts.load('400 27px ' + bodyFont).catch(() => [])
                 ]);
                 const place = [p.neighborhood, p.city && [p.city, p.state || 'RJ'].join(' - ')].filter(Boolean).join(', ');
                 const eyebrow = [p.type || 'Imóvel', place].filter(Boolean).join(' • ');
-                // Keep the copy clear of the top and bottom Stories overlays.
-                const headerY = 220, headerH = 110;
+                const headerH = 82;
 
                 ctx.fillStyle = color('sand');
                 ctx.fillRect(0, 0, W, H);
 
                 ctx.fillStyle = color('moss');
-                ctx.fillRect(0, 0, W, headerY + headerH);
+                ctx.fillRect(0, 0, W, headerH);
 
                 if (logoImg) {
-                    const maxLogoH = 74;
+                    const maxLogoH = 60;
                     const scale = maxLogoH / logoImg.height;
                     const logoW = Math.min(96, logoImg.width * scale);
                     const logoH = logoImg.height * (logoW / logoImg.width);
-                    ctx.drawImage(logoImg, 56, headerY + (headerH - logoH) / 2, logoW, logoH);
+                    ctx.drawImage(logoImg, 56, (headerH - logoH) / 2, logoW, logoH);
                 }
 
                 const textStartX = logoImg ? 168 : 56;
                 ctx.fillStyle = color('white');
-                ctx.font = `800 ${fs(32)}px ${headingFont}`;
-                ctx.fillText('Yolanda Transações Imobiliárias', textStartX, headerY + 48);
+                ctx.font = `800 28px ${headingFont}`;
+                ctx.fillText('Yolanda Transações Imobiliárias', textStartX, 35);
 
                 ctx.fillStyle = color('sand-border');
-                ctx.font = `600 ${fs(21)}px ${bodyFont}`;
-                ctx.fillText('Iêda Holanda • CRECI-RJ 112406 • Resende e Região', textStartX, headerY + 84);
+                ctx.font = `600 20px ${bodyFont}`;
+                ctx.fillText('Iêda Holanda • CRECI-RJ 112406 • Resende e Região', textStartX, 62);
 
-                const imgX = 56, imgY = 346, imgW = W - 112, imgH = 740;
+                const imgX = 50, imgY = 108, imgW = W - 2 * imgX, imgH = 780;
                 ctx.save();
                 drawSocialRoundedRect(ctx, imgX, imgY, imgW, imgH, 32);
                 ctx.clip();
@@ -201,7 +201,25 @@
                     }
                 }
 
-                const cardX = 56, cardY = imgY + imgH + 20, cardW = imgW, cardH = 410;
+                const cardX = imgX, cardY = imgY + imgH + 24, cardW = imgW;
+                const contentWidth = cardW - 80;
+                const titleFont = '800 ' + fs(38) + 'px ' + headingFont;
+                const titleLineH = fs(46);
+                ctx.font = titleFont;
+                const titleLines = wrapSocialText(ctx, p.title || 'Imóvel Selecionado', contentWidth, 2);
+                const priceY = cardY + 124 + titleLines.length * titleLineH;
+
+                const description = document.createElement('template');
+                description.innerHTML = YolandaDescription.toHtml(p.description, {legacyHtml:true})
+                    .replace(/<br>|<\/(?:p|div|li|h4)>/g, ' ');
+                const descriptionFont = '400 27px ' + bodyFont;
+                const descriptionLineH = 36;
+                const descriptionY = priceY + 48;
+                ctx.font = descriptionFont;
+                const descriptionLines = wrapSocialText(ctx, description.content.textContent, contentWidth, 4);
+                const specsY = priceY + 30 + descriptionLines.length * descriptionLineH;
+                const boxH = 118;
+                const cardH = specsY + boxH + 30 - cardY;
                 ctx.fillStyle = color('white');
                 drawSocialRoundedRect(ctx, cardX, cardY, cardW, cardH, 32);
                 ctx.fill();
@@ -214,22 +232,21 @@
                 ctx.fillText(eyebrow, cardX + 40, cardY + 48, cardW - 80);
 
                 ctx.fillStyle = color('moss');
-                ctx.font = `800 ${fs(38)}px ${headingFont}`;
-                const titleLineH = fs(46);
-                const titleLines = wrapSocialText(ctx, p.title || 'Imóvel Selecionado', cardW - 80, 2);
+                ctx.font = titleFont;
                 titleLines.forEach((line, idx) => {
                     ctx.fillText(line, cardX + 40, cardY + 100 + idx * titleLineH, cardW - 80);
                 });
 
-                const priceY = cardY + 124 + titleLines.length * titleLineH;
                 ctx.fillStyle = color('charcoal');
                 ctx.font = `800 ${fs(50)}px ${headingFont}`;
                 ctx.fillText(formatBRL(p.price) + (isRental ? '/mês' : ''), cardX + 40, priceY, cardW - 80);
 
-                const specsY = cardY + 266;
+                ctx.font = descriptionFont;
+                descriptionLines.forEach((line, index) => {
+                    ctx.fillText(line, cardX + 40, descriptionY + index * descriptionLineH);
+                });
                 const boxGap = 18;
                 const boxW = (cardW - 80 - boxGap * 3) / 4;
-                const boxH = 118;
                 const specs = [
                     { val: `${p.area_m2 || '-'} m²`, lbl: 'Área Total' },
                     { val: String(p.bedrooms || 0), lbl: 'Quartos' },
@@ -254,10 +271,10 @@
                 });
                 ctx.textAlign = 'left';
 
-                const stickerW = 360, stickerH = 76;
-                const stickerY = cardY + cardH + 18;
+                const stickerW = 360, stickerH = 72;
+                const stickerY = 1680;
                 ctx.fillStyle = color('terracotta');
-                drawSocialRoundedRect(ctx, (W - stickerW) / 2, stickerY, stickerW, stickerH, 24);
+                drawSocialRoundedRect(ctx, (W - stickerW) / 2, stickerY, stickerW, stickerH, stickerH / 2);
                 ctx.fill();
                 ctx.fillStyle = color('white');
                 ctx.textAlign = 'center';
@@ -266,15 +283,15 @@
                 ctx.fillText('Mais detalhes  ↗', W / 2, stickerY + stickerH / 2);
                 ctx.textBaseline = 'alphabetic';
 
-                const footerY = stickerY + stickerH + 16;
+                const footerY = H - 72;
                 ctx.fillStyle = color('moss');
                 ctx.fillRect(0, footerY, W, H - footerY);
                 ctx.fillStyle = color('white');
-                ctx.font = '700 26px ' + headingFont;
-                ctx.fillText('WhatsApp: (24) 99904-0775 • yolandaimoveis.com.br', W / 2, footerY + 42);
+                ctx.font = '700 23px ' + headingFont;
+                ctx.fillText('WhatsApp: (24) 99904-0775 • yolandaimoveis.com.br', W / 2, footerY + 30);
                 ctx.fillStyle = color('sand-border');
-                ctx.font = '600 23px ' + bodyFont;
-                ctx.fillText('CRECI-RJ 112406', W / 2, footerY + 79);
+                ctx.font = '600 18px ' + bodyFont;
+                ctx.fillText('CRECI-RJ 112406', W / 2, footerY + 56);
 
                 const fileName = `card-${String(p.code || 'imovel').replace(/[^a-zA-Z0-9_-]/g, '')}.jpg`;
                 const link = document.createElement('a');
