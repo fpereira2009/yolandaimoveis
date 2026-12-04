@@ -67,7 +67,7 @@
         #new-crc-modal > div > div { min-height: 100dvh; }
         @media (min-width: 640px) { #new-crc-modal > div > div { min-height: 0; } }
     </style>
-    <link rel="stylesheet" href="/app/hub.css?v=4.13.2&amp;rev=3">
+    <link rel="stylesheet" href="/app/hub.css?v=4.13.2&amp;rev=4">
 <link rel="stylesheet" href="/css/editorial.css?v=4.13.0">
 <style>.crm-blog-dialog {width:min(48rem,calc(100% - 2rem));max-height:calc(100% - 2rem);margin:auto;padding:1.5rem;border:1px solid var(--color-sand-border);border-radius:var(--radius-card);color:var(--color-charcoal);background:var(--color-white)}.crm-blog-dialog::backdrop{background:color-mix(in srgb, var(--color-charcoal) 55.00000000000001%, transparent)}</style>
 </head>
@@ -385,7 +385,7 @@
 <label class="block">Título do Artigo (10 a 90 caracteres) *<input name="titulo" title="Título do Artigo" maxlength="90" required minlength="10" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"><span data-blog-title-count class="text-xs"></span></label>
 <label class="block">Resumo (até 180 caracteres) *<textarea name="resumo" title="Resumo do Artigo" maxlength="180" rows="2" class="block w-full rounded-xl border border-sand-border p-3"></textarea><span data-blog-summary-count aria-live="polite" class="text-xs"></span></label>
 <div class="flex flex-nowrap items-center gap-1 overflow-x-auto" data-blog-tools role="group" aria-label="Barra de ferramentas"></div>
-<label class="block">Corpo do Artigo (mínimo 300 caracteres para publicar) *<textarea name="corpo_md" title="Artigo" maxlength="100000" rows="10" class="block w-full rounded-xl border border-sand-border p-3"></textarea><span data-blog-body-count class="text-xs"></span></label>
+<div><p class="mb-2">Corpo do Artigo (mínimo 300 caracteres para publicar) *</p><div id="blog-visual-body" class="blog-prose blog-visual-body rounded-xl border border-sand-border p-3" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Corpo do Artigo" aria-describedby="blog-body-count"></div><input type="hidden" name="corpo_md"><span id="blog-body-count" data-blog-body-count class="text-xs"></span></div>
 <label class="block">Imóveis relacionados (até 3 códigos)<select name="property" title="Associar imóvel"  class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></select></label>
 <ul class="space-y-2" aria-label="Imóveis associados" data-blog-properties></ul>
 <button type="button" data-blog-upload-open title="Carregar Imagens" aria-haspopup="dialog" aria-controls="blog-upload-dialog" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white"><i data-lucide="image" aria-hidden="true" class="inline-block w-4 h-4 mr-1"></i>Carregar Imagens<span data-blog-image-count></span></button>
@@ -806,6 +806,6 @@
 <ul class="mt-4 space-y-2 break-words" data-blog-library aria-label="Fotos do artigo"></ul>
 <footer class="mt-4"><button type="button" data-blog-dialog-close title="Concluir" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white">Concluir</button></footer>
 </dialog>
-<script type="module" src="/js/crm-blog.js?v=4.13.9"></script>
+<script type="module" src="/js/crm-blog.js?v=4.13.11"></script>
 </body>
 </html>

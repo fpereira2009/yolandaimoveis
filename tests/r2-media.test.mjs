@@ -264,6 +264,7 @@ const {onRequestGet: articles} = await import('../functions/api/artigos.js');
 const {onRequestGet: sitemap} = await import('../functions/sitemap.xml.js');
 assert.equal((await articlePage({env,params:{slug:draft.slug}})).status,404);
 await call(main,'PATCH','blog-posts/'+draft.id,{status:'publicado'},400);
+await call(main,'PATCH','blog-posts/'+draft.id,{status:'publicado',resumo:'Resumo sintético',capa_image_id:upload.item.id,capa_alt:'Capa sintética',corpo_md:'[Texto](/'+ 'a'.repeat(320)+')'},400);
 const markdown = '## Guia local\n\nTexto sintético. '.repeat(24) +
   '\n\n<script>inofensivo</script> [inválido](javascript:alert) ![externa](https://example.invalid/a.jpg)\n\n![Imagem]('+upload.item.url+')';
 const published = await call(main,'PATCH','blog-posts/'+draft.id,{status:'publicado',resumo:'Resumo sintético',

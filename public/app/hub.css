@@ -450,3 +450,14 @@ body[data-crm-tab='blog'] #header-primary-cta {display:none}
   /* A coluna de edição define a altura da linha da grade. */
   .blog-preview-column {contain:size;min-height:0}
 }
+
+#blog-visual-body {min-height:16rem;max-height:28rem;font:var(--text-vitrine-body)/1.65 var(--font-body);color:var(--color-charcoal);overflow-wrap:anywhere;overflow-x:auto}
+#blog-visual-body :is(h2,h3) {font-family:var(--font-heading);color:var(--color-moss);font-weight:700}
+#blog-visual-body h2 {font-size:var(--text-vitrine-description-h2)}
+#blog-visual-body h3 {font-size:var(--text-vitrine-article)}
+#blog-visual-body:focus-visible {outline:2px solid var(--color-moss);outline-offset:2px}
+#blog-visual-body table {min-width:min(100%,20rem)}
+#blog-visual-body figure img {max-height:20rem;object-fit:contain}
+#blog-visual-body figcaption {font-size:var(--text-vitrine-meta);font-style:italic;text-align:center}
+
+#blog-visual-body.blog-visual-formatting :is(h2,h3) {font-weight:400}

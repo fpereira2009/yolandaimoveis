@@ -134,7 +134,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       } else if (url.pathname.startsWith('/api/')) {
         res.setHeader('Content-Type', 'application/json');
         const category = {id:1,nome:'Compra',slug:'compra',artigos:1};
-        const post = {...blog[0],id:1,categoria_id:1,status:'publicado',imoveis_relacionados:'["YTI-0003"]',images:[{id:1,url:'/api/media/file/blog/1/a.webp',alt:'Foto de teste',legenda:'Legenda da foto'}]};
+        const post = {...blog[0],id:1,categoria_id:1,status:'publicado',corpo_md:'## Panorama\n\n### Etapas\n\n**Destaque** e *ênfase* com [link](/blog).\n\n> Citação\n\n- Um\n- Dois\n\n1. Visitar\n2. Negociar\n\n| Coluna | Valor |\n| --- | --- |\n| A | B |\n\n![Foto](/api/media/file/blog/1/12345678-1234-4234-a234-1234567890ab.webp)',imoveis_relacionados:'["YTI-0003"]',images:[{id:1,url:'/api/media/file/blog/1/12345678-1234-4234-a234-1234567890ab.webp',alt:'Foto de teste',legenda:'Legenda da foto'}]};
         if (url.pathname === '/api/blog-posts/1') return res.end(JSON.stringify(post));
         const properties = ['Disponível','Reservado','Vendido','Inativo','Outro'].map((status,i)=>({code:'YTI-000'+(i+1),title:'Imóvel sintético '+(i+1),status}));
         const fixtures = {'/api/blog-categories':[category],'/api/blog-posts':[post],'/api/properties':properties,
@@ -721,18 +721,23 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           fields.titulo.value = 'Título de teste';
           fields.titulo.dispatchEvent(new Event('input',{bubbles:true}));
           const data = new DataTransfer();
-          data.setData('text/html','<h2>Teste</h2><p><strong>negrito</strong> <em>itálico</em><img src="https://images.invalid/a.png"><a href="javascript:alert(1)">texto</a></p><table><tr><th>A</th></tr><tr><td>B</td></tr></table>');
-          fields.corpo_md.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));
+          data.setData('text/html','<h2 onclick="noop()">Teste</h2><script>Suprimido</script><p><strong>negrito</strong> <em>itálico</em><img src="https://images.invalid/a.png"><a href="javascript:alert(1)">texto</a></p><table><tr><th>A</th></tr><tr><td>B</td></tr></table>');
+          const visual = document.getElementById('blog-visual-body');
+          visual.focus();
+          visual.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));
           const preview = document.querySelector('[data-blog-preview]');
-          return {seo:fields.seo_title.value, tags:[...preview.querySelectorAll('h2,strong,em,table')].map(el=>el.tagName), unsafe:!!preview.querySelector('img,a')};
+          return {seo:fields.seo_title.value, tags:[...preview.querySelector(':scope > div').querySelectorAll('h2,strong,em,table')].map(el=>el.tagName), unsafe:!!preview.querySelector('img,a') || !!visual.querySelector('script,[onclick]') || visual.textContent.includes('Suprimido')};
         })()`);
         assert.deepEqual(pasted,{seo:'Título de teste',tags:['H2','STRONG','EM','TABLE'],unsafe:false});
         assert.equal(await evaluate("[...document.querySelectorAll('[data-blog-tools] button')].every(el=>el.getAttribute('aria-label') && !el.textContent.trim() && el.querySelector('svg'))"),true);
         assert.ok(await evaluate("document.querySelector('#blog-upload-dialog input[name=image_alt]').required"));
-        const numbered = await evaluate("(() => {const field=document.querySelector('#blog-editor [name=corpo_md]');const btn=document.querySelector('[data-blog-tools] button[title=\"Lista numerada\"]'); field.value=['Comprar','Visitar','Negociar'].join(String.fromCharCode(10));field.select();btn.click();const result=[field.value,document.querySelectorAll('[data-blog-preview] ol li').length];field.setSelectionRange(field.value.length,field.value.length);btn.click();result.push(field.value);return result})()");
-        assert.deepEqual(numbered,['1. Comprar\n2. Visitar\n3. Negociar',3,'1. Comprar\n2. Visitar\n3. Negociar\n4. ']);
+        const formatted = await evaluate("(() => {const field=document.getElementById('blog-visual-body'); const selected=document.getSelection(); const select=node=>{const range=document.createRange();range.selectNodeContents(node);selected.removeAllRanges();selected.addRange(range);}; const action=title=>{const b=[...document.querySelectorAll('[data-blog-tools] button')].find(el=>el.title===title);b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));b.click();};field.innerHTML='<p>Comprar</p><p>Visitar</p><p>Negociar</p>';field.focus(); select(field);action('Lista numerada');const ordered=[...field.querySelectorAll('ol li')].map(el=>el.textContent);field.innerHTML='<p>Um título visual</p>';select(field.firstChild);action('H2');select(field.querySelector('h2'));action('Negrito');return {ordered,heading:field.querySelector('h2 strong')?.textContent,visible:field.textContent,markdown:document.querySelector('[name=corpo_md]').value,preview:!!document.querySelector('[data-blog-preview] h2 strong')};})()");
+        assert.deepEqual(formatted,{ordered:['Comprar','Visitar','Negociar'],heading:'Um título visual',visible:'Um título visual',markdown:'## **Um título visual**',preview:true});
+        await evaluate("(() => {const field=document.getElementById('blog-visual-body');field.focus();const select=getSelection();select.selectAllChildren(field)})()");
+        await command('Input.insertText',{text:'Texto digitado no editor'});
+        assert.ok(await evaluate("document.getElementById('blog-visual-body').textContent==='Texto digitado no editor' && document.querySelector('[data-blog-preview]').textContent.includes('Texto digitado no editor')"));
         assert.ok(await evaluate("getComputedStyle(document.querySelector('[data-blog-preview]')).overflowY==='auto' && document.querySelector('#blog-editor input[name=destaque]').closest('fieldset').querySelector('legend').textContent==='Detalhes Finais'"));
-        const previewLayout = await evaluate("(() => {const field=document.querySelector('#blog-editor [name=corpo_md]');const previous=field.value;const panel=document.querySelector('[data-blog-preview]');const column=panel.parentElement;const editor=document.querySelector('[data-blog-fields]'); const update=()=>field.dispatchEvent(new Event('input',{bubbles:true}));field.value=Array(120).fill('Trecho sintético para verificar a rolagem da prévia.').join(String.fromCharCode(10,10));update();const before=(()=>{column.style.display='block';column.style.contain='none';panel.style.maxHeight='384px';const height=panel.getBoundingClientRect().height;panel.removeAttribute('style');column.removeAttribute('style');return height})();panel.scrollTop=120;const outer=column.getBoundingClientRect();const body=panel.getBoundingClientRect();const fields=editor.getBoundingClientRect();const css=getComputedStyle(column);const result={before,after:body.height,viewport:innerHeight,overflow:getComputedStyle(panel).overflowY,scrolls:panel.scrollTop>0,aligned:Math.abs(outer.bottom-fields.bottom)<1&&Math.abs(outer.top-fields.top)<1,remaining:outer.bottom-body.bottom-parseFloat(css.paddingBottom)-parseFloat(css.borderBottomWidth),fits:document.documentElement.scrollWidth<=innerWidth};field.value=previous;update();panel.scrollTop=0;return result})()");
+        const previewLayout = await evaluate("(() => {const field=document.getElementById('blog-visual-body');const previous=field.innerHTML;const panel=document.querySelector('[data-blog-preview]');const column=panel.parentElement;const editor=document.querySelector('[data-blog-fields]'); const update=()=>field.dispatchEvent(new Event('input',{bubbles:true}));field.innerHTML=Array(120).fill('<p>Trecho sintético para verificar a rolagem da prévia.</p>').join('');update();const before=(()=>{column.style.display='block';column.style.contain='none';panel.style.maxHeight='384px';const height=panel.getBoundingClientRect().height;panel.removeAttribute('style');column.removeAttribute('style');return height})();panel.scrollTop=120;const outer=column.getBoundingClientRect();const body=panel.getBoundingClientRect();const fields=editor.getBoundingClientRect();const css=getComputedStyle(column);const result={before,after:body.height,viewport:innerHeight,overflow:getComputedStyle(panel).overflowY,scrolls:panel.scrollTop>0,aligned:Math.abs(outer.bottom-fields.bottom)<1&&Math.abs(outer.top-fields.top)<1,remaining:outer.bottom-body.bottom-parseFloat(css.paddingBottom)-parseFloat(css.borderBottomWidth),fits:document.documentElement.scrollWidth<=innerWidth};field.innerHTML=previous;update();panel.scrollTop=0;return result})()");
         assert.equal(previewLayout.before,384);
         assert.equal(previewLayout.overflow,'auto');
         assert.ok(previewLayout.scrolls && previewLayout.fits);
@@ -748,6 +753,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         assert.ok(await evaluate("[...document.querySelectorAll('[data-blog-post-list] button')].every(el=>el.textContent!=='Excluir') && document.querySelector('[data-blog-delete]').hidden"));
         await evaluate("document.querySelector('[data-blog-post-list] button[title=Editar]').click()");
         await until(() => evaluate("!document.querySelector('[data-blog-delete]').hidden"));
+        assert.ok(await evaluate("(() => {const body=document.getElementById('blog-visual-body'); return body.isContentEditable && ['h2','h3','strong','em','a','blockquote','ul li','ol li','table td','figure img','figcaption'].every(tag=>body.querySelector(tag)) && !body.textContent.includes('##')})()"));
         assert.deepEqual(await evaluate("[...document.querySelector('#blog-editor form footer').children].slice(-3).map(el=>el.textContent)"),['Despublicar','Excluir','Fechar']);
         assert.deepEqual(await evaluate("[...document.querySelectorAll('#blog-editor select[name=property] option')].map(el=>el.value)"),['','YTI-0001','YTI-0002']);
         assert.match(await evaluate("document.querySelector('[data-blog-properties]').textContent"),/YTI-0003/);
@@ -769,21 +775,26 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         await evaluate("document.querySelector('#blog-upload-dialog footer button').click()");
         await evaluate("(() => {const cover=document.querySelector('#blog-editor [name=capa_image_id]');cover.value='1';cover.dispatchEvent(new Event('change'));document.querySelector('[data-blog-tools] [title=\"Inserir imagem\"]').click()})()");
         await evaluate("document.querySelector('[data-blog-image-options] button').click()");
-        assert.ok(await evaluate("document.activeElement.name==='corpo_md' && document.activeElement.value.includes('/api/media/file/blog/1/a.webp') && !document.querySelector('[data-blog-cover-preview]').hidden"));
+        assert.ok(await evaluate("document.activeElement.id==='blog-visual-body' && document.querySelector('#blog-visual-body img') && document.querySelector('[name=corpo_md]').value.includes('/api/media/file/blog/1/12345678-1234-4234-a234-1234567890ab.webp') && !document.querySelector('[data-blog-cover-preview]').hidden"));
         await evaluate(openImages);
         assert.ok(await evaluate("document.querySelector('#blog-image-draft-dialog').matches(':modal')"));
         await evaluate("document.querySelector('[data-blog-image-draft-no]').click()");
-        assert.ok(await evaluate("document.activeElement.name==='corpo_md' && !document.querySelector('#blog-upload-dialog').open"));
-        await evaluate("(() => {const original=window.fetch;window.fetch=(url,options)=>{if(url==='/api/blog-posts/1'&&options?.method==='PATCH') return Promise.resolve(Response.json({id:1,status:'rascunho'}));if(url==='/api/media/blog/1/images/1') return Promise.resolve(Response.json(options?.method==='DELETE'?{status:'rascunho'}:{status:'rascunho',item:{...JSON.parse(options.body),id:1,url:'/api/media/file/blog/1/a.webp'}}));return original(url,options);};})()");
+        assert.ok(await evaluate("document.activeElement.id==='blog-visual-body' && !document.querySelector('#blog-upload-dialog').open"));
+        await evaluate("(() => {const original=window.fetch;window.fetch=(url,options)=>{if(url==='/api/blog-posts/1'&&options?.method==='PATCH'){window.savedVisualArticle=JSON.parse(options.body);return Promise.resolve(Response.json({id:1,status:'rascunho'}));} if(url==='/api/blog-posts/1'&&window.savedVisualArticle) return original(url,options).then(async r=>Response.json({...await r.json(),...window.savedVisualArticle,imoveis_relacionados:JSON.stringify(window.savedVisualArticle.imoveis_relacionados)}));if(url==='/api/media/blog/1/images/1') return Promise.resolve(Response.json(options?.method==='DELETE'?{status:'rascunho'}:{status:'rascunho',item:{...JSON.parse(options.body),id:1,url:'/api/media/file/blog/1/12345678-1234-4234-a234-1234567890ab.webp'}}));return original(url,options);};})()");
         await evaluate(openImages);
         await evaluate("document.querySelector('[data-blog-image-draft-yes]').click()");
         await until(() => evaluate("document.querySelector('#blog-upload-dialog').matches(':modal')"));
+        assert.match(await evaluate('window.savedVisualArticle.corpo_md'),/## Panorama[\s\S]*### Etapas[\s\S]*\*\*Destaque\*\*[\s\S]*1\. Visitar[\s\S]*\| Coluna \| Valor \|/);
+        await evaluate("window.headingBeforeReopen=document.querySelector('#blog-visual-body h2');document.querySelector('#blog-upload-dialog footer button').click();document.querySelector('[data-blog-post-list] button[title=Editar]').click()");
+        await until(() => evaluate("document.querySelector('[data-blog-publish]').textContent==='Validar e Publicar no Site' && !!document.querySelector('#blog-visual-body h2') && window.headingBeforeReopen!==document.querySelector('#blog-visual-body h2')"));
+        assert.ok(await evaluate("!!document.querySelector('#blog-visual-body figcaption') && !!document.querySelector('[data-blog-preview] table')"));
+        await evaluate(openImages);
         await evaluate("document.querySelector('[data-blog-library] button[title=Editar]').click()");
         await evaluate("(() => {const form=document.querySelector('[data-blog-library] form');form.querySelector('input').value='Nome revisado';form.requestSubmit()})()");
         await until(() => evaluate("document.querySelector('[data-blog-library] img')?.alt==='Nome revisado'"));
         await evaluate("window.confirm=()=>true;document.querySelector('[data-blog-library] button[title=Excluir]').click()");
         await until(() => evaluate("!document.querySelector('[data-blog-library] li') && !document.querySelector('#blog-editor [name=capa_image_id]').value"));
-        assert.ok(await evaluate("!document.querySelector('#blog-editor [name=corpo_md]').value.includes('/api/media/file/blog/1/a.webp')"));
+        assert.ok(await evaluate("!document.querySelector('#blog-editor [name=corpo_md]').value.includes('/api/media/file/blog/1/12345678-1234-4234-a234-1234567890ab.webp')"));
         await evaluate("document.querySelector('#blog-upload-dialog footer button').click()");
         if (width === 360) {
           await evaluate("document.querySelector('[data-blog-new]').click()");

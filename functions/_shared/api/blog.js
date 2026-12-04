@@ -1,5 +1,5 @@
 import {HttpError, json} from './common.js';
-import {renderMarkdown} from '../../../public/js/blog-markdown.js';
+import {articleText,renderMarkdown} from '../../../public/js/blog-markdown.js';
 
 export const MIN_ARTICLES = 1;
 export const blogImageUrl = key => '/api/media/file/' + key;
@@ -123,7 +123,9 @@ async function postRoute(env, method, id, body) {
   if (cover && !images.some(image => image.id === cover)) throw new HttpError(400, 'Selecione uma capa deste artigo.');
   const status = input.status ?? 'rascunho';
   if (!['rascunho','publicado'].includes(status)) throw new HttpError(400, 'Status inválido.');
-  if (status === 'publicado' && (!resumo || !cover || !capaAlt || [...markdown].length < 300)) {
+  const html = renderMarkdown(markdown, new Map(images.map(image => [image.url,image])));
+  const usefulText = articleText(html);
+  if (status === 'publicado' && (!resumo || !cover || !capaAlt || [...usefulText].length < 300)) {
     throw new HttpError(400, 'Preencha resumo, capa com texto alternativo e conteúdo com no mínimo 300 caracteres.');
   }
   const related = typeof input.imoveis_relacionados === 'string' && !Object.hasOwn(body,'imoveis_relacionados')
@@ -134,10 +136,9 @@ async function postRoute(env, method, id, body) {
   const slug = current?.publicado_em || current?.titulo === titulo ? current.slug : await uniqueSlug(env, 'blog_posts', titulo, id);
   const now = new Date().toISOString();
   const firstPublication = current?.publicado_em ?? (status === 'publicado' ? now : null);
-  const html = renderMarkdown(markdown, new Map(images.map(image => [image.url,image])));
   const values = [slug,titulo,resumo,markdown,html,cover,capaAlt,category,status,Number(input.destaque === true || input.destaque === 1),
     firstPublication,now,text(input.seo_title ?? '',90,'Título SEO'),text(input.seo_description ?? '',180,'Descrição SEO'),
-    Math.max(1, Math.ceil(markdown.split(/\s+/).filter(Boolean).length / 200)),JSON.stringify([...new Set(related)])];
+    Math.max(1, Math.ceil(usefulText.split(/\s+/).filter(Boolean).length / 200)),JSON.stringify([...new Set(related)])];
   const columns = ['slug','titulo','resumo','corpo_md','corpo_html','capa_image_id','capa_alt','categoria_id','status','destaque',
     'publicado_em','atualizado_em','seo_title','seo_description','tempo_leitura_min','imoveis_relacionados'];
   const statement = current

@@ -5,6 +5,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.11] - 2026-12-04
+
+- Adiciona edição visual nativa ao corpo dos artigos, com comandos de formatação, colagem sanitizada e sincronização do Markdown e da prévia lateral.
+
 ## [4.13.10] - 2026-12-04
 
 - Expande a prévia do editor de artigos até o fim da coluna em Areia no desktop, com rolagem interna e limite de 70% da altura da janela no mobile.
