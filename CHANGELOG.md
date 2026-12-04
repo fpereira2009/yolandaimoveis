@@ -5,6 +5,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+- Move envio, capa e biblioteca de imagens dos artigos para um modal do CRM, preservando a edição ao fechar.
+
 - Compacta o cabeçalho do CRM e reorganiza o editor de artigos. Destaca artigos na lista, concentra a exclusão no editor e oferece apenas imóveis disponíveis ou reservados para novos vínculos.
 
 - Reduz levemente a tipografia do corpo dos artigos e centraliza as legendas cadastradas da capa e das imagens internas em itálico.

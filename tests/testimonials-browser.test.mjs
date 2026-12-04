@@ -134,7 +134,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       } else if (url.pathname.startsWith('/api/')) {
         res.setHeader('Content-Type', 'application/json');
         const category = {id:1,nome:'Compra',slug:'compra',artigos:1};
-        const post = {...blog[0],id:1,categoria_id:1,status:'publicado',imoveis_relacionados:'["YTI-0003"]'};
+        const post = {...blog[0],id:1,categoria_id:1,status:'publicado',imoveis_relacionados:'["YTI-0003"]',images:[{id:1,url:'/api/media/file/blog/1/a.webp',alt:'Foto de teste',legenda:'Legenda da foto'}]};
         if (url.pathname === '/api/blog-posts/1') return res.end(JSON.stringify(post));
         const properties = ['Disponível','Reservado','Vendido','Inativo','Outro'].map((status,i)=>({code:'YTI-000'+(i+1),title:'Imóvel sintético '+(i+1),status}));
         const fixtures = {'/api/blog-categories':[category],'/api/blog-posts':[post],'/api/properties':properties,
@@ -740,6 +740,42 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         assert.match(await evaluate("document.querySelector('[data-blog-properties]').textContent"),/YTI-0003/);
         await evaluate("window.confirm = () => false; document.querySelector('[data-blog-delete]').click()");
         assert.ok(await evaluate("!document.getElementById('blog-editor').hidden"));
+        assert.ok(await evaluate("!document.querySelector('#blog-editor [name=capa_image_id], #blog-editor [data-blog-library], #blog-editor input[type=file]')"));
+        const openImages = "document.querySelector('[data-blog-upload-open]').click()";
+        const modal = '#blog-upload-dialog';
+        await evaluate(openImages);
+        assert.ok(await evaluate("document.querySelector('#blog-upload-dialog').matches(':modal') && !!document.activeElement.closest('#blog-upload-dialog')"));
+        await evaluate("(() => {const dialog=document.querySelector('#blog-upload-dialog');const cover=dialog.querySelector('[name=capa_image_id]');cover.value='1';cover.dispatchEvent(new Event('change'));dialog.querySelector('[name=capa_alt]').value='Capa revisada';dialog.querySelector('button[title=\"Inserir no artigo\"]').click()})()");
+        await evaluate("document.querySelector('#blog-upload-dialog footer button').click()");
+        const assertClosed = async () => {
+          await until(() => evaluate("!document.querySelector('#blog-upload-dialog').open && document.activeElement.matches('[data-blog-upload-open]')"));
+          assert.ok(await evaluate("!!document.querySelector('#blog-editor:not([hidden]) [name=corpo_md]').value.includes('/api/media/file/blog/1/a.webp') && document.querySelector('#blog-upload-dialog [name=capa_alt]').value==='Capa revisada'"));
+        };
+        await assertClosed();
+        await evaluate(openImages);
+        await command('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+        await command('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+        await assertClosed();
+        await evaluate(openImages);
+        await command('Input.dispatchMouseEvent',{type:'mousePressed',x:1,y:1,button:'left',clickCount:1});
+        await command('Input.dispatchMouseEvent',{type:'mouseReleased',x:1,y:1,button:'left',clickCount:1});
+        await assertClosed();
+        await evaluate(openImages);
+        await evaluate("document.querySelector('#blog-upload-dialog button[title=\"Remover do texto\"]').click()");
+        assert.ok(await evaluate("!document.querySelector('#blog-editor [name=corpo_md]').value.includes('/api/media/file/blog/1/a.webp') && document.querySelector('#blog-upload-dialog [name=capa_image_id]').value==='1'"));
+        await evaluate("document.querySelector('#blog-upload-dialog header button').click()");
+        if (width === 360) {
+          await evaluate("document.querySelector('[data-blog-new]').click()");
+          await until(() => evaluate("document.querySelector('#blog-editor [name=titulo]').value === '' && document.querySelector('[data-blog-delete]').hidden"));
+          await evaluate("(() => {const original=window.fetch; window.fetch=(url,options)=>{if (url==='/api/blog-posts' && options?.method==='POST') return Promise.resolve(Response.json({id:2,status:'rascunho'})); if (String(url).startsWith('/api/media/blog/2/images?') && options?.method==='PUT') {window.imageUploadParts=[...options.body.keys()];return Promise.resolve(Response.json({item:{id:2,url:'/api/media/file/blog/2/upload.webp',alt:'Foto enviada',legenda:'Legenda enviada'}},{status:201}));} return original(url,options);};const form=document.querySelector('#blog-editor form');form.elements.titulo.value='Novo artigo sintético';form.elements.categoria_id.value='1';form.querySelector('[data-blog-draft]').click()})()");
+          await until(() => evaluate("!document.querySelector('[data-blog-delete]').hidden"));
+          await evaluate(openImages);
+          await evaluate("(async () => {const form=document.querySelector('#blog-upload-dialog form');const data=new DataTransfer();const blob=await (await fetch('/img/resende-hero-480.webp')).blob();data.items.add(new File([blob],'foto.webp',{type:'image/webp'}));form.elements.image_file.files=data.files;form.elements.image_alt.value='Foto enviada';form.elements.image_caption.value='Legenda enviada';form.requestSubmit()})()");
+          await until(() => evaluate("document.querySelector('[data-upload-feedback]').textContent.startsWith('Imagem enviada.')"));
+          assert.deepEqual(await evaluate('window.imageUploadParts'),['main','thumb','width','height','thumbWidth','thumbHeight']);
+          await evaluate("document.querySelector('#blog-upload-dialog footer button').click()");
+          assert.ok(await evaluate("document.querySelector('[data-blog-image-count]').textContent.includes('capa definida') && document.querySelector('#blog-editor [name=titulo]').value==='Novo artigo sintético'"));
+        }
         assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
       } else {
         assert.equal(await evaluate("Boolean(document.querySelector('.cookie-banner:not([hidden])'))"),true);
