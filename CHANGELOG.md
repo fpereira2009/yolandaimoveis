@@ -5,6 +5,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.12] - 2026-12-04
+
+- Restaura a saudação de Meu dia a partir do cabeçalho do CRM e renova as URLs dos scripts para carregar o editor visual atualizado.
+- Adiciona aliases de leitura para as listagens privada e pública do Blog e verifica sintaxe e erros de inicialização do CRM.
+
 ## [4.13.11] - 2026-12-04
 
 - Adiciona edição visual nativa ao corpo dos artigos, com comandos de formatação, colagem sanitizada e sincronização do Markdown e da prévia lateral.

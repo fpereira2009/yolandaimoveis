@@ -131,6 +131,9 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         res.statusCode = result.status;
         res.setHeader('Content-Type','application/json');
         res.end(await result.text());
+      } else if (url.pathname === '/api/crm/meu-dia') {
+        res.setHeader('Content-Type','application/json');
+        res.end(JSON.stringify({today:'2026-12-04',geradoEm:'2026-12-04T12:00:00Z',resumo:{atrasados:0,abertos:0,novos:0,visitas:0},fila:[],agenda:[],insights:[],limits:{mobile:4,desktop:7}}));
       } else if (url.pathname.startsWith('/api/')) {
         res.setHeader('Content-Type', 'application/json');
         const category = {id:1,nome:'Compra',slug:'compra',artigos:1};
@@ -187,7 +190,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error('Tempo excedido: ' + method));
-    }, 5000);
+    }, method === 'Page.navigate' ? 15000 : 5000);
     pending.set(id, message => {
       clearTimeout(timer);
       pending.delete(id);
@@ -206,6 +209,11 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   await command('Network.setBlockedURLs', {urls: ['https://*']});
   await command('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value: 'reduce'}]});
   await command('Page.addScriptToEvaluateOnNewDocument', {source: `
+    window.crmConsoleErrors = [];
+    window.addEventListener('error', event => window.crmConsoleErrors.push(event.message));
+    window.addEventListener('unhandledrejection', event => window.crmConsoleErrors.push(String(event.reason)));
+    const originalError = console.error.bind(console);
+    console.error = (...args) => { window.crmConsoleErrors.push(args.map(String).join(' '));originalError(...args); };
     window.metrics = {lcp: 0, cls: 0};
     window.testimonialCalls = [];
     window.propertyNavigation = [];
@@ -236,6 +244,40 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   const viewport = (width, mobile = false) => command('Emulation.setDeviceMetricsOverride', {
     width, height: 850, deviceScaleFactor: 1, mobile,
   });
+  if (process.env.YTI_CHECK_EXP_CRM === '1') {
+    const base = exp;
+    const [privateList, publicList] = await Promise.all([fetch(base+'/api/blog'),fetch(base+'/api/public/blog')]);
+    assert.equal(privateList.status,200);
+    assert.equal(publicList.status,200);
+    const {items:posts} = await privateList.json();
+    const {items:published} = await publicList.json();
+    assert.ok(posts.some(item => item.status === 'rascunho') && posts.some(item => item.status === 'publicado'));
+    assert.ok(published.length>0);
+    await viewport(1280);
+    await command('Page.navigate',{url:base+'/app/'});
+    await until(() => evaluate("document.readyState==='complete' && location.pathname==='/app/'"));
+    assert.equal(await evaluate('typeof window.loadCrmBlog'),'function',JSON.stringify(await evaluate('window.crmConsoleErrors')));
+    await evaluate("document.querySelector('[data-crm-module=dia]').click()");
+    try {
+      await until(() => evaluate("document.querySelector('#crm-today-data .meu-dia-start') !== null"));
+    } catch (error) {
+      t.diagnostic(JSON.stringify(await evaluate("({status:document.querySelector('#crm-today-status')?.textContent,errors:window.crmConsoleErrors})")));
+      throw error;
+    }
+    assert.match(await evaluate("document.querySelector('#meu-dia-focus').textContent"),/^Olá, Iêda\./);
+    await evaluate("document.querySelector('[data-crm-module=blog]').click()");
+    await until(() => evaluate("!document.querySelector('#view-blog').classList.contains('hidden') && !!document.querySelector('[data-blog-post-list] button[title=Editar]')"));
+    await evaluate("document.querySelector('[data-blog-post-list] button[title=Editar]').click()");
+    await until(() => evaluate("document.querySelector('#blog-editor [data-blog-editor-title]').textContent==='Editar artigo' && document.querySelector('#blog-editor [contenteditable=true]')?.getClientRects().length>0"));
+    await evaluate("document.querySelector('[data-crm-module=dia]').click()");
+    await until(() => evaluate("document.body.dataset.crmTab==='dia' && !!document.querySelector('#crm-today-data .meu-dia-start')"));
+    assert.deepEqual(await evaluate('window.crmConsoleErrors'),[]);
+    t.diagnostic('localhost: Meu dia, lista de artigos e editor visual com zero pageerror/console.error.');
+    await command('Page.navigate',{url:base+'/'});
+    await until(() => evaluate("location.pathname==='/' && !!document.querySelector('[data-blog-card]')"));
+    t.diagnostic('localhost: '+posts.length+' artigos no CRM e '+published.length+' publicados na API pública.');
+  }
+
   async function load(query) {
     await command('Page.navigate', {url: origin + '/?' + query});
     await until(() => evaluate(`location.search === ${JSON.stringify('?' + query)} && document.readyState === 'complete'`));
@@ -702,6 +744,8 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         t.diagnostic(width+'px: CTA '+properties[0].toFixed(1)+' × '+properties[1]+'px por botão, rodapé '+geometry.footerLines+' linha(s), chevrons '+geometry.width.toFixed(1)+' × '+geometry.height.toFixed(1)+'px'+(width<768?', próximos '+(geometry.preview*100).toFixed(1)+'%, altura anterior '+geometry.baseline.height.toFixed(1)+'px':''));
       }
       if (path === '/app/') {
+        await until(() => evaluate("document.querySelector('#crm-today-data .meu-dia-start') !== null"));
+        assert.match(await evaluate("document.getElementById('meu-dia-focus').textContent"),/^Olá, Iêda\./);
         assert.equal(await evaluate("Boolean(document.querySelector('[data-crm-module=blog]')) && !window.YTIConsent"),true);
         await evaluate("document.querySelector('[data-crm-module=blog]').click()");
         assert.equal(await evaluate("!document.getElementById('view-blog').classList.contains('hidden')"),true);
@@ -817,6 +861,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           assert.ok(await evaluate("document.querySelector('[data-blog-image-count]').textContent.includes('capa definida') && document.querySelector('#blog-editor [name=titulo]').value==='Novo artigo sintético'"));
         }
         assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
+        assert.deepEqual(await evaluate('window.crmConsoleErrors'),[]);
       } else {
         assert.equal(await evaluate("Boolean(document.querySelector('.cookie-banner:not([hidden])'))"),true);
         if (path.startsWith('/blog')) {

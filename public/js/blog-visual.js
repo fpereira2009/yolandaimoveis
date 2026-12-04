@@ -1,5 +1,5 @@
-import {clipboardMarkdown, escapeBlogText, safeBlogLink} from './blog-paste.js?v=4.13.11';
-import {renderMarkdown} from './blog-markdown.js?v=4.13.11';
+import {clipboardMarkdown, escapeBlogText, safeBlogLink} from './blog-paste.js?v=4.13.12';
+import {renderMarkdown} from './blog-markdown.js?v=4.13.12';
 
 export function visualEditor(root, getImages, onChange) {
   const doc = root.ownerDocument;

@@ -67,7 +67,8 @@
         const day=weekday.format(date);
         byId('crm-today-date').textContent=day[0].toUpperCase()+day.slice(1)+', '+panel.today.slice(8)+'/'+panel.today.slice(5,7)+' · Resende e Região';
         const {atrasados,novos,visitas}=panel.resumo;
-        byId('meu-dia-focus').textContent=crmGreeting+'. '+(atrasados?'Hoje o foco é recuperar '+countLabel(atrasados,'retorno','retornos')+'.':
+        const greeting=byId('crm-greeting')?.textContent.trim() || 'Olá';
+        byId('meu-dia-focus').textContent=greeting+'. '+(atrasados?'Hoje o foco é recuperar '+countLabel(atrasados,'retorno','retornos')+'.':
             visitas?'Hoje o foco é acompanhar '+countLabel(visitas,'visita','visitas')+'.':'Tudo em dia. Vamos organizar os próximos contatos?');
         byId('meu-dia-summary').textContent=countLabel(atrasados,'follow-up atrasado','follow-ups atrasados')+', '+
             countLabel(novos,'novo lead','novos leads')+' desde ontem. '+

@@ -1,6 +1,6 @@
 import {optimizeImage} from './image-optimizer.js?v=4.13.0';
-import {visualEditor} from './blog-visual.js?v=4.13.11';
-import {articleText,renderMarkdown} from './blog-markdown.js?v=4.13.11';
+import {visualEditor} from './blog-visual.js?v=4.13.12';
+import {articleText,renderMarkdown} from './blog-markdown.js?v=4.13.12';
 
 const view = document.getElementById('view-blog');
 const editor = document.getElementById('blog-editor');

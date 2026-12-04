@@ -1,3 +1,4 @@
+import {onRequestGet as listPublicBlog} from '../../api/artigos.js';
 import {respondBlog} from './blog.js';
 import {HttpError,json,parseId,isUnique} from './common.js';
 import {authenticate} from '../access-auth.js';
@@ -15,6 +16,7 @@ export async function onRequest({ request, env, params }) {
   try {
     const method = request.method;
     const parts = [].concat(params.route || []);
+    if (method === 'GET' && parts.length === 1 && parts[0] === 'blog') parts[0] = 'blog-posts';
     const blog = ['blog-posts','blog-categories'].includes(parts[0]);
     if (blog) await authenticate(request, env);
     if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) verifyWriteOrigin(request);
@@ -22,6 +24,7 @@ export async function onRequest({ request, env, params }) {
       ? {} : await readJson(request, parts[0] === 'public' ? 8192 : 1024 * 1024);
 
     if (parts[0] === 'public') {
+      if (method === 'GET' && parts.length === 2 && parts[1] === 'blog') return await listPublicBlog({request,env});
       if (parts[1] === 'properties' && method === 'GET') return await publicProperties(env);
       if (parts[1] === 'contact' && method === 'POST') return await publicContact(env, body);
       throw new HttpError(404, 'Rota não encontrada.');
@@ -42,7 +45,7 @@ export async function onRequest({ request, env, params }) {
     // MEDIA_ENV controla apenas a disponibilidade da integração R2.
     if (res === 'diagnostics' && id === 'disputes' && !sub && method === 'GET') {
       return json({
-        apiVersion: '4.13.11',
+        apiVersion: '4.13.12',
         mediaEnv: env.MEDIA_ENV || null,
         disputeRulesEnabled: true,
         mediaEnabled: mediaEnabled(env),

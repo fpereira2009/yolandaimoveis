@@ -290,6 +290,9 @@ for (const html of [listHtml,articleHtml]) {
 }
 assert.match(listHtml, /<h1 class="[^"]*font-heading[^"]*text-vitrine-hero/);
 assert.equal((await (await articles({env,request:new Request('http://localhost/api/artigos?limit=6')})).json()).items.length,1);
+await call(main,'GET','blog',null,401,{unauthenticated:true});
+assert.deepEqual((await call(main,'GET','blog')).items.map(item=>item.id),[draft.id]);
+assert.deepEqual((await call(main,'GET','public/blog?limit=6',null,200,{unauthenticated:true})).items.map(item=>item.slug),[draft.slug]);
 const production = {...env,MEDIA_ENV:'production'};
 assert.match(await (await sitemap({env:production})).text(), new RegExp('/blog/'+draft.slug));
 await call(main,'DELETE','blog-categories/'+category.id,null,409);
