@@ -445,3 +445,8 @@ body[data-crm-tab='blog'] #header-primary-cta {display:none}
 #view-blog .blog-prose p {font-size:var(--text-crm-field)}
 #view-blog :is(button,select),#view-analytics .crm-web-kpis > div > span {overflow-wrap:anywhere}
 #view-analytics .crm-web-kpis > div > span {white-space:normal}
+
+@media (min-width:1024px) {
+  /* A coluna de edição define a altura da linha da grade. */
+  .blog-preview-column {contain:size;min-height:0}
+}
