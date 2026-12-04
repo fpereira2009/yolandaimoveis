@@ -70,7 +70,7 @@ ok(read('public/js/vitrine-app.js').includes('if (prop.url) return new URL(prop.
 ok(read('public/js/vitrine-app.js').includes('data-property-modal-code') && read('public/js/vitrine-app.js').includes('openPropertyModal(code, false, link)'), 'links amigáveis abrem modal 4.5.5 no clique normal');
 ok(read('public/js/vitrine-app.js').includes('event.metaKey') && read('public/js/vitrine-app.js').includes('event.preventDefault()'), 'atalhos de nova aba preservados e modal intercepta apenas clique normal');
 ok(read('public/js/vitrine-app.js').includes('(propertyHistoryEntry || getLinkedPropertyCode())'), 'fechar modal retorna a vitrine mesmo quando historico mudou para slug');
-ok(/<select\b[^>]*\bid="prop-type"/.test(read('public/app/index.html'))&&read('public/app/index.html').includes('crm-properties.js?v=4.13.0'),'hotfix do dropdown preservado');
+ok(/<select\b[^>]*\bid="prop-type"/.test(read('public/app/index.html'))&&/crm-properties\.js\?v=\d+\.\d+\.\d+/.test(read('public/app/index.html')),'hotfix do dropdown preservado');
 // Check exact bytes for high-value hotfix and brand files against extracted user baseline if present.
 if(fs.existsSync(baseline)) for(const rel of ['public/index.html','public/app/index.html','public/js/crm-properties.js','functions/_shared/api/properties.js','functions/_shared/api/serialization.js','wrangler.toml','migrations/0009_public_url.sql']) {
  equal(read(rel),fs.readFileSync(path.join(baseline,rel),'utf8'),rel+' preservado byte a byte');

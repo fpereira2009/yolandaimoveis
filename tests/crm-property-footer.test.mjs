@@ -73,3 +73,11 @@ test('Imóveis mantém status, Salvar Card e Editar na mesma fileira em 390 e 12
     }
   }
 });
+
+test('Salvar Card define o canvas 9:16, o selo e a exportação JPEG', () => {
+  assert.match(read('public/app/index.html'), /crm-social-card\.js\?v=4\.13\.18/);
+  const generator = read('public/js/crm-social-card.js');
+  assert.match(generator, /const W = 1080;\s*const H = 1920;\s*const canvas = .*?;\s*canvas\.width = W;\s*canvas\.height = H;/);
+  assert.match(generator, /ctx\.fillText\('Mais detalhes/);
+  assert.match(generator, /canvas\.toDataURL\('image\/jpeg', 0\.95\)/);
+});

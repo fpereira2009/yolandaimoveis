@@ -249,6 +249,71 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   const viewport = (width, mobile = false) => command('Emulation.setDeviceMetricsOverride', {
     width, height: 850, deviceScaleFactor: 1, mobile,
   });
+  if (process.env.YTI_CHECK_EXP_SOCIAL_CARD === '1') {
+    await viewport(1280);
+    await command('Page.navigate',{url:exp+'/app/'});
+    await until(() => evaluate("typeof downloadPropertySocialCard === 'function'"));
+    await evaluate("document.querySelector('[data-crm-module=imoveis]').click()");
+    await until(() => evaluate("!!document.querySelector('.crm-property-save-card')"));
+    const cards = await evaluate('(' + (async function auditSocialCard() {
+      const first = crmProps.find(property => property.photo_url);
+      const button = [...document.querySelectorAll('.crm-property-save-card')].find(button => button.getAttribute('onclick').includes(first.code));
+      const text = [], pictures = [];
+      let download;
+      const drawText = CanvasRenderingContext2D.prototype.fillText;
+      const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+      const click = HTMLAnchorElement.prototype.click;
+      CanvasRenderingContext2D.prototype.fillText = function(value,x,y,...rest) {
+        if (this.canvas.width === 1080) text.push({value,x,y});
+        return drawText.call(this,value,x,y,...rest);
+      };
+      CanvasRenderingContext2D.prototype.drawImage = function(img,...args) {
+        if (this.canvas.width === 1080 && img.src) pictures.push({path:new URL(img.src).pathname,source:[img.naturalWidth,img.naturalHeight],box:args});
+        return drawImage.call(this,img,...args);
+      };
+      HTMLAnchorElement.prototype.click = function() {
+        if (this.download.startsWith('card-')) {download = {name:this.download,url:this.href};return;}
+        return click.call(this);
+      };
+      const decode = async () => {
+        const img = new Image();
+        img.src = download.url;
+        await img.decode();
+        const reader = document.createElement('canvas').getContext('2d');
+        const palette = [[40,250],[40,1900],[370,1555],[90,1160]].map(([x,y]) => {
+          reader.drawImage(img,x,y,1,1,0,0,1,1);
+          return [...reader.getImageData(0,0,1,1).data].slice(0,3);
+        });
+        return {name:download.name,mime:download.url.split(';',1)[0],size:[img.naturalWidth,img.naturalHeight],text:text.splice(0),pictures:pictures.splice(0),palette};
+      };
+      button.click();
+      for(let attempt=0; !download && attempt<100; attempt++) await new Promise(resolve=>setTimeout(resolve,100));
+      const withPhoto = await decode();
+      first.photo_url = '';
+      await downloadPropertySocialCard(first.code);
+      return [withPhoto,await decode()];
+    }).toString() + ')()');
+    for (const card of cards) {
+      assert.match(card.name,/^card-YTI-\d{4}\.jpg$/);
+      assert.equal(card.mime,'data:image/jpeg');
+      assert.deepEqual(card.size,[1080,1920]);
+      const find = fragment => card.text.find(item => item.value.includes(fragment));
+      assert.ok(find('Yolanda Transações Imobiliárias').y > 220);
+      assert.ok(find('Área Total').y < find('Mais detalhes').y && find('Mais detalhes').y < find('WhatsApp:').y);
+      assert.ok(1920-card.text.at(-1).y >= 200);
+      const expected = [[44,74,62],[44,74,62],[200,109,81],[255,255,255]];
+      assert.ok(card.palette.every((color,index) => color.every((channel,c) => Math.abs(channel-expected[index][c]) <= 5)));
+    }
+    const photo = cards[0].pictures.find(image => image.path.startsWith('/api/media/file/properties/'));
+    assert.ok(photo);
+    assert.equal(cards[1].pictures.some(image => image.path.startsWith('/api/media/file/properties/')),false);
+    assert.ok(cards[0].pictures.some(image => image.path === '/img/logo.png'));
+    const [x,y,w,h] = photo.box;
+    assert.ok(Math.abs(w / h - photo.source[0] / photo.source[1]) < 0.001);
+    assert.ok(Math.abs(x + w/2 - 540) < 0.001 && Math.abs(y+h/2-716) < 0.001);
+    assert.ok(w >= 968 && h >= 740);
+    t.diagnostic('localhost: JPEG 1080 × 1920 exportado pela aba Imóveis, com foto centralizada e fallback sem foto');
+  }
   if (process.env.YTI_CHECK_EXP_ARTICLE === '1') {
     const response = await fetch(exp+'/api/artigos?limit=1');
     assert.equal(response.status,200);
