@@ -8,7 +8,7 @@ import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import test from 'node:test';
 import {onRequestGet} from '../functions/index.js';
-import {articlePage,listPage} from '../functions/_shared/blog-pages.js';
+import {articlePage,archivePage,listPage} from '../functions/_shared/blog-pages.js';
 
 const chrome = [
   process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -55,19 +55,24 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         capa_alt:'Paisagem sintética', capa_legenda:'Legenda sintética da capa', publicado_em:'2026-12-01T10:00:00Z', atualizado_em:'2026-12-01T10:00:00Z',
         tempo_leitura_min:2, destaque:i===0?1:0, categoria:'Compra', categoria_slug:'compra',
         object_key:'blog/1/12345678-1234-4234-a234-1234567890ab.webp',
-        thumb_key:'blog/1/12345678-1234-4234-a234-1234567890ab-thumb.webp',
+        thumb_key:i%2 ? 'blog/1/retrato.webp' : 'blog/1/paisagem.webp',
         corpo_html:'<h2>Compra planejada</h2><p>Texto sintético para leitura.</p><h3>Próximos passos</h3><ul><li>Etapa sintética</li></ul><blockquote>Citação sintética</blockquote><figure><img src="/img/resende-hero-480.webp" alt="Paisagem sintética"><figcaption>Legenda interna</figcaption></figure>',
         imoveis_relacionados:'["YTI-0001","YTI-0002"]',
       }));
       const DB = {prepare(sql) {
-        const get = args => sql.includes('FROM blog_posts p') ?
-          (sql.includes('p.slug=?') ? blog.filter(item => item.slug === args[0]) : sql.includes('p.arquivado_em IS NOT NULL') ? Array.from({length:7},(_,i)=>({...blog[0],slug:'arquivo-sintetico-'+(i+1),titulo:'Avaliação sintética '+(i+1)})) : blog) :
+        const get = args => sql.includes('SELECT COUNT(*) AS total FROM blog_posts') ? [{total:7}] : sql.includes('FROM blog_posts p') ?
+          (sql.includes('p.slug=?') ? blog.filter(item => item.slug === args[0]) : sql.includes('p.arquivado_em IS NOT NULL') ? Array.from({length:7},(_,i)=>({...blog[i%2],slug:'arquivo-sintetico-'+(i+1),titulo:'Avaliação sintética '+(i+1)})) : blog) :
           sql.includes('FROM blog_categories') ? [{nome:'Compra',slug:'compra',artigos:articleCount}] :
           sql.includes('FROM property_images') ? [1,2].map(id => ({id,property_id:1,object_key:'properties/1/foto-'+id+'.webp',position:id})) :
           sql.includes('FROM properties') ? [{id:1,slug:'casa-sintetica',title:'Casa sintética',neighborhood:'Centro',status:'Disponível',price:250000,purpose:'Comprar',city:'Resende',area_m2:100,bedrooms:2,bathrooms:1,parking:1}] : [];
         const bind = (...args) => ({bind,all:async()=>({results:get(args)}),first:async()=>get(args)[0]});
         return bind();
       }};
+      if (/\/blog\/1\/(?:retrato|paisagem)\.webp$/.test(url.pathname)) {
+        const [w,h] = url.pathname.endsWith('retrato.webp') ? [120,240] : [240,120];
+        res.setHeader('Content-Type','image/svg+xml');
+        return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><rect width="100%" height="100%" fill="green"/></svg>');
+      }
       if (url.pathname.startsWith('/api/media/file/')) {
         res.setHeader('Content-Type','image/webp');
         return res.end(readFileSync(new URL('img/resende-hero-480.webp',publicRoot)));
@@ -79,7 +84,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           const source = blogBaseline('functions/_shared/blog-pages.js').replace(/from '(\.[^']+)'/g,(_,path)=>'from '+JSON.stringify(new URL(path,file).href));
           baselineBlog = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
         }
-        const handler = url.pathname === '/blog' ? (previous ? baselineBlog.listPage : listPage) : (previous ? baselineBlog.articlePage : articlePage);
+        const handler = url.pathname === '/blog' ? (previous ? baselineBlog.listPage : listPage) : url.pathname === '/blog/arquivo' ? archivePage : (previous ? baselineBlog.articlePage : articlePage);
         const response = await handler({env:{DB,MEDIA_ENV:'preview',MEDIA_BUCKET:{},ASSETS:{fetch:async () => new Response(markup)}},request:new Request(url),
           params:{slug:url.pathname.split('/').at(-1)}});
         res.statusCode = response.status;
@@ -469,7 +474,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       await evaluate("window.scrollTo({top:0,behavior:'instant'})");
     };
     let homeFilter, homeSelected, homeHovered;
-    for (const path of ['/?count=4&articles=4&properties=1','/blog','/blog/guia-sintetico-1','/app/']) {
+    for (const path of ['/?count=4&articles=4&properties=1','/blog','/blog/arquivo','/blog/guia-sintetico-1','/app/']) {
       await command('Page.navigate',{url:origin+path});
       await until(() => evaluate('document.readyState === "complete" && location.pathname + location.search === ' + JSON.stringify(path)));
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,width+'px '+path);
@@ -894,13 +899,24 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           assert.ok(await evaluate("new Set([...document.querySelectorAll('main nav a.fin-pill')].map(a=>a.offsetTop)).size === 1"));
           t.diagnostic(width+'px filtro '+JSON.stringify(homeFilter));
           assert.match(await evaluate("document.querySelector('main h1').textContent"), /Artigos e orientações imobiliárias/);
-          assert.equal(await evaluate("document.querySelectorAll('#arquivo [data-blog-origin=arquivo]').length"),6);
-          assert.ok(await evaluate("document.querySelector('#arquivo nav a').href.endsWith('arq_page=2#arquivo') && document.documentElement.scrollWidth<=innerWidth"));
+          assert.ok(await evaluate("!document.querySelector('#arquivo') && document.querySelector('main a[href=\"/blog/arquivo\"]').textContent.includes('(7)')"));
           assert.equal(await evaluate("document.querySelector('main nav [aria-current=page]').textContent"),'Todas');
           assert.equal(await evaluate("getComputedStyle(document.querySelector('main ul')).gridTemplateColumns.split(' ').length"), width < 768 ? 1 : width < 1024 ? 2 : 3);
           assert.ok(await evaluate("document.querySelector('#public-header') && document.querySelector('#public-footer') && document.querySelector('[data-contact-origin=floating_button]') ? true : false"));
         }
-        if (path.startsWith('/blog/')) {
+        if (path === '/blog' || path === '/blog/arquivo') {
+          await evaluate("document.querySelectorAll('main [data-blog-cover] img').forEach(img=>img.loading='eager')");
+          await until(() => evaluate("[...document.querySelectorAll('main [data-blog-cover] img')].slice(0,2).every(img=>img.naturalWidth>0)"));
+          const covers = await evaluate("[...document.querySelectorAll('main [data-blog-cover] img')].slice(0,2).map(img=>({orientation:Math.sign(img.naturalWidth-img.naturalHeight),width:img.offsetWidth,height:img.offsetHeight,card:img.closest('li').getBoundingClientRect().height,fit:getComputedStyle(img).objectFit,position:getComputedStyle(img).objectPosition}))");
+          assert.deepEqual(covers.map(c=>c.orientation),[1,-1]);
+          assert.ok(covers.every(c=>Math.abs(c.width/c.height-16/9)<.03 && c.fit==='cover' && c.position==='50% 50%'));
+          assert.ok(Math.abs(covers[0].card-covers[1].card)<1);
+        }
+        if (path === '/blog/arquivo') {
+          assert.equal(await evaluate("document.querySelectorAll('#arquivo [data-blog-origin=arquivo]').length"),6);
+          assert.ok(await evaluate("document.querySelector('#arquivo nav a').href.endsWith('/blog/arquivo?arq_page=2#arquivo')"));
+        }
+        if (path.startsWith('/blog/') && path !== '/blog/arquivo') {
           assert.equal(await evaluate("document.querySelector('article nav [aria-current=page]').textContent"),'Compra');
           assert.equal(await evaluate("getComputedStyle(document.querySelector('.blog-article-cover > div')).aspectRatio"),'16 / 9');
           const type = await evaluate("(() => {const css=el=>getComputedStyle(el);return {body:[...document.querySelectorAll('.blog-prose :is(p,li,blockquote,h2,h3)')].map(el=>css(el).fontSize),captions:[...document.querySelectorAll('[data-blog-article] figcaption')].map(el=>[css(el).textAlign,css(el).fontStyle,css(el).fontSize,css(el).marginTop])}})()");

@@ -1,4 +1,4 @@
-import {BLOG_ACTIVE_LIMIT, MIN_ARTICLES, publicArchive, publicArticle, publicArticles, publicCategories} from './api/blog.js';
+import {BLOG_ACTIVE_LIMIT, MIN_ARTICLES, archivedCount, publicArchive, publicArticle, publicArticles, publicCategories} from './api/blog.js';
 import {publicProperties} from './api/public.js';
 import {escapeHtml as esc,jsonLd} from './property-seo.js';
 import {listTestimonials} from './api/testimonials.js';
@@ -38,7 +38,7 @@ async function page(env,{title,description,path,content,cover='',schema=[],artic
     schema.map(value => '<script type="application/ld+json">' + jsonLd(value) + '</script>').join('') +
     '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">' +
     '<link rel="stylesheet" href="/css/tokens.css?v=4.13.5"><link rel="stylesheet" href="/css/tailwind.min.css"><link rel="stylesheet" href="/css/property-features.css?v=4.13.3"><link rel="stylesheet" href="/css/editorial.css?v=4.13.7&amp;rev=3"><link rel="stylesheet" href="/css/consent.css?v=4.13.0">' +
-    '<script src="/js/consent.js?v=4.13.0" defer></script><script src="/js/analytics.js?v=4.13.14" defer></script><script type="module" src="/js/blog-client.js?v=4.13.7"></script>' +
+    '<script src="/js/consent.js?v=4.13.0" defer></script><script src="/js/analytics.js?v=4.13.14" defer></script><script type="module" src="/js/blog-client.js?v=4.13.15"></script>' +
     '<script src="/js/lucide-vitrine-472.js?v=4.7.2&amp;rev=2" defer></script>' +
     '</head><body class="bg-sand text-charcoal font-sans text-base leading-relaxed public-blog">' + header +
     '<main class="mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl ' + (article ? 'py-8 sm:py-12 space-y-10' : 'py-10 sm:py-14 space-y-8') + '">' + content + '</main>' + footer + floating + modal + (modal ? '<script type="application/json" id="blog-property-data">' + jsonLd(related) + '</script>' +
@@ -51,9 +51,10 @@ function unavailable(env, status = 404) {
   return page(env,{status,title,description:title,path:'/blog',content:'<h1 class="font-heading text-vitrine-hero font-extrabold text-moss leading-[1.15] tracking-tight">' + title +
     '</h1><a class="' + linkClass + ' text-moss underline" href="/blog">Ver artigos</a><a class="' + linkClass + ' text-moss underline" href="/">Voltar à vitrine</a>'});
 }
-const grid = (items,compact=false,source='blog',position=0) => '<ul class="grid grid-cols-1 md:grid-cols-2 ' + (compact ? 'gap-5' : 'lg:grid-cols-3 gap-6') + '">' + items.map((item,index) => blogCard(item,index+position,source,{heading:compact ? 'h3' : 'h2',showCover:!compact})).join('') + '</ul>';
+const grid = (items,compact=false,source='blog',position=0) => '<ul class="grid grid-cols-1 md:grid-cols-2 ' + (compact ? 'gap-5' : 'lg:grid-cols-3 auto-rows-fr gap-6') + '">' + items.map((item,index) => blogCard(item,index+position,source,{heading:compact ? 'h3' : 'h2',showCover:!compact})).join('') + '</ul>';
 
-async function archiveSection(env,params,activeCategory) {
+const archiveKeys = ['arq_q','arq_cat','arq_categoria','arq_de','arq_ate','arq_page'];
+async function archiveSection(env,params) {
   const filter = (key,max) => (params.get(key) || '').trim().slice(0,max);
   const date = key => {
     const value = filter(key,10);
@@ -61,7 +62,7 @@ async function archiveSection(env,params,activeCategory) {
     return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,10)===value ? value : '';
   };
   const query = filter('arq_q',120);
-  const category = filter('arq_categoria',100);
+  const category = filter('arq_cat',100) || filter('arq_categoria',100);
   const from = date('arq_de');
   const to = date('arq_ate');
   const requested = Number(params.get('arq_page') || 1);
@@ -74,11 +75,11 @@ async function archiveSection(env,params,activeCategory) {
   }
   const archiveUrl = number => {
     const values = new URLSearchParams();
-    for (const [key,value] of Object.entries({categoria:activeCategory,arq_q:query,arq_categoria:category,arq_de:from,arq_ate:to})) {
+    for (const [key,value] of Object.entries({arq_q:query,arq_cat:category,arq_de:from,arq_ate:to})) {
       if (value) values.set(key,value);
     }
     if (number>1) values.set('arq_page',number);
-    return '/blog' + (values.size ? '?' + values : '') + '#arquivo';
+    return '/blog/arquivo' + (values.size ? '?' + values : '') + '#arquivo';
   };
   const group = 'block min-w-0 text-sm font-semibold text-moss';
   const input = 'block w-full min-w-0 min-h-[44px] rounded-xl border border-sand-border bg-white px-3 text-charcoal';
@@ -86,22 +87,39 @@ async function archiveSection(env,params,activeCategory) {
   const options = archive.options.map(([slug,name])=>'<option value="'+esc(slug)+'"'+(slug===category?' selected':'')+'>'+esc(name)+'</option>').join('');
   const pagination = pages>1 ? '<nav aria-label="Paginação do arquivo" class="flex flex-wrap items-center gap-2">' +
     (page>1?'<a class="'+linkClass+' bg-white border border-sand-border" href="'+esc(archiveUrl(page-1))+'">Anterior</a>':'') +
-    '<span>Página '+page+' de '+pages+'</span>' +
     (page<pages?'<a class="'+linkClass+' bg-white border border-sand-border" href="'+esc(archiveUrl(page+1))+'">Próxima</a>':'')+'</nav>' : '';
-  return '<section id="arquivo" class="editorial-anchor min-w-0 space-y-4 border-t border-sand-border pt-6" aria-labelledby="blog-archive-title">'+
-    '<h2 id="blog-archive-title" class="font-heading text-vitrine-h2 font-extrabold text-moss">Arquivo do Blog</h2>'+
-    '<form method="get" action="/blog#arquivo" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">'+
-    (activeCategory?'<input type="hidden" name="categoria" value="'+esc(activeCategory)+'">':'')+
+  return '<section id="arquivo" class="editorial-anchor min-w-0 space-y-4 " aria-labelledby="blog-archive-title">'+
+    '<p class="text-xs font-bold uppercase tracking-widest text-terracotta">Arquivo</p>'+
+    '<h1 id="blog-archive-title" class="font-heading text-vitrine-hero font-extrabold text-moss leading-[1.15] tracking-tight">Arquivo do Blog</h1>'+
+    '<p>Consulte artigos publicados anteriormente e filtre por assunto, categoria ou período.</p>'+
+    '<form method="get" action="/blog/arquivo" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-white rounded-2xl border border-sand-border p-4 shadow-card">'+
     field('Palavra-chave','arq_q','search',query)+
-    '<label class="'+group+'">Categoria<select name="arq_categoria" class="'+input+'"><option value="">Todas</option>'+options+'</select></label>'+
+    '<label class="'+group+'">Categoria<select name="arq_cat" class="'+input+'"><option value="">Todas</option>'+options+'</select></label>'+
     field('De','arq_de','date',from)+field('Até','arq_ate','date',to)+
-    '<div class="flex flex-wrap gap-2"><button class="'+linkClass+' bg-moss text-white" type="submit">Filtrar arquivo</button>'+
-    '<a class="'+linkClass+' bg-white border border-sand-border" href="'+esc('/blog'+(activeCategory?'?categoria='+activeCategory:'')+'#arquivo')+'">Limpar</a></div></form>'+
+    '<div class="flex flex-wrap gap-2"><button class="'+linkClass+' bg-moss text-white" type="submit">Filtrar</button>'+
+    '<a class="'+linkClass+' bg-white border border-sand-border" href="/blog/arquivo">Limpar filtros</a></div></form>'+
+    '<div class="flex flex-wrap justify-between gap-2 text-sm" aria-live="polite"><span>Exibindo '+archive.items.length+(archive.items.length===1?' artigo arquivado':' artigos arquivados')+'</span><span>Página '+page+' de '+pages+'</span></div>'+
     (archive.items.length ? grid(archive.items,false,'arquivo',(page-1)*6) : '<p>Nenhum artigo arquivado encontrado.</p>')+pagination+'</section>';
+}
+
+export async function archivePage({request,env}) {
+  const url = new URL(request.url);
+  try {
+    if (!await archivedCount(env)) return Response.redirect(new URL('/blog',request.url).toString(),302);
+    const archive = await archiveSection(env,url.searchParams);
+    return page(env,{title:'Arquivo do Blog | Yolanda Imóveis',description:'Artigos arquivados da Yolanda Imóveis.',
+      path:'/blog/arquivo',archiveVariant:archiveKeys.some(key=>url.searchParams.has(key)),
+      content:'<header><a class="'+linkClass+' text-moss blog-back-link" href="/blog">← Voltar para artigos recentes</a></header>'+archive});
+  } catch { return unavailable(env,503); }
 }
 
 export async function listPage({request,env}) {
   const params = new URL(request.url).searchParams;
+  if (archiveKeys.some(key=>params.has(key))) {
+    const target = new URL('/blog/arquivo#arquivo',request.url);
+    for (const key of archiveKeys) if (params.has(key)) target.searchParams.set(key,params.get(key));
+    return Response.redirect(target,302);
+  }
   const number = Number(params.get('page') ?? 1);
   if (!Number.isSafeInteger(number) || number < 1 || number > 10000) return unavailable(env);
   try {
@@ -122,16 +140,16 @@ export async function listPage({request,env}) {
       '" href="' + esc(href) + '"' + (active ? ' aria-current="page"' : '') + '>' + esc(text) + '</a>';
     const filters = categories.length ? '<nav aria-label="Filtrar por categoria" class="blog-category-filters flex gap-2 max-w-full overflow-x-auto scroll-smooth p-1">' +
       pill('/blog','Todas',!category) + categories.map(item => pill('/blog?categoria=' + item.slug,item.nome,category === item.slug)).join('') + '</nav>' : '';
-    const archiveVariant = [...params.keys()].some(key=>['arq_q','arq_categoria','arq_de','arq_ate','arq_page'].includes(key));
-    const archive = await archiveSection(env,params,category);
-    return page(env,{title:'Blog | Yolanda Imóveis',description:'Artigos da Iêda Holanda, corretora independente em Resende e região.',path:archiveVariant ? '/blog' : pageUrl(number),archiveVariant,
+    const count = await archivedCount(env);
+    const archiveLink = count ? '<a class="'+linkClass+' text-moss" href="/blog/arquivo">Ver artigos arquivados ('+count+') →</a>' : '';
+    return page(env,{title:'Blog | Yolanda Imóveis',description:'Artigos da Iêda Holanda, corretora independente em Resende e região.',path:pageUrl(number),
       content:'<header class="border-b border-sand-border pb-6 space-y-4">' +
       '<div><a href="/" class="inline-flex min-h-[44px] min-w-[44px] items-center font-heading text-sm font-bold text-moss blog-back-link">← Voltar para a página inicial</a>' +
       '<p class="text-xs font-bold uppercase tracking-widest text-terracotta">BLOG YOLANDA</p>' +
       '<h1 class="font-heading font-extrabold text-moss text-vitrine-hero leading-[1.15] tracking-tight mt-1">Artigos e orientações imobiliárias</h1>' +
       '<p class="mt-2 text-charcoal/80 text-base sm:text-lg leading-relaxed max-w-2xl">Conteúdo prático sobre compra, venda, locação, documentação e mercado local em Resende, Itatiaia (incluindo Penedo), Quatis e Porto Real.</p></div>' +
-      filters + '<a class="' + linkClass + ' text-moss" href="#arquivo">Ver arquivo do Blog</a></header>' + (articles.length ? grid(articles) : '<p>Em breve novos artigos por aqui</p><a class="' +
-        linkClass + ' bg-moss text-white" href="/#imoveis">Voltar para a vitrine de imóveis</a>') + pagination + archive});
+      filters + archiveLink + '</header>' + (articles.length ? grid(articles) : '<p>Em breve novos artigos por aqui</p><a class="' +
+        linkClass + ' bg-moss text-white" href="/#imoveis">Voltar para a vitrine de imóveis</a>') + pagination});
   } catch { return unavailable(env,503); }
 }
 

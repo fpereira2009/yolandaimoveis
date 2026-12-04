@@ -5,6 +5,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.15] - 2026-12-04
+
+- Separa o arquivo público em /blog/arquivo e padroniza o recorte das capas nas duas listagens.
+
 ## [4.13.14] - 2026-12-04
 
 - Adiciona a migration 0017 e limita a fila do Blog a nove publicados ativos, com arquivamento automático, arquivamento manual e republicação no CRM.

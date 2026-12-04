@@ -1,4 +1,4 @@
-import {blogCard} from './blog-card.js?v=4.13.7';
+import {blogCard} from './blog-card.js?v=4.13.15';
 
 (() => {
   const send = (event, payload) => window.YTIAnalytics?.trackEditorial(event,payload);

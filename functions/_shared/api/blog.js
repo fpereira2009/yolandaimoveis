@@ -52,8 +52,8 @@ export const publicCategories = env => categories(env, true);
 async function uniqueSlug(env, table, name, id = 0) {
   const base = slugify(name);
   if (!base) throw new HttpError(400, 'Informe ao menos uma letra ou número.');
-  let slug = base;
-  for (let suffix = 2; await env.DB.prepare('SELECT id FROM ' + table + ' WHERE slug=? AND id<>?').bind(slug, id).first(); suffix++) {
+  let slug = table === 'blog_posts' && base === 'arquivo' ? 'arquivo-2' : base;
+  for (let suffix = slug === base ? 2 : 3; await env.DB.prepare('SELECT id FROM ' + table + ' WHERE slug=? AND id<>?').bind(slug, id).first(); suffix++) {
     slug = base + '-' + suffix;
   }
   return slug;
@@ -97,6 +97,11 @@ async function categoryRoute(env, method, id, body, request) {
 export async function postImages(env, id) {
   const {results} = await env.DB.prepare('SELECT * FROM blog_post_images WHERE post_id=? ORDER BY position,id').bind(id).all();
   return results.map(row => ({...row, url:blogImageUrl(row.object_key), thumb_url:blogImageUrl(row.thumb_key)}));
+}
+
+export async function archivedCount(env) {
+  const row = await env.DB.prepare("SELECT COUNT(*) AS total FROM blog_posts WHERE status='publicado' AND arquivado_em IS NOT NULL").first();
+  return row?.total || 0;
 }
 
 export async function publicArchive(env,{query='',category='',from='',to='',page=1}={}) {
