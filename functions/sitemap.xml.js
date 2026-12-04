@@ -5,7 +5,8 @@ export async function onRequestGet({request,env}) {
     const rows = (await env.DB.prepare('SELECT id, slug, updated_at FROM properties WHERE ' + published + ' ORDER BY id DESC LIMIT 50000').all()).results || [];
     const escape = v => String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     const urls=[{path:'/',updated_at:null}, ...rows.map(r=>({path:propertyPath(r),updated_at:r.updated_at}))];
-    if (env.MEDIA_ENV === 'production') {
+    const loopback = request && ['localhost','127.0.0.1'].includes(new URL(request.url).hostname);
+    if (env.MEDIA_ENV === 'production' || loopback) {
       try {
         const articles = (await env.DB.prepare("SELECT slug,atualizado_em FROM blog_posts WHERE status='publicado' ORDER BY id DESC LIMIT 49999").all()).results;
         if (articles.length) urls.push({path:'/blog'},...articles.map(article=>({path:'/blog/'+article.slug,updated_at:article.atualizado_em})));

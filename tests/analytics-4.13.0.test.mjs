@@ -19,11 +19,12 @@ test('v9 exige consentimento e emite somente os campos oficiais', () => {
     ['faq_toggle',{faq_id:'tempo-venda'}],
     ['cta_click',{origin:'cta_final'}],
     ['blog_card_click',{slug:'guia-de-compra',position:1,origin:'home'}],
+    ['blog_card_click',{slug:'guia-do-arquivo',position:7,origin:'arquivo'}],
     ['blog_view',{slug:'guia-de-compra',category:'Compra'}],
     ['blog_cta_click',{slug:'guia-de-compra'}],
     ['blog_share',{slug:'guia-de-compra',channel:'copy_link'}],
   ];
-  for (const [event,params] of cases) trackEditorial(event,{...params,email:'synthetic@example.invalid',message:'privado'});
+  for (const [event,params] of cases) trackEditorial(event,{...params,email:'synthetic@example.invalid',message:'privado',arq_q:'consulta sintética'});
   trackEditorial('how_it_works_step',{step_number:2,direction:'prev'});
   trackEditorial('faq_toggle',{faq_id:'synthetic@example.invalid'});
   trackEditorial('blog_share',{slug:'synthetic@example.invalid',channel:'copy_link'});

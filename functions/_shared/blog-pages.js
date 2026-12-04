@@ -1,4 +1,4 @@
-import {MIN_ARTICLES, publicArticle, publicArticles, publicCategories} from './api/blog.js';
+import {BLOG_ACTIVE_LIMIT, MIN_ARTICLES, publicArchive, publicArticle, publicArticles, publicCategories} from './api/blog.js';
 import {publicProperties} from './api/public.js';
 import {escapeHtml as esc,jsonLd} from './property-seo.js';
 import {listTestimonials} from './api/testimonials.js';
@@ -9,7 +9,7 @@ import {origin} from './property-url.js';
 const contact = message => 'https://wa.me/5524999040775?text=' + encodeURIComponent(message);
 const linkClass = 'property-detail-control inline-flex min-w-[44px] min-h-[44px] items-center justify-center text-center px-4 py-2.5 rounded-xl font-heading text-sm font-bold leading-tight';
 const cache = 'public, max-age=0, must-revalidate';
-async function page(env,{title,description,path,content,cover='',schema=[],article=false,status=200,related=[]}) {
+async function page(env,{title,description,path,content,cover='',schema=[],article=false,status=200,related=[],archiveVariant=false}) {
   // Use the static home template as the source of the shared navigation and footer.
   const [template, testimonials, categories] = await Promise.all([
     env.ASSETS.fetch(origin + '/index.html').then(response => response.text()),
@@ -27,17 +27,18 @@ async function page(env,{title,description,path,content,cover='',schema=[],artic
   const preview = env.MEDIA_ENV !== 'production';
   const headers = {'Content-Type':'text/html; charset=utf-8','Cache-Control':status === 200 ? cache : 'no-store',
     'X-Content-Type-Options':'nosniff'};
-  if (preview) headers['X-Robots-Tag'] = 'noindex, nofollow';
+  const robots = preview ? 'noindex, nofollow' : archiveVariant ? 'noindex, follow' : '';
+  if (robots) headers['X-Robots-Tag'] = robots;
   const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>' + esc(title) + '</title><meta name="description" content="' + esc(description) + '"><link rel="canonical" href="' + esc(canonical) +
     '"><meta property="og:type" content="' + (article ? 'article' : 'website') + '"><meta property="og:title" content="' + esc(title) +
     '"><meta property="og:description" content="' + esc(description) + '"><meta property="og:url" content="' + esc(canonical) + '">' +
     (cover ? '<meta property="og:image" content="' + esc(origin + cover) + '"><link rel="preload" as="image" href="' + esc(cover) + '">' : '') +
-    (preview ? '<meta name="robots" content="noindex,nofollow">' : '') +
+    (robots ? '<meta name="robots" content="' + robots.replace(' ','') + '">' : '') +
     schema.map(value => '<script type="application/ld+json">' + jsonLd(value) + '</script>').join('') +
     '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">' +
     '<link rel="stylesheet" href="/css/tokens.css?v=4.13.5"><link rel="stylesheet" href="/css/tailwind.min.css"><link rel="stylesheet" href="/css/property-features.css?v=4.13.3"><link rel="stylesheet" href="/css/editorial.css?v=4.13.7&amp;rev=3"><link rel="stylesheet" href="/css/consent.css?v=4.13.0">' +
-    '<script src="/js/consent.js?v=4.13.0" defer></script><script src="/js/analytics.js?v=4.13.0" defer></script><script type="module" src="/js/blog-client.js?v=4.13.7"></script>' +
+    '<script src="/js/consent.js?v=4.13.0" defer></script><script src="/js/analytics.js?v=4.13.14" defer></script><script type="module" src="/js/blog-client.js?v=4.13.7"></script>' +
     '<script src="/js/lucide-vitrine-472.js?v=4.7.2&amp;rev=2" defer></script>' +
     '</head><body class="bg-sand text-charcoal font-sans text-base leading-relaxed public-blog">' + header +
     '<main class="mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl ' + (article ? 'py-8 sm:py-12 space-y-10' : 'py-10 sm:py-14 space-y-8') + '">' + content + '</main>' + footer + floating + modal + (modal ? '<script type="application/json" id="blog-property-data">' + jsonLd(related) + '</script>' +
@@ -50,7 +51,54 @@ function unavailable(env, status = 404) {
   return page(env,{status,title,description:title,path:'/blog',content:'<h1 class="font-heading text-vitrine-hero font-extrabold text-moss leading-[1.15] tracking-tight">' + title +
     '</h1><a class="' + linkClass + ' text-moss underline" href="/blog">Ver artigos</a><a class="' + linkClass + ' text-moss underline" href="/">Voltar à vitrine</a>'});
 }
-const grid = (items,compact=false) => '<ul class="grid grid-cols-1 md:grid-cols-2 ' + (compact ? 'gap-5' : 'lg:grid-cols-3 gap-6') + '">' + items.map((item,index) => blogCard(item,index,'blog',{heading:compact ? 'h3' : 'h2',showCover:!compact})).join('') + '</ul>';
+const grid = (items,compact=false,source='blog',position=0) => '<ul class="grid grid-cols-1 md:grid-cols-2 ' + (compact ? 'gap-5' : 'lg:grid-cols-3 gap-6') + '">' + items.map((item,index) => blogCard(item,index+position,source,{heading:compact ? 'h3' : 'h2',showCover:!compact})).join('') + '</ul>';
+
+async function archiveSection(env,params,activeCategory) {
+  const filter = (key,max) => (params.get(key) || '').trim().slice(0,max);
+  const date = key => {
+    const value = filter(key,10);
+    const parsed = new Date(value);
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,10)===value ? value : '';
+  };
+  const query = filter('arq_q',120);
+  const category = filter('arq_categoria',100);
+  const from = date('arq_de');
+  const to = date('arq_ate');
+  const requested = Number(params.get('arq_page') || 1);
+  let page = Number.isSafeInteger(requested) && requested>0 ? Math.min(requested,10000) : 1;
+  let archive = await publicArchive(env,{query,category,from,to,page});
+  const pages = Math.max(1,Math.ceil(archive.count/6));
+  if (page>pages) {
+    page=pages;
+    archive=await publicArchive(env,{query,category,from,to,page});
+  }
+  const archiveUrl = number => {
+    const values = new URLSearchParams();
+    for (const [key,value] of Object.entries({categoria:activeCategory,arq_q:query,arq_categoria:category,arq_de:from,arq_ate:to})) {
+      if (value) values.set(key,value);
+    }
+    if (number>1) values.set('arq_page',number);
+    return '/blog' + (values.size ? '?' + values : '') + '#arquivo';
+  };
+  const group = 'block min-w-0 text-sm font-semibold text-moss';
+  const input = 'block w-full min-w-0 min-h-[44px] rounded-xl border border-sand-border bg-white px-3 text-charcoal';
+  const field = (label,name,type,value) => '<label class="'+group+'">'+label+'<input class="'+input+'" name="'+name+'" type="'+type+'" value="'+esc(value)+'"'+(type==='search'?' maxlength="120"':'')+'></label>';
+  const options = archive.options.map(([slug,name])=>'<option value="'+esc(slug)+'"'+(slug===category?' selected':'')+'>'+esc(name)+'</option>').join('');
+  const pagination = pages>1 ? '<nav aria-label="Paginação do arquivo" class="flex flex-wrap items-center gap-2">' +
+    (page>1?'<a class="'+linkClass+' bg-white border border-sand-border" href="'+esc(archiveUrl(page-1))+'">Anterior</a>':'') +
+    '<span>Página '+page+' de '+pages+'</span>' +
+    (page<pages?'<a class="'+linkClass+' bg-white border border-sand-border" href="'+esc(archiveUrl(page+1))+'">Próxima</a>':'')+'</nav>' : '';
+  return '<section id="arquivo" class="editorial-anchor min-w-0 space-y-4 border-t border-sand-border pt-6" aria-labelledby="blog-archive-title">'+
+    '<h2 id="blog-archive-title" class="font-heading text-vitrine-h2 font-extrabold text-moss">Arquivo do Blog</h2>'+
+    '<form method="get" action="/blog#arquivo" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">'+
+    (activeCategory?'<input type="hidden" name="categoria" value="'+esc(activeCategory)+'">':'')+
+    field('Palavra-chave','arq_q','search',query)+
+    '<label class="'+group+'">Categoria<select name="arq_categoria" class="'+input+'"><option value="">Todas</option>'+options+'</select></label>'+
+    field('De','arq_de','date',from)+field('Até','arq_ate','date',to)+
+    '<div class="flex flex-wrap gap-2"><button class="'+linkClass+' bg-moss text-white" type="submit">Filtrar arquivo</button>'+
+    '<a class="'+linkClass+' bg-white border border-sand-border" href="'+esc('/blog'+(activeCategory?'?categoria='+activeCategory:'')+'#arquivo')+'">Limpar</a></div></form>'+
+    (archive.items.length ? grid(archive.items,false,'arquivo',(page-1)*6) : '<p>Nenhum artigo arquivado encontrado.</p>')+pagination+'</section>';
+}
 
 export async function listPage({request,env}) {
   const params = new URL(request.url).searchParams;
@@ -61,8 +109,8 @@ export async function listPage({request,env}) {
     const total = categories.reduce((sum,item) => sum + item.artigos,0);
     const selected = categories.find(item => item.slug === params.get('categoria'));
     const category = selected?.slug || '';
-    const articles = await publicArticles(env,{category,offset:(number-1)*9});
-    const pageCount = Math.max(1,Math.ceil((selected?.artigos ?? total)/9));
+    const articles = await publicArticles(env,{category,offset:(number-1)*BLOG_ACTIVE_LIMIT});
+    const pageCount = Math.max(1,Math.ceil((selected?.artigos ?? total)/BLOG_ACTIVE_LIMIT));
     if (number > pageCount) return unavailable(env);
     const pageUrl = value => '/blog' + (category || value > 1
       ? '?' + new URLSearchParams({...category && {categoria:category},...value>1 && {page:String(value)}}).toString() : '');
@@ -74,14 +122,16 @@ export async function listPage({request,env}) {
       '" href="' + esc(href) + '"' + (active ? ' aria-current="page"' : '') + '>' + esc(text) + '</a>';
     const filters = categories.length ? '<nav aria-label="Filtrar por categoria" class="blog-category-filters flex gap-2 max-w-full overflow-x-auto scroll-smooth p-1">' +
       pill('/blog','Todas',!category) + categories.map(item => pill('/blog?categoria=' + item.slug,item.nome,category === item.slug)).join('') + '</nav>' : '';
-    return page(env,{title:'Blog | Yolanda Imóveis',description:'Artigos da Iêda Holanda, corretora independente em Resende e região.',path:pageUrl(number),
+    const archiveVariant = [...params.keys()].some(key=>['arq_q','arq_categoria','arq_de','arq_ate','arq_page'].includes(key));
+    const archive = await archiveSection(env,params,category);
+    return page(env,{title:'Blog | Yolanda Imóveis',description:'Artigos da Iêda Holanda, corretora independente em Resende e região.',path:archiveVariant ? '/blog' : pageUrl(number),archiveVariant,
       content:'<header class="border-b border-sand-border pb-6 space-y-4">' +
       '<div><a href="/" class="inline-flex min-h-[44px] min-w-[44px] items-center font-heading text-sm font-bold text-moss blog-back-link">← Voltar para a página inicial</a>' +
       '<p class="text-xs font-bold uppercase tracking-widest text-terracotta">BLOG YOLANDA</p>' +
       '<h1 class="font-heading font-extrabold text-moss text-vitrine-hero leading-[1.15] tracking-tight mt-1">Artigos e orientações imobiliárias</h1>' +
       '<p class="mt-2 text-charcoal/80 text-base sm:text-lg leading-relaxed max-w-2xl">Conteúdo prático sobre compra, venda, locação, documentação e mercado local em Resende, Itatiaia (incluindo Penedo), Quatis e Porto Real.</p></div>' +
-      filters + '</header>' + (articles.length ? grid(articles) : '<p>Em breve novos artigos por aqui</p><a class="' +
-        linkClass + ' bg-moss text-white" href="/#imoveis">Voltar para a vitrine de imóveis</a>') + pagination});
+      filters + '<a class="' + linkClass + ' text-moss" href="#arquivo">Ver arquivo do Blog</a></header>' + (articles.length ? grid(articles) : '<p>Em breve novos artigos por aqui</p><a class="' +
+        linkClass + ' bg-moss text-white" href="/#imoveis">Voltar para a vitrine de imóveis</a>') + pagination + archive});
   } catch { return unavailable(env,503); }
 }
 

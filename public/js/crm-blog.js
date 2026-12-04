@@ -92,10 +92,25 @@ function safely(work) {
     finally { if (control && 'disabled' in control) control.disabled = false; }
   };
 }
+const activePosts = () => posts.filter(post => post.status === 'publicado' && !post.arquivado_em)
+  .sort((a,b)=>String(b.fila_em || '').localeCompare(String(a.fila_em || '')) || b.id-a.id);
+let activeLimit = 9;
+function confirmQueueEntry() {
+  const active = activePosts();
+  return active.length < activeLimit || confirm('A fila está cheia. “'+active.at(-1).titulo+'” será arquivado automaticamente. Continuar?');
+}
+function announceOverflow(result) {
+  if (result.arquivados_automaticamente?.length) {
+    showToast('Arquivado automaticamente: '+result.arquivados_automaticamente.map(post=>post.titulo).join(', ')+'.');
+    return true;
+  }
+  return false;
+}
 function renderList() {
   const list = view.querySelector('[data-blog-post-list]');
   const filter = view.querySelector('#blog-status').value;
-  const rows = posts.filter(post => !filter || filter === post.status);
+  const active = activePosts();
+  const rows = posts.filter(post => !filter || filter === (post.arquivado_em ? 'arquivado' : post.status));
   list.replaceChildren();
   view.querySelector('[data-blog-empty]').hidden = Boolean(rows.length);
   rows.forEach(post => {
@@ -110,18 +125,38 @@ function renderList() {
     const badge = document.createElement('span');
     badge.className = 'rounded-full px-2 py-1 text-xs font-heading font-bold ' +
       (post.status === 'publicado' ? 'bg-moss-soft text-moss' : 'bg-amber-100 text-amber-900');
-    badge.textContent = post.status === 'publicado' ? 'Publicado' : 'Rascunho';
+    badge.textContent = post.arquivado_em ? 'Arquivado' : post.status === 'publicado' ? 'Publicado' : 'Rascunho';
     const actions = document.createElement('div');
     actions.className = 'flex flex-wrap gap-2';
     const publishing = post.status !== 'publicado';
     actions.append(button('Editar',safely(() => open(post.id))),
       button(publishing ? 'Publicar' : 'Despublicar',safely(async () => {
-        await api('/blog-posts/' + post.id,{method:'PATCH',body:{status:publishing ? 'publicado' : 'rascunho'}});
+        if (publishing && !confirmQueueEntry()) return;
+        const result = await api('/blog-posts/' + post.id,{method:'PATCH',body:{status:publishing ? 'publicado' : 'rascunho'}});
+        if (post.id === id) { status = result.status;updateStatus(); }
         await load();
+        announceOverflow(result);
       })));
+    if (!publishing) {
+      const queue = (label,acao) => button(label,safely(async () => {
+        if (acao === 'republicar' && post.arquivado_em && !confirmQueueEntry()) return;
+        const result = await api('/blog-posts/'+post.id,{method:'PATCH',body:{acao}});
+        await load();
+        if (!announceOverflow(result)) showToast(acao === 'arquivar' ? 'Artigo arquivado.' : 'Artigo republicado.');
+      }));
+      if (!post.arquivado_em) actions.append(queue('Arquivar','arquivar'));
+      actions.append(queue('Republicar','republicar'));
+    }
     const statusLabels = document.createElement('div');
     statusLabels.className = 'flex flex-col items-start gap-1';
     statusLabels.append(badge);
+    if (!publishing && (post.arquivado_em || post.fila_em)) {
+      const detail = document.createElement('span');
+      detail.className = 'text-xs';
+      detail.textContent = post.arquivado_em ? (post.arquivado_motivo === 'automatico' ? 'Automático' : 'Manual') :
+        (active.findIndex(item=>item.id===post.id)+1)+'º de '+activeLimit;
+      statusLabels.append(detail);
+    }
     if (post.destaque) {
       const featured = document.createElement('span');
       featured.className = 'rounded-full px-2 py-1 text-xs font-heading font-bold bg-terracotta-soft text-terracotta';
@@ -143,8 +178,9 @@ function renderList() {
 async function load() {
   const [articles, groups] = await Promise.all([api('/blog-posts'),api('/blog-categories')]);
   posts = articles.items;
+  activeLimit = articles.active_limit || 9;
   categories = groups.items;
-  view.querySelector('[data-blog-total]').textContent = posts.filter(post => post.status === 'publicado').length;
+  view.querySelector('[data-blog-total]').textContent = activePosts().length;
   renderList();
 }
 function setTab(tab) {
@@ -415,6 +451,7 @@ async function saveArticle(mode) {
     }
     validationErrors(messages);
     if (messages.length) return;
+    if (next === 'publicado' && status !== 'publicado' && !confirmQueueEntry()) return;
     const content = articleContent();
     const body = {...content,status:next};
     const saved = await api('/blog-posts' + (id ? '/' + id : ''),{method:id ? 'PATCH' : 'POST',body});
@@ -424,7 +461,7 @@ async function saveArticle(mode) {
     updateStatus();
     editor.querySelector('[data-blog-editor-title]').textContent = 'Editar artigo';
     await load();
-    showToast(mode === 'draft' ? 'Rascunho salvo.' : 'Artigo salvo.');
+    if (!announceOverflow(saved)) showToast(mode === 'draft' ? 'Rascunho salvo.' : 'Artigo salvo.');
     return true;
   } finally { saving = false; }
 }

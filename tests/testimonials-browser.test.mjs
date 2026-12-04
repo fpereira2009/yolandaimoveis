@@ -61,7 +61,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       }));
       const DB = {prepare(sql) {
         const get = args => sql.includes('FROM blog_posts p') ?
-          (sql.includes('p.slug=?') ? blog.filter(item => item.slug === args[0]) : blog) :
+          (sql.includes('p.slug=?') ? blog.filter(item => item.slug === args[0]) : sql.includes('p.arquivado_em IS NOT NULL') ? Array.from({length:7},(_,i)=>({...blog[0],slug:'arquivo-sintetico-'+(i+1),titulo:'Avaliação sintética '+(i+1)})) : blog) :
           sql.includes('FROM blog_categories') ? [{nome:'Compra',slug:'compra',artigos:articleCount}] :
           sql.includes('FROM property_images') ? [1,2].map(id => ({id,property_id:1,object_key:'properties/1/foto-'+id+'.webp',position:id})) :
           sql.includes('FROM properties') ? [{id:1,slug:'casa-sintetica',title:'Casa sintética',neighborhood:'Centro',status:'Disponível',price:250000,purpose:'Comprar',city:'Resende',area_m2:100,bedrooms:2,bathrooms:1,parking:1}] : [];
@@ -894,6 +894,8 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           assert.ok(await evaluate("new Set([...document.querySelectorAll('main nav a.fin-pill')].map(a=>a.offsetTop)).size === 1"));
           t.diagnostic(width+'px filtro '+JSON.stringify(homeFilter));
           assert.match(await evaluate("document.querySelector('main h1').textContent"), /Artigos e orientações imobiliárias/);
+          assert.equal(await evaluate("document.querySelectorAll('#arquivo [data-blog-origin=arquivo]').length"),6);
+          assert.ok(await evaluate("document.querySelector('#arquivo nav a').href.endsWith('arq_page=2#arquivo') && document.documentElement.scrollWidth<=innerWidth"));
           assert.equal(await evaluate("document.querySelector('main nav [aria-current=page]').textContent"),'Todas');
           assert.equal(await evaluate("getComputedStyle(document.querySelector('main ul')).gridTemplateColumns.split(' ').length"), width < 768 ? 1 : width < 1024 ? 2 : 3);
           assert.ok(await evaluate("document.querySelector('#public-header') && document.querySelector('#public-footer') && document.querySelector('[data-contact-origin=floating_button]') ? true : false"));

@@ -5,6 +5,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.14] - 2026-12-04
+
+- Adiciona a migration 0017 e limita a fila do Blog a nove publicados ativos, com arquivamento automático, arquivamento manual e republicação no CRM.
+- Adiciona arquivo público com pesquisa sem distinção de acentos, filtros e paginação. Artigos arquivados mantêm a URL e o sitemap.
+- Inclui a origem arquivo na telemetria de cliques sem enviar termos de busca.
+
 ## [4.13.13] - 2026-12-04
 
 - Padroniza o acesso à lista de artigos com o filtro Comprar e as setas do Blog com as de Depoimentos.

@@ -96,7 +96,7 @@
         payload = {origin};
         break;
       case 'blog_card_click':
-        if (!blogSlug(slug) || !Number.isSafeInteger(position) || position < 1 || !['home','blog'].includes(origin)) return;
+        if (!blogSlug(slug) || !Number.isSafeInteger(position) || position < 1 || !['home','blog','arquivo'].includes(origin)) return;
         payload = {slug,position,origin};
         break;
       case 'blog_view':

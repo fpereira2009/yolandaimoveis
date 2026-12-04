@@ -2,6 +2,7 @@ import {HttpError, json} from './common.js';
 import {articleText,renderMarkdown} from '../../../public/js/blog-markdown.js';
 
 export const MIN_ARTICLES = 1;
+export const BLOG_ACTIVE_LIMIT = 9;
 export const blogImageUrl = key => '/api/media/file/' + key;
 const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const slugify = value => normalize(value).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80).replace(/-$/, '');
@@ -24,9 +25,9 @@ const display = row => {
   return {...post, capa_url:blogImageUrl(object_key), miniatura_url:blogImageUrl(thumb_key)};
 };
 
-export async function publicArticles(env, {limit = 9, offset = 0, category = '', featured = false, exclude = ''} = {}) {
-  const sql = 'SELECT ' + publicFields + joined + " WHERE p.status='publicado' AND (?='' OR c.slug=?) AND p.slug<>? ORDER BY " +
-    (featured ? 'p.destaque DESC,' : '') + 'p.publicado_em DESC,p.id DESC LIMIT ? OFFSET ?';
+export async function publicArticles(env, {limit = BLOG_ACTIVE_LIMIT, offset = 0, category = '', featured = false, exclude = ''} = {}) {
+  const sql = 'SELECT ' + publicFields + joined + " WHERE p.status='publicado' AND p.arquivado_em IS NULL AND (?='' OR c.slug=?) AND p.slug<>? ORDER BY " +
+    (featured ? 'p.destaque DESC,' : '') + 'p.fila_em DESC,p.id DESC LIMIT ? OFFSET ?';
   const {results} = await env.DB.prepare(sql).bind(category, category, exclude, limit, offset).all();
   return results.map(display);
 }
@@ -40,7 +41,7 @@ export async function publicArticle(env, slug) {
 }
 
 async function categories(env, publishedOnly = false) {
-  const where = publishedOnly ? " AND p.status='publicado'" : '';
+  const where = publishedOnly ? " AND p.status='publicado' AND p.arquivado_em IS NULL" : '';
   const having = publishedOnly ? ' HAVING COUNT(p.id)>0' : '';
   const {results} = await env.DB.prepare('SELECT c.*,COUNT(p.id) AS artigos FROM blog_categories c LEFT JOIN blog_posts p ON p.categoria_id=c.id' +
     where + ' GROUP BY c.id' + having + ' ORDER BY c.nome_normalizado').all();
@@ -98,10 +99,48 @@ export async function postImages(env, id) {
   return results.map(row => ({...row, url:blogImageUrl(row.object_key), thumb_url:blogImageUrl(row.thumb_key)}));
 }
 
+export async function publicArchive(env,{query='',category='',from='',to='',page=1}={}) {
+  const {results} = await env.DB.prepare('SELECT ' + publicFields + ',p.arquivado_em' + joined +
+    " WHERE p.status='publicado' AND p.arquivado_em IS NOT NULL ORDER BY p.publicado_em DESC,p.id DESC").all();
+  const options = [...new Map(results.map(row=>[row.categoria_slug,row.categoria])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR'));
+  const needle = normalize(query);
+  const matches = results.filter(row => {
+    const date = (row.publicado_em || '').slice(0,10);
+    return (!category || category===row.categoria_slug) && (!from || date>=from) && (!to || date<=to) &&
+      (!needle || normalize([row.titulo,row.resumo,row.categoria].join(' ')).includes(needle));
+  });
+  return {items:matches.slice((page-1)*6,page*6).map(display),count:matches.length,total:results.length,options};
+}
+
+function archiveOverflow(env,now) {
+  return env.DB.prepare("UPDATE blog_posts SET arquivado_em=?,arquivado_motivo='automatico' WHERE id IN ("+
+    "SELECT id FROM blog_posts WHERE status='publicado' AND arquivado_em IS NULL ORDER BY fila_em DESC,id DESC LIMIT -1 OFFSET ?) RETURNING id,titulo,slug")
+    .bind(now,BLOG_ACTIVE_LIMIT);
+}
+async function queueAction(env,id,action) {
+  const now = new Date().toISOString();
+  if (action === 'arquivar') {
+    const row = await env.DB.prepare("UPDATE blog_posts SET arquivado_em=?,arquivado_motivo='manual' WHERE id=? AND status='publicado' AND arquivado_em IS NULL AND "+
+      "(SELECT COUNT(*) FROM blog_posts WHERE status='publicado' AND arquivado_em IS NULL)>1 RETURNING *").bind(now,id).first();
+    if (!row) {
+      const current = await env.DB.prepare('SELECT status,arquivado_em FROM blog_posts WHERE id=?').bind(id).first();
+      throw new HttpError(409,current?.status==='publicado' && !current.arquivado_em ? 'Mantenha ao menos um artigo ativo.' : 'Selecione um artigo ativo.');
+    }
+    return json({...row,arquivados_automaticamente:[]});
+  }
+  if (action !== 'republicar') throw new HttpError(400,'Ação de fila inválida.');
+  const [write,overflow] = await env.DB.batch([
+    env.DB.prepare("UPDATE blog_posts SET arquivado_em=NULL,arquivado_motivo=NULL,fila_em=? WHERE id=? AND status='publicado' RETURNING *").bind(now,id),
+    archiveOverflow(env,now),
+  ]);
+  if (!write.results.length) throw new HttpError(409,'Selecione um artigo publicado.');
+  return json({...write.results[0],arquivados_automaticamente:overflow.results});
+}
+
 async function postRoute(env, method, id, body) {
   if (method === 'GET' && !id) {
     const {results} = await env.DB.prepare('SELECT p.*,c.nome AS categoria FROM blog_posts p JOIN blog_categories c ON c.id=p.categoria_id ORDER BY p.atualizado_em DESC,p.id DESC').all();
-    return json({items:results});
+    return json({items:results,active_limit:BLOG_ACTIVE_LIMIT});
   }
   const current = id ? await env.DB.prepare('SELECT * FROM blog_posts WHERE id=?').bind(id).first() : null;
   if (id && !current) throw new HttpError(404, 'Artigo não encontrado.');
@@ -111,6 +150,10 @@ async function postRoute(env, method, id, body) {
     return json({ok:true});
   }
   if (!(method === 'POST' && !id) && !(method === 'PATCH' && id)) throw new HttpError(405, 'Método não permitido.');
+  if (Object.hasOwn(body,'acao')) {
+    if (method !== 'PATCH' || !id) throw new HttpError(400,'Use PATCH para alterar a fila.');
+    return queueAction(env,id,body.acao);
+  }
   const input = {...current, ...body};
   const titulo = text(input.titulo, 90, 'Título', 10);
   const resumo = text(input.resumo ?? '', 180, 'Resumo');
@@ -141,12 +184,18 @@ async function postRoute(env, method, id, body) {
     Math.max(1, Math.ceil(usefulText.split(/\s+/).filter(Boolean).length / 200)),JSON.stringify([...new Set(related)])];
   const columns = ['slug','titulo','resumo','corpo_md','corpo_html','capa_image_id','capa_alt','categoria_id','status','destaque',
     'publicado_em','atualizado_em','seo_title','seo_description','tempo_leitura_min','imoveis_relacionados'];
+  const publishing = status === 'publicado' && current?.status !== 'publicado';
+  if (publishing || status === 'rascunho') {
+    columns.push('arquivado_em','arquivado_motivo','fila_em');
+    values.push(null,null,publishing ? now : null);
+  }
   const statement = current
     ? env.DB.prepare('UPDATE blog_posts SET ' + columns.map(column => column + '=?').join(',') + ' WHERE id=? AND atualizado_em=? RETURNING *').bind(...values,id,current.atualizado_em)
     : env.DB.prepare('INSERT INTO blog_posts(' + columns.join(',') + ') VALUES(' + columns.map(() => '?').join(',') + ') RETURNING *').bind(...values);
-  const row = await statement.first();
+  const [write,overflow] = publishing ? await env.DB.batch([statement,archiveOverflow(env,now)]) : [];
+  const row = publishing ? write.results[0] : await statement.first();
   if (!row) throw new HttpError(409, 'Artigo alterado em outra operação. Recarregue e tente novamente.');
-  return json(row, current ? 200 : 201);
+  return json({...row,arquivados_automaticamente:overflow?.results || []}, current ? 200 : 201);
 }
 
 export function respondBlog(env, resource, id, method, body, request) {

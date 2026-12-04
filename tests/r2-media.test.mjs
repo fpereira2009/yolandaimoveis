@@ -330,3 +330,55 @@ assert.equal(bucket.size,keysBefore-2);
 assert.equal(db.prepare('SELECT COUNT(*) AS n FROM blog_orphan_images').get().n,0);
 assert.equal(db.prepare('PRAGMA quick_check').get().quick_check,'ok');
 assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
+
+
+// Synthetic publication queue and archive. No real media operations are required.
+const queueInsert = db.prepare("INSERT INTO blog_posts (slug,titulo,resumo,corpo_md,corpo_html,capa_alt,categoria_id,status,destaque,publicado_em,fila_em,atualizado_em) VALUES (?,?,?,?,?,'Capa sintética',1,?,?,?,?,?) RETURNING id");
+const imageInsert = db.prepare("INSERT INTO blog_post_images (post_id,object_key,thumb_key,content_type,size_bytes,position,width,height,thumb_width,thumb_height,alt) VALUES (?,?,?,'image/webp',100,0,640,480,480,360,'Capa sintética') RETURNING id");
+const initialDate = '2026-01-01T00:00:00.000Z';
+function queueSeed(index,state) {
+  const date = state==='publicado' ? initialDate : null;
+  const {id} = queueInsert.get('fila-'+index,'Avaliação sintética '+index,'Resumo de operação sintética',published.corpo_md,published.corpo_html,state,1,date,date,initialDate);
+  const {id:cover} = imageInsert.get(id,'blog/'+id+'/test.webp','blog/'+id+'/test-thumb.webp');
+  db.prepare('UPDATE blog_posts SET capa_image_id=? WHERE id=?').run(cover,id);
+  return id;
+}
+const activeIds = Array.from({length:9},(_,i)=>queueSeed(i+1,'publicado'));
+const tenth = queueSeed(10,'rascunho');
+const overflow = await call(main,'PATCH','blog-posts/'+tenth,{status:'publicado'});
+assert.deepEqual(overflow.arquivados_automaticamente.map(item=>item.id),[activeIds[0]]);
+const firstArchived = (await call(main,'GET','blog-posts/'+activeIds[0]));
+assert.equal(firstArchived.arquivado_motivo,'automatico');
+assert.equal(firstArchived.atualizado_em,initialDate);
+assert.equal((await articlePage({env,params:{slug:firstArchived.slug}})).status,200);
+assert.match(await (await sitemap({env:production})).text(),/\/blog\/fila-1</);
+assert.ok(!(await call(main,'GET','public/blog')).items.some(item=>item.slug==='fila-1'));
+const archivedVariant = await listPage({env:production,request:new Request('https://preview.example.test/blog?arq_q=avaliacao&arq_categoria=compra&arq_de=2026-01-01&arq_ate=2026-01-01')});
+assert.equal(archivedVariant.headers.get('x-robots-tag'),'noindex, follow');
+const archivedHtml = await archivedVariant.text();
+assert.match(archivedHtml,/<link rel="canonical" href="https:\/\/yolandaimoveis\.com\.br\/blog">/);
+assert.match(archivedHtml,/<a[^>]*href="\/blog\/fila-1"[^>]*data-blog-origin="arquivo"/);
+assert.equal((await listPage({env,request:new Request('http://localhost/blog?page=2')})).status,404);
+const editedArchived = await call(main,'PATCH','blog-posts/'+activeIds[0],{resumo:'Resumo revisado'});
+assert.equal(editedArchived.arquivado_em,firstArchived.arquivado_em);
+const requeued = await call(main,'PATCH','blog-posts/'+activeIds[0],{acao:'republicar'});
+assert.equal(requeued.arquivado_em,null);
+assert.equal(requeued.publicado_em,initialDate);
+assert.equal(requeued.atualizado_em,editedArchived.atualizado_em);
+assert.deepEqual(requeued.arquivados_automaticamente.map(item=>item.id),[activeIds[1]]);
+assert.equal((await call(main,'GET','public/blog')).items[0].slug,'fila-1');
+const manual = await call(main,'PATCH','blog-posts/'+tenth,{acao:'arquivar'});
+assert.equal(manual.arquivado_motivo,'manual');
+const draftAgain = await call(main,'PATCH','blog-posts/'+tenth,{status:'rascunho'});
+assert.equal(draftAgain.arquivado_em,null);
+assert.equal((await articlePage({env,params:{slug:manual.slug}})).status,404);
+await call(main,'PATCH','blog-posts/'+tenth,{status:'publicado'});
+const allActive = db.prepare("SELECT id FROM blog_posts WHERE status='publicado' AND arquivado_em IS NULL ORDER BY id").all();
+for (const {id} of allActive.slice(0,-1)) await call(main,'PATCH','blog-posts/'+id,{acao:'arquivar'});
+const last = await call(main,'PATCH','blog-posts/'+allActive.at(-1).id,{acao:'arquivar'},409);
+assert.equal(last.error,'Mantenha ao menos um artigo ativo.');
+const archiveTwo = await (await listPage({env,request:new Request('http://localhost/blog?arq_q=avaliação&arq_page=2')})).text();
+assert.match(archiveTwo,/Página 2 de 2/);
+assert.ok((archiveTwo.match(/data-blog-origin="arquivo"/g)||[]).length<6);
+assert.equal(db.prepare('PRAGMA quick_check').get().quick_check,'ok');
+assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);

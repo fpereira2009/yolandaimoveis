@@ -255,7 +255,8 @@ async function changeBlogImage(env, postId, imageId, request) {
   const status = removing && isCover ? 'rascunho' : post.status;
   const cover = removing && isCover ? null : post.capa_image_id;
   const alt = isCover ? metadata?.alt || '' : post.capa_alt;
-  operations.push(env.DB.prepare('UPDATE blog_posts SET corpo_md=?,corpo_html=?,capa_image_id=?,capa_alt=?,status=?,atualizado_em=? WHERE id=? AND changes()=1 RETURNING id')
+  const clearQueue = status === 'rascunho' ? ',arquivado_em=NULL,arquivado_motivo=NULL,fila_em=NULL' : '';
+  operations.push(env.DB.prepare('UPDATE blog_posts SET corpo_md=?,corpo_html=?,capa_image_id=?,capa_alt=?,status=?,atualizado_em=?'+clearQueue+' WHERE id=? AND changes()=1 RETURNING id')
     .bind(markdown,html,cover,alt,status,new Date().toISOString(),postId));
   const results = await env.DB.batch(operations);
   if (!results.at(-1)?.results?.length) throw new ApiError(409,'O artigo mudou. Reabra o editor e tente novamente.');

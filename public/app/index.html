@@ -375,7 +375,7 @@
 <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs" aria-live="polite"><p class="bg-moss-soft text-moss rounded-xl p-3">O site só exibe a seção Blog quando há artigos publicados. Hoje: <strong data-blog-total>—</strong>.</p><p class="bg-sand-warm text-moss rounded-xl p-3">O site só exibe depoimentos quando há 3 ou mais autorizados. Hoje: <strong data-blog-testimonials>—</strong>.</p></div>
 <div id="blog-articles-panel" class="space-y-4">
 <section class="bg-white rounded-2xl border border-sand-border p-4 shadow-card space-y-4">
-<h3 class="font-heading font-bold text-moss text-sm sm:text-base">Lista de Artigos</h3><label>Status <select title="Filtrar pelo status" id="blog-status" class="min-h-[44px] rounded-xl bg-sand border border-sand-border px-3"><option value="">Todos</option><option value="rascunho">Rascunhos</option><option value="publicado">Publicados</option></select></label>
+<h3 class="font-heading font-bold text-moss text-sm sm:text-base">Lista de Artigos</h3><label>Status <select title="Filtrar pelo status" id="blog-status" class="min-h-[44px] rounded-xl bg-sand border border-sand-border px-3"><option value="">Todos</option><option value="rascunho">Rascunhos</option><option value="publicado">Ativos</option><option value="arquivado">Arquivados</option></select></label>
 <table class="crm-blog-table"><thead><tr><th scope="col">Título / Slug</th><th scope="col">Categoria</th><th scope="col">Status</th><th scope="col">Data / Leitura</th><th scope="col">Ações</th></tr></thead><tbody data-blog-post-list></tbody></table><p data-blog-empty hidden>Nenhum artigo encontrado.</p></section>
 <section id="blog-editor" hidden class="bg-white rounded-2xl border border-sand-border p-4 shadow-card" aria-labelledby="blog-editor-title">
 <header class="flex justify-between items-center gap-2 mb-4"><h2 id="blog-editor-title" data-blog-editor-title class="font-heading text-sm sm:text-base font-bold text-moss">Novo artigo</h2><div class="flex gap-2"><button type="button" data-blog-edit aria-pressed="false" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white" title="Editar">Editar</button><button type="button" data-blog-dialog-close aria-label="Fechar" title="Fechar" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white"><i data-lucide="x" aria-hidden="true" class="w-4 h-4"></i></button></div></header>
@@ -806,6 +806,6 @@
 <ul class="mt-4 space-y-2 break-words" data-blog-library aria-label="Fotos do artigo"></ul>
 <footer class="mt-4"><button type="button" data-blog-dialog-close title="Concluir" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white">Concluir</button></footer>
 </dialog>
-<script type="module" src="/js/crm-blog.js?v=4.13.12"></script>
+<script type="module" src="/js/crm-blog.js?v=4.13.14"></script>
 </body>
 </html>
