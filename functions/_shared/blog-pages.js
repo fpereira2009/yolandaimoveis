@@ -50,7 +50,7 @@ function unavailable(env, status = 404) {
   return page(env,{status,title,description:title,path:'/blog',content:'<h1 class="font-heading text-vitrine-hero font-extrabold text-moss leading-[1.15] tracking-tight">' + title +
     '</h1><a class="' + linkClass + ' text-moss underline" href="/blog">Ver artigos</a><a class="' + linkClass + ' text-moss underline" href="/">Voltar à vitrine</a>'});
 }
-const grid = (items,compact=false) => '<ul class="grid grid-cols-1 md:grid-cols-2 ' + (compact ? 'gap-5' : 'lg:grid-cols-3 gap-6') + '">' + items.map((item,index) => blogCard(item,index,'blog',compact ? 'h3' : 'h2')).join('') + '</ul>';
+const grid = (items,compact=false) => '<ul class="grid grid-cols-1 md:grid-cols-2 ' + (compact ? 'gap-5' : 'lg:grid-cols-3 gap-6') + '">' + items.map((item,index) => blogCard(item,index,'blog',{heading:compact ? 'h3' : 'h2',showCover:!compact})).join('') + '</ul>';
 
 export async function listPage({request,env}) {
   const params = new URL(request.url).searchParams;

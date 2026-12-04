@@ -420,6 +420,9 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,width+'px '+path);
       if (path.startsWith('/?')) {
         homeFilter = await filterStyle('[data-fin=Comprar]');
+        await until(() => evaluate("!!document.querySelector('#blog-track [data-blog-cover] img')"));
+        await evaluate("document.querySelector('#blog-track [data-blog-cover] img').loading = 'eager'");
+        await until(() => evaluate("document.querySelector('#blog-track [data-blog-cover] img').naturalWidth > 0"));
         const footer = await evaluate("document.querySelector('footer').textContent");
         assert.match(footer,/Regiões de Atuação\s+Atendimento em Resende, Itatiaia \(incluindo Penedo\), Quatis e Porto Real\./);
         assert.ok(await evaluate(`(() => {
@@ -736,7 +739,8 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           const contact = await evaluate("(() => {const a=document.querySelector('[data-property-contact]'); const css=getComputedStyle(a);return [css.color,css.backgroundColor,a.offsetHeight,a.offsetWidth]})()");
           assert.deepEqual(contact.slice(0,2),['rgb(255, 255, 255)','rgb(44, 74, 62)']);
           assert.ok(contact.slice(2).every(n=>n>=44));
-          assert.ok(await evaluate("!!document.querySelector('[data-blog-article] ~ section [data-blog-cover] img') && document.body.textContent.includes('Compartilhar este artigo:')"));
+          assert.ok(await evaluate("(() => { const cards=[...document.querySelectorAll('[data-blog-article] ~ section a[data-blog-card]')]; return cards.length>0 && cards.every(card=>card.children.length===1 && !card.querySelector('[data-blog-cover], img') && card.querySelector('h3') && card.querySelector('time') && card.textContent.includes('Ler artigo →')); })()"));
+          assert.ok(await evaluate("document.body.textContent.includes('Compartilhar este artigo:')"));
           await evaluate("document.querySelector('[data-related-properties] a[data-property-modal-code]').click()");
           assert.equal(await evaluate("document.getElementById('property-gallery-counter').textContent"),'1 / 2');
           await until(() => evaluate("document.querySelector('#property-gallery-swipe img').naturalWidth > 0"));

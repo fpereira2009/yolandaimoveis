@@ -5,6 +5,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+- Exibe somente o conteúdo textual dos cartões de Leia também na página do artigo, preservando as capas na vitrine e na listagem do blog.
+
 ## [4.13.7] - 2026-12-03
 
 - Alinha filtros e coluna de leitura do blog público à vitrine. Reutiliza o cartão editorial em Leia também e habilita os cartões e o modal completo da vitrine nos imóveis relacionados.
