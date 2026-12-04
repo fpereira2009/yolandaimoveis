@@ -52,11 +52,11 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       const articleCount = Number(url.searchParams.get('articles') ?? 4);
       const blog = Array.from({length:articleCount},(_,i) => ({
         slug:'guia-sintetico-'+(i+1), titulo:'Artigo sintético de compra', resumo:'Resumo sintético',
-        capa_alt:'Paisagem sintética', publicado_em:'2026-12-01T10:00:00Z', atualizado_em:'2026-12-01T10:00:00Z',
+        capa_alt:'Paisagem sintética', capa_legenda:'Legenda sintética da capa', publicado_em:'2026-12-01T10:00:00Z', atualizado_em:'2026-12-01T10:00:00Z',
         tempo_leitura_min:2, destaque:i===0?1:0, categoria:'Compra', categoria_slug:'compra',
         object_key:'blog/1/12345678-1234-4234-a234-1234567890ab.webp',
         thumb_key:'blog/1/12345678-1234-4234-a234-1234567890ab-thumb.webp',
-        corpo_html:'<h2>Compra planejada</h2><p>Texto sintético para leitura.</p>',
+        corpo_html:'<h2>Compra planejada</h2><p>Texto sintético para leitura.</p><h3>Próximos passos</h3><ul><li>Etapa sintética</li></ul><blockquote>Citação sintética</blockquote><figure><img src="/img/resende-hero-480.webp" alt="Paisagem sintética"><figcaption>Legenda interna</figcaption></figure>',
         imoveis_relacionados:'["YTI-0001","YTI-0002"]',
       }));
       const DB = {prepare(sql) {
@@ -752,8 +752,10 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         }
         if (path.startsWith('/blog/')) {
           assert.equal(await evaluate("document.querySelector('article nav [aria-current=page]').textContent"),'Compra');
-          assert.equal(await evaluate("getComputedStyle(document.querySelector('article figure')).aspectRatio"),'16 / 9');
-          assert.equal(await evaluate("getComputedStyle(document.querySelector('.prose-yolanda')).fontSize"),'16px');
+          assert.equal(await evaluate("getComputedStyle(document.querySelector('.blog-article-cover > div')).aspectRatio"),'16 / 9');
+          const type = await evaluate("(() => {const css=el=>getComputedStyle(el);return {body:[...document.querySelectorAll('.blog-prose :is(p,li,blockquote,h2,h3)')].map(el=>css(el).fontSize),captions:[...document.querySelectorAll('[data-blog-article] figcaption')].map(el=>[css(el).textAlign,css(el).fontStyle,css(el).fontSize,css(el).marginTop])}})()");
+          assert.deepEqual(type.body,['18px','15px','16px','15px','15px']);
+          assert.deepEqual(type.captions,Array.from({length:2},()=>['center','italic','12px','8px']));
           assert.ok(await evaluate("document.querySelector('[data-blog-share=whatsapp]').offsetHeight >= 44 && !!document.querySelector('[data-blog-share=copy_link] svg')"));
           assert.equal(await evaluate("document.querySelector('[data-blog-cta]').textContent"),'Conversar sobre este tema');
           assert.ok(await evaluate("!!document.querySelector('main a[href^=\\\"/imoveis/\\\"]')"));
@@ -931,12 +933,12 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       const list = await publicScale(exp+'/blog',typography.list,true);
       const article = await publicScale(exp+articlePath,typography.article,true);
       const sampleHeading = await publicScale(origin+'/blog/guia-sintetico-1',['.prose-yolanda h2']);
-      assert.deepEqual(sampleHeading[0],[20,'Plus Jakarta Sans']);
+      assert.deepEqual(sampleHeading[0],[18,'Plus Jakarta Sans']);
       assert.deepEqual(list[0],home[0]);
       assert.deepEqual(article[0],property[0]);
       assert.deepEqual(list[3],[16,'Inter']);
       assert.deepEqual(list[4],[12,'Inter']);
-      assert.deepEqual(article[3],[16,'Inter']);
+      assert.deepEqual(article[3],[15,'Inter']);
       assert.deepEqual(article[5],home[5]);
       t.diagnostic('Tipografia pública '+width+'px '+JSON.stringify({home,property,listBefore,list,articleBefore,article,sampleHeading}));
     }

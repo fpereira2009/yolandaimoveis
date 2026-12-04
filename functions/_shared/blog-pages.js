@@ -36,7 +36,7 @@ async function page(env,{title,description,path,content,cover='',schema=[],artic
     (preview ? '<meta name="robots" content="noindex,nofollow">' : '') +
     schema.map(value => '<script type="application/ld+json">' + jsonLd(value) + '</script>').join('') +
     '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">' +
-    '<link rel="stylesheet" href="/css/tokens.css?v=4.13.5"><link rel="stylesheet" href="/css/tailwind.min.css"><link rel="stylesheet" href="/css/property-features.css?v=4.13.3"><link rel="stylesheet" href="/css/editorial.css?v=4.13.7&amp;rev=2"><link rel="stylesheet" href="/css/consent.css?v=4.13.0">' +
+    '<link rel="stylesheet" href="/css/tokens.css?v=4.13.5"><link rel="stylesheet" href="/css/tailwind.min.css"><link rel="stylesheet" href="/css/property-features.css?v=4.13.3"><link rel="stylesheet" href="/css/editorial.css?v=4.13.7&amp;rev=3"><link rel="stylesheet" href="/css/consent.css?v=4.13.0">' +
     '<script src="/js/consent.js?v=4.13.0" defer></script><script src="/js/analytics.js?v=4.13.0" defer></script><script type="module" src="/js/blog-client.js?v=4.13.7"></script>' +
     '<script src="/js/lucide-vitrine-472.js?v=4.7.2&amp;rev=2" defer></script>' +
     '</head><body class="bg-sand text-charcoal font-sans text-base leading-relaxed public-blog">' + header +
@@ -110,8 +110,9 @@ export async function articlePage({env,params}) {
       category + '</p><h1 class="font-heading font-extrabold text-moss text-2xl sm:text-3xl leading-tight break-words">' + esc(article.titulo) +
       '</h1><p class="text-sm">Iêda Holanda • CRECI-RJ 112406 • <time datetime="' + esc(article.publicado_em) + '">' + dateLabel(article.publicado_em) +
       '</time> • ' + article.tempo_leitura_min + ' min de leitura</p></header>' +
-      '<figure class="rounded-3xl overflow-hidden border border-sand-border bg-white shadow-soft aspect-[16/9] max-h-[440px]">' +
-      '<img fetchpriority="high" class="w-full h-full object-cover" src="' + esc(article.capa_url) + '" alt="' + esc(article.capa_alt) + '"></figure>' +
+      '<figure class="blog-article-cover"><div class="rounded-3xl overflow-hidden border border-sand-border bg-white shadow-soft aspect-[16/9] max-h-[440px]">' +
+      '<img fetchpriority="high" class="w-full h-full object-cover" src="' + esc(article.capa_url) + '" alt="' + esc(article.capa_alt) + '"></div>' +
+      (article.capa_legenda ? '<figcaption class="mt-2 text-xs italic text-center">' + esc(article.capa_legenda) + '</figcaption>' : '') + '</figure>' +
       '<div class="blog-prose prose-yolanda">' + article.corpo_html + '</div>' +
       '<div class="space-y-6 pt-4 border-t border-sand-border"><p class="text-sm text-moss"><strong class="font-heading">Iêda Holanda</strong> • Corretora de Imóveis • CRECI-RJ 112406</p><div class="flex flex-wrap items-center gap-2"><p>Compartilhar este artigo:</p>' +
       '<a class="' + linkClass + ' bg-white text-moss gap-2" data-blog-share="whatsapp" href="' + esc(contact(canonical)) + '" target="_blank" rel="noopener noreferrer">' +

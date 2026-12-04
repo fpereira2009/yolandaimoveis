@@ -34,7 +34,7 @@ export async function publicArticles(env, {limit = 9, offset = 0, category = '',
 export async function publicArticle(env, slug) {
   if (!validSlug(slug)) return null;
   const row = await env.DB.prepare('SELECT ' + publicFields +
-    ',p.corpo_html,p.seo_title,p.seo_description,p.imoveis_relacionados' + joined +
+    ',p.corpo_html,p.seo_title,p.seo_description,p.imoveis_relacionados,i.legenda AS capa_legenda' + joined +
     " WHERE p.status='publicado' AND p.slug=?").bind(slug).first();
   return row ? display(row) : null;
 }

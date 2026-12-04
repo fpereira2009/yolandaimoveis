@@ -127,3 +127,8 @@
 
 .blog-category-filters .fin-pill {display:inline-flex;flex:none;align-items:center;justify-content:center;white-space:nowrap}
 .blog-back-link, .blog-back-link:hover, .blog-back-link:focus, .blog-back-link:active {text-decoration:none}
+
+[data-blog-article] .blog-prose {font-size:var(--text-vitrine-body);line-height:1.65}
+[data-blog-article] .blog-prose h2 {font-size:calc((var(--text-vitrine-article) + var(--text-vitrine-description-h2)) / 2)}
+[data-blog-article] .blog-prose figure img {margin-inline:auto}
+[data-blog-article] .blog-prose figcaption {margin-block-start:.5rem;font-size:var(--text-vitrine-meta);line-height:1.5;font-style:italic;text-align:center}
