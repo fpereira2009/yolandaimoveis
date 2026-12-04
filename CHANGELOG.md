@@ -5,6 +5,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.17] - 2026-12-04
+
+- A leitura de artigos usa o botão Terracota do contato da vitrine e o padrão de «Quero começar» nos controles de compartilhamento.
+
 ## [4.13.16] - 2026-12-04
 
 - O editor do Blog inicia fechado e volta à lista após salvar ou publicar com sucesso. Erros preservam o formulário e o rascunho criado para carregar imagens mantém o editor aberto.

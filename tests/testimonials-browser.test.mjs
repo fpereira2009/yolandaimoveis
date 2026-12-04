@@ -473,12 +473,18 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       await command('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
       await evaluate("window.scrollTo({top:0,behavior:'instant'})");
     };
-    let homeFilter, homeSelected, homeHovered;
+    const articleButtonStyle = selector => evaluate('(() => {const el=document.querySelector('+JSON.stringify(selector)+'); const css=getComputedStyle(el); return [el.offsetHeight,...["borderRadius","padding","fontSize","fontWeight","fontFamily","lineHeight","backgroundColor","color","boxShadow","borderWidth","columnGap"].map(key=>css[key])]})()');
+    let homeFilter, homeSelected, homeHovered, homeShareStyle, homeContactStyle, homeContactHover;
     for (const path of ['/?count=4&articles=4&properties=1','/blog','/blog/arquivo','/blog/guia-sintetico-1','/app/']) {
       await command('Page.navigate',{url:origin+path});
       await until(() => evaluate('document.readyState === "complete" && location.pathname + location.search === ' + JSON.stringify(path)));
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,width+'px '+path);
       if (path.startsWith('/?')) {
+        homeShareStyle = await articleButtonStyle('#como-funciona [data-contact-origin]');
+        homeContactStyle = await articleButtonStyle('#sobre [data-contact-origin=broker]');
+        await hover('#sobre [data-contact-origin=broker]');
+        homeContactHover = await articleButtonStyle('#sobre [data-contact-origin=broker]');
+        await clearHover();
         homeFilter = await filterStyle('[data-fin=Comprar]');
         homeSelected = await filterStyle('[data-fin=Todos]');
         await hover('[data-fin=Comprar]');
@@ -983,6 +989,24 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           assert.equal(await evaluate("document.querySelector('[data-blog-cta]').textContent"),'Conversar sobre este tema');
           assert.ok(await evaluate("!!document.querySelector('main a[href^=\\\"/imoveis/\\\"]')"));
           assert.ok(await evaluate("[...document.querySelectorAll('section h2')].some(el=>el.textContent==='Leia também')"));
+          const ctaSelector = '[data-blog-cta]';
+          const ctaStyle = await articleButtonStyle(ctaSelector);
+          assert.deepEqual(ctaStyle.slice(1),homeContactStyle.slice(1));
+          await hover(ctaSelector);
+          const ctaHover = await articleButtonStyle(ctaSelector);
+          assert.deepEqual(ctaHover.slice(1),homeContactHover.slice(1));
+          await clearHover();
+          const shares = await Promise.all(['whatsapp','copy_link'].map(channel => articleButtonStyle('[data-blog-share='+channel+']')));
+          for (const style of shares) {
+            assert.deepEqual(style.slice(0,-1),homeShareStyle.slice(0,-1));
+            assert.equal(style.at(-1),'8px');
+          }
+          const targets = await evaluate("(() => { const share=[...document.querySelectorAll('[data-blog-share]')];const rects=share.map(el=>el.getBoundingClientRect());const [a,b]=rects;const gap=Math.max(b.left-a.right,b.top-a.bottom);return {gap,widths:[...rects,document.querySelector('[data-blog-cta]').getBoundingClientRect()].map(rect=>rect.width)} })()");
+          assert.ok(targets.gap >= 8 && targets.widths.every(n => n >= 44));
+          const luminance = color => color.match(/\d+/g).map(Number).map(value => value/255).map(value => value<=0.04045 ? value/12.92 : ((value+0.055)/1.055)**2.4).reduce((sum,value,index)=>sum+value*[0.2126,0.7152,0.0722][index],0);
+          const contrast = style => (luminance(style[8])+0.05)/(luminance(style[7])+0.05);
+          assert.ok([ctaStyle,ctaHover,...shares].every(style => style[0]>=44 && contrast(style)>=4.5));
+          t.diagnostic(width + 'px botões artigo: ' + JSON.stringify({shares:shares[0],cta:ctaStyle,alturaReferencia:homeContactStyle[0],contraste:[contrast(ctaStyle),contrast(ctaHover),contrast(shares[0])],folga:targets.gap}));
           const aligned = await evaluate("[...document.querySelector('[data-blog-article]').children].slice(0,4).map(el=>{const {left,width}=el.getBoundingClientRect();return [left,width]})");
           assert.ok(aligned.every(box=>box[0]===aligned[0][0] && box[1]===aligned[0][1]));
           const contact = await evaluate("(() => {const a=document.querySelector('[data-property-contact]'); const css=getComputedStyle(a);return [css.color,css.backgroundColor,a.offsetHeight,a.offsetWidth]})()");

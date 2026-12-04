@@ -84,7 +84,6 @@
 .prose-yolanda blockquote {border-left:4px solid var(--color-terracotta);background:var(--color-white);border-radius:0 var(--radius-card) var(--radius-card) 0;color:var(--color-moss)}
 
 .public-blog main .bg-terracotta-soft,.public-blog main .hover\:bg-terracotta-soft:hover {background:var(--color-terracotta-soft)}
-.public-blog main [data-blog-cta]:hover {background:var(--color-terracotta-hover)}
 .public-blog #public-header > div > a,
 .public-blog :is(.blog-breadcrumb,#public-header nav,#mobile-menu,footer nav) a,
 .public-blog :is(#public-header button,#public-header [data-contact-origin],footer [data-contact-origin]) {
