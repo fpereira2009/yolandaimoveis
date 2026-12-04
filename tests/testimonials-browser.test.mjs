@@ -249,6 +249,33 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   const viewport = (width, mobile = false) => command('Emulation.setDeviceMetricsOverride', {
     width, height: 850, deviceScaleFactor: 1, mobile,
   });
+  if (process.env.YTI_CHECK_EXP_ARTICLE === '1') {
+    const response = await fetch(exp+'/api/artigos?limit=1');
+    assert.equal(response.status,200);
+    const {items:[article]} = await response.json();
+    const articlePath = '/blog/' + encodeURIComponent(article.slug);
+    for (const width of [360,390,1280]) {
+      await viewport(width);
+      await command('Page.navigate',{url:exp+'/'});
+      await until(() => evaluate("location.pathname==='/' && document.readyState==='complete'"));
+      const startHeight = await evaluate("document.querySelector('#como-funciona [data-contact-origin]').offsetHeight");
+      await command('Page.navigate',{url:exp+articlePath});
+      await until(() => evaluate('location.pathname==='+JSON.stringify(articlePath)+" && document.readyState==='complete'"));
+      const result = await evaluate('('+function readArticleIcons() {
+        const icons = [...document.querySelectorAll('[data-blog-share=whatsapp] > svg, [data-blog-cta] > svg')];
+        return {icons:icons.map(svg => ({
+          fill:getComputedStyle(svg.querySelector('circle')).fill,
+          paths:[...svg.querySelectorAll('path')].map(path => [getComputedStyle(path).stroke,getComputedStyle(path).fill]),
+          size:[svg.clientWidth,svg.clientHeight],
+        })), sharing:[...document.querySelectorAll('[data-blog-share]')].map(button=>button.offsetHeight),
+        overflow:document.documentElement.scrollWidth > innerWidth};
+      }.toString()+')()');
+      assert.deepEqual(result.icons,Array.from({length:2},()=>({fill:'rgb(37, 211, 102)',paths:[['rgb(255, 255, 255)','none'],['rgb(255, 255, 255)','none']],size:[20,20]})));
+      assert.deepEqual(result.sharing,[startHeight,startHeight]);
+      assert.equal(result.overflow,false);
+      t.diagnostic(width+'px localhost: ícones 20 × 20, verde e traço branco, compartilhamento '+startHeight+'px, sem overflow');
+    }
+  }
   if (process.env.YTI_CHECK_EXP_CRM === '1') {
     const base = exp;
     const [privateList, publicList] = await Promise.all([fetch(base+'/api/blog'),fetch(base+'/api/public/blog')]);
@@ -918,9 +945,11 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           await until(closed);
           const reopen = async () => {
             const edit = "[...document.querySelectorAll('[data-blog-post-list] tr')].find(row => row.textContent.includes('Ciclo sintético do editor'))?.querySelector('button[title=Editar]')";
-            await until(() => evaluate('Boolean(' + edit + ')'));
-            await evaluate(edit + '.click()');
-            await until(async () => !(await closed()));
+            await until(async () => {
+              if (!(await closed())) return true;
+              await evaluate(edit + '?.click()');
+              return false;
+            });
           };
           await reopen();
           await evaluate("document.querySelector('#blog-editor button[value=save]').click()");

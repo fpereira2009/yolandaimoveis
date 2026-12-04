@@ -9,6 +9,12 @@ import {origin} from './property-url.js';
 const contact = message => 'https://wa.me/5524999040775?text=' + encodeURIComponent(message);
 const articleShareClass = 'property-detail-control gap-2 px-5 py-2.5 rounded-xl bg-moss hover:bg-moss-light text-white font-heading font-bold text-xs';
 const articleContactClass = 'inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl bg-terracotta hover:bg-terracotta-hover text-white font-heading font-bold text-sm sm:text-base shadow-md transition-all';
+const articleWhatsAppIcon = '<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+  '<circle cx="12" cy="12" r="12" fill="var(--color-whatsapp)"/>' +
+  '<g transform="translate(4 4) scale(.67)" fill="none" stroke="var(--color-white)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M7.4 20.1 2 22l1.8-5.2A9.5 9.5 0 1 1 7.4 20.1Z"/>' +
+  '<path d="m8.5 7-1.2 1.2c-.8.8.2 3.5 2.5 5.8s5 3.3 5.8 2.5l1.2-1.2-2.5-2.1-1.2 1.2c-1.6-.8-2.7-1.9-3.5-3.5l1.2-1.2Z"/>' +
+  '</g></svg>';
 const linkClass = 'property-detail-control inline-flex min-w-[44px] min-h-[44px] items-center justify-center text-center px-4 py-2.5 rounded-xl font-heading text-sm font-bold leading-tight';
 const cache = 'public, max-age=0, must-revalidate';
 async function page(env,{title,description,path,content,cover='',schema=[],article=false,status=200,related=[],archiveVariant=false}) {
@@ -186,7 +192,7 @@ export async function articlePage({env,params}) {
       '<div class="blog-prose prose-yolanda">' + article.corpo_html + '</div>' +
       '<div class="space-y-6 pt-4 border-t border-sand-border"><p class="text-sm text-moss"><strong class="font-heading">Iêda Holanda</strong> • Corretora de Imóveis • CRECI-RJ 112406</p><div class="flex flex-wrap items-center gap-2"><p>Compartilhar este artigo:</p>' +
       '<a class="' + articleShareClass + '" data-blog-share="whatsapp" href="' + esc(contact(canonical)) + '" target="_blank" rel="noopener noreferrer">' +
-      '<span class="inline-flex w-5 h-5 shrink-0 items-center justify-center rounded-full bg-white text-moss-light"><i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i></span>Enviar no WhatsApp</a>' +
+      articleWhatsAppIcon + 'Enviar no WhatsApp</a>' +
       '<button type="button" class="' + articleShareClass + '" data-blog-share="copy_link" data-url="' + esc(canonical) + '">' +
       '<i data-lucide="link" class="w-4 h-4" aria-hidden="true"></i>Copiar link</button></div><p role="status" data-blog-status></p>' +
       '<section class="bg-moss text-sand rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 shadow-soft">' +
@@ -194,7 +200,7 @@ export async function articlePage({env,params}) {
       '<h2 class="font-heading text-vitrine-h2 font-extrabold">Ficou com alguma dúvida sobre este assunto?</h2>' +
       '<p>Converse diretamente comigo pelo WhatsApp para avaliar o seu momento.</p></div>' +
       '<a class="' + articleContactClass + ' text-center sm:shrink-0" data-contact-origin="blog" data-blog-cta href="' + esc(cta) +
-      '" target="_blank" rel="noopener noreferrer"><i data-lucide="message-circle" class="w-5 h-5 shrink-0" aria-hidden="true"></i><span>Conversar sobre este tema</span></a></section></div></article>' +
+      '" target="_blank" rel="noopener noreferrer">' + articleWhatsAppIcon + '<span>Conversar sobre este tema</span></a></section></div></article>' +
       (relatedLinks ? '<section class="space-y-3"><p class="font-heading text-xs font-bold tracking-widest text-terracotta">OPORTUNIDADES NA CARTEIRA</p>' +
       '<h2 class="font-heading text-vitrine-h2 font-extrabold text-moss">Imóveis relacionados a este artigo</h2><ul data-related-properties class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">' + relatedLinks + '</ul></section>' : '') +
       (recent.length ? '<section class="space-y-4"><h2 class="font-heading text-vitrine-h2 font-extrabold text-moss">Leia também</h2>' + grid(recent,true) + '</section>' : '');

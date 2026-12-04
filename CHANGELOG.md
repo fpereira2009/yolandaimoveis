@@ -8,6 +8,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 ## [4.13.17] - 2026-12-04
 
 - A leitura de artigos usa o botão Terracota do contato da vitrine e o padrão de «Quero começar» nos controles de compartilhamento.
+- Os dois botões de WhatsApp do artigo exibem o ícone verde com balão e telefone em traço branco.
 
 ## [4.13.16] - 2026-12-04
 
