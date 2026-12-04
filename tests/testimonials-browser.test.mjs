@@ -412,14 +412,29 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   await command('Emulation.setTouchEmulationEnabled', {enabled:false});
   for (const width of [360,390,430,768,1280]) {
     await viewport(width);
-    const filterStyle = selector => evaluate('(() => {const el=document.querySelector('+JSON.stringify(selector)+'); const css=getComputedStyle(el); return [el.offsetHeight,...["borderRadius","padding","borderWidth","fontSize","fontWeight"].map(key=>css[key])]})()');
-    let homeFilter;
+    const filterStyle = selector => evaluate('(() => {const el=document.querySelector('+JSON.stringify(selector)+'); const css=getComputedStyle(el); return [el.offsetHeight,...["borderRadius","padding","borderWidth","fontSize","fontWeight","fontFamily","lineHeight","backgroundColor","color","borderStyle","transitionProperty","transitionDuration"].map(key=>css[key])]})()');
+    const hover = async selector => {
+      const {x,y} = await evaluate("(() => {const el=document.querySelector("+JSON.stringify(selector)+");el.scrollIntoView({block:'center',behavior:'instant'});const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()");
+      await command('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+      await until(() => evaluate("document.querySelector("+JSON.stringify(selector)+").matches(':hover')"));
+      await delay(200);
+    };
+    const clearHover = async () => {
+      await command('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
+      await evaluate("window.scrollTo({top:0,behavior:'instant'})");
+    };
+    let homeFilter, homeSelected, homeHovered;
     for (const path of ['/?count=4&articles=4&properties=1','/blog','/blog/guia-sintetico-1','/app/']) {
       await command('Page.navigate',{url:origin+path});
       await until(() => evaluate('document.readyState === "complete" && location.pathname + location.search === ' + JSON.stringify(path)));
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,width+'px '+path);
       if (path.startsWith('/?')) {
         homeFilter = await filterStyle('[data-fin=Comprar]');
+        homeSelected = await filterStyle('[data-fin=Todos]');
+        await hover('[data-fin=Comprar]');
+        homeHovered = await filterStyle('[data-fin=Comprar]');
+        assert.notEqual(homeHovered[8],homeFilter[8]);
+        await clearHover();
         await until(() => evaluate("!!document.querySelector('#blog-track [data-blog-cover] img')"));
         await evaluate("document.querySelector('#blog-track [data-blog-cover] img').loading = 'eager'");
         await until(() => evaluate("document.querySelector('#blog-track [data-blog-cover] img').naturalWidth > 0"));
@@ -718,7 +733,16 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           assert.equal(await evaluate("document.querySelector('header [data-contact-origin=header]').classList.contains('bg-terracotta') && !!document.querySelector('footer .footer-service-area')"),true);
         }
         if (path === '/blog') {
-          assert.deepEqual(await filterStyle('main nav[aria-label="Filtrar por categoria"] a:last-child'),homeFilter);
+          const category = '.blog-category-filters a:last-child';
+          assert.deepEqual(await filterStyle(category),homeFilter);
+          assert.deepEqual(await filterStyle('.blog-category-filters [aria-current=page]'),homeSelected);
+          await hover(category);
+          assert.deepEqual(await filterStyle(category),homeHovered);
+          await clearHover();
+          assert.equal(await evaluate("getComputedStyle(document.querySelector('.blog-back-link')).textDecorationLine"),'none');
+          await hover('.blog-back-link');
+          assert.equal(await evaluate("getComputedStyle(document.querySelector('.blog-back-link')).textDecorationLine"),'none');
+          await clearHover();
           assert.ok(await evaluate("new Set([...document.querySelectorAll('main nav a.fin-pill')].map(a=>a.offsetTop)).size === 1"));
           t.diagnostic(width+'px filtro '+JSON.stringify(homeFilter));
           assert.match(await evaluate("document.querySelector('main h1').textContent"), /Artigos e orientações imobiliárias/);

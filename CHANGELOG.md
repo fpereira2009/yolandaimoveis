@@ -5,6 +5,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+- Padroniza os filtros de categoria do blog com os estados dos filtros de imóveis e remove o sublinhado do link de retorno da listagem.
+
 - Exibe somente o conteúdo textual dos cartões de Leia também na página do artigo, preservando as capas na vitrine e na listagem do blog.
 
 ## [4.13.7] - 2026-12-03

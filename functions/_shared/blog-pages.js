@@ -36,7 +36,7 @@ async function page(env,{title,description,path,content,cover='',schema=[],artic
     (preview ? '<meta name="robots" content="noindex,nofollow">' : '') +
     schema.map(value => '<script type="application/ld+json">' + jsonLd(value) + '</script>').join('') +
     '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">' +
-    '<link rel="stylesheet" href="/css/tokens.css?v=4.13.5"><link rel="stylesheet" href="/css/tailwind.min.css"><link rel="stylesheet" href="/css/property-features.css?v=4.13.3"><link rel="stylesheet" href="/css/editorial.css?v=4.13.7"><link rel="stylesheet" href="/css/consent.css?v=4.13.0">' +
+    '<link rel="stylesheet" href="/css/tokens.css?v=4.13.5"><link rel="stylesheet" href="/css/tailwind.min.css"><link rel="stylesheet" href="/css/property-features.css?v=4.13.3"><link rel="stylesheet" href="/css/editorial.css?v=4.13.7&amp;rev=2"><link rel="stylesheet" href="/css/consent.css?v=4.13.0">' +
     '<script src="/js/consent.js?v=4.13.0" defer></script><script src="/js/analytics.js?v=4.13.0" defer></script><script type="module" src="/js/blog-client.js?v=4.13.7"></script>' +
     '<script src="/js/lucide-vitrine-472.js?v=4.7.2&amp;rev=2" defer></script>' +
     '</head><body class="bg-sand text-charcoal font-sans text-base leading-relaxed public-blog">' + header +
@@ -69,14 +69,14 @@ export async function listPage({request,env}) {
     const navLink = (value,text) => '<a class="' + linkClass + ' bg-white border border-sand-border" href="' + esc(pageUrl(value)) + '">' + text + '</a>';
     const pagination = pageCount > 1 ? '<nav aria-label="Paginação" class="flex flex-wrap gap-2">' +
       (number > 1 ? navLink(number-1,'Anterior') : '') + (number < pageCount ? navLink(number+1,'Próxima') : '') + '</nav>' : '';
-    const pill = (href,text,active) => '<a class="fin-pill inline-flex shrink-0 items-center justify-center whitespace-nowrap min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-heading font-semibold transition-all ' +
-      (active ? 'bg-moss text-white' : 'bg-sand text-moss hover:bg-moss-soft') +
+    const pill = (href,text,active) => '<a class="fin-pill min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-heading ' +
+      (active ? 'font-bold bg-moss text-white' : 'font-semibold bg-sand text-moss hover:bg-moss-soft') + ' transition-all' +
       '" href="' + esc(href) + '"' + (active ? ' aria-current="page"' : '') + '>' + esc(text) + '</a>';
-    const filters = categories.length ? '<nav aria-label="Filtrar por categoria" class="flex gap-2 max-w-full overflow-x-auto scroll-smooth p-1">' +
+    const filters = categories.length ? '<nav aria-label="Filtrar por categoria" class="blog-category-filters flex gap-2 max-w-full overflow-x-auto scroll-smooth p-1">' +
       pill('/blog','Todas',!category) + categories.map(item => pill('/blog?categoria=' + item.slug,item.nome,category === item.slug)).join('') + '</nav>' : '';
     return page(env,{title:'Blog | Yolanda Imóveis',description:'Artigos da Iêda Holanda, corretora independente em Resende e região.',path:pageUrl(number),
       content:'<header class="border-b border-sand-border pb-6 space-y-4">' +
-      '<div><a href="/" class="inline-flex min-h-[44px] min-w-[44px] items-center font-heading text-sm font-bold text-moss underline">← Voltar para a página inicial</a>' +
+      '<div><a href="/" class="inline-flex min-h-[44px] min-w-[44px] items-center font-heading text-sm font-bold text-moss blog-back-link">← Voltar para a página inicial</a>' +
       '<p class="text-xs font-bold uppercase tracking-widest text-terracotta">BLOG YOLANDA</p>' +
       '<h1 class="font-heading font-extrabold text-moss text-vitrine-hero leading-[1.15] tracking-tight mt-1">Artigos e orientações imobiliárias</h1>' +
       '<p class="mt-2 text-charcoal/80 text-base sm:text-lg leading-relaxed max-w-2xl">Conteúdo prático sobre compra, venda, locação, documentação e mercado local em Resende, Itatiaia (incluindo Penedo), Quatis e Porto Real.</p></div>' +

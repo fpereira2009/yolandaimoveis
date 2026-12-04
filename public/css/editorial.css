@@ -124,3 +124,6 @@
   #blog-track[data-count="2"] {grid-auto-columns:calc((100% - var(--editorial-gap))/2)}
 }
 @media(prefers-reduced-motion:reduce) { #blog-track {scroll-behavior:auto} }
+
+.blog-category-filters .fin-pill {display:inline-flex;flex:none;align-items:center;justify-content:center;white-space:nowrap}
+.blog-back-link, .blog-back-link:hover, .blog-back-link:focus, .blog-back-link:active {text-decoration:none}
