@@ -164,7 +164,7 @@ test('Meu dia, barra rolável e PWA preservam as rotas operacionais',()=>{
   assert.deepEqual([...menu.matchAll(/data-crm-module="([^"]+)"/g)].map(match=>match[1]),[
     'dia','funil','crc','imoveis','blog','inteligencia'
   ]);
-  assert.match(sidebar,/Iêda Holanda F\. Sousa[\s\S]*CRECI-RJ 112406/);
+  assert.doesNotMatch(sidebar,/Iêda Holanda F\. Sousa|CRECI-RJ 112406/);
   assert.match(read('public/app/hub.css'),/@media \(min-width:1024px\) \{\s*#crm-sidebar \{ inset:0 auto 0 0/);
   assert.doesNotMatch(app,/Importar CSV|Exportar CSV|view-exportar/);
   assert.match(read('public/app/hub.css'),/@page \{ size:A4 portrait/);
@@ -235,7 +235,7 @@ test('Meu dia apresenta saudação, ações de retorno e status do funil com lay
   const today=read('public/app/meu-dia.js');
   const css=read('public/app/hub.css');
   assert.match(app,/id="crm-greeting"[^>]*>Olá, Iêda<\/h2>/);
-  assert.match(read('public/js/crm-navigation.js'),/crmFirstName\(document\.getElementById\('crm-profile-name'\)\.textContent\)/);
+  assert.doesNotMatch(app,/crm-profile-name|crm-top-creci|Iêda Holanda F\. Sousa/);
   assert.match(today,/'desistiu'\?'Desistiu'/);
   const contacts=app.split('id="meu-dia-contact-actions"')[1].split('</div>')[0];
   assert.doesNotMatch(contacts,/Ligar para o contato|crm-phone-action/);

@@ -134,7 +134,10 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       } else if (url.pathname.startsWith('/api/')) {
         res.setHeader('Content-Type', 'application/json');
         const category = {id:1,nome:'Compra',slug:'compra',artigos:1};
-        const fixtures = {'/api/blog-categories':[category],'/api/blog-posts':[{...blog[0],id:1,categoria_id:1,status:'publicado'}],
+        const post = {...blog[0],id:1,categoria_id:1,status:'publicado',imoveis_relacionados:'["YTI-0003"]'};
+        if (url.pathname === '/api/blog-posts/1') return res.end(JSON.stringify(post));
+        const properties = ['Disponível','Reservado','Vendido','Inativo','Outro'].map((status,i)=>({code:'YTI-000'+(i+1),title:'Imóvel sintético '+(i+1),status}));
+        const fixtures = {'/api/blog-categories':[category],'/api/blog-posts':[post],'/api/properties':properties,
           '/api/clients':[{id:1,depoimento_autorizado:1}]};
         res.end(JSON.stringify({items:fixtures[url.pathname] || []}));
       } else {
@@ -726,6 +729,17 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         assert.deepEqual(pasted,{seo:'Título de teste',tags:['H2','STRONG','EM','TABLE'],unsafe:false});
         assert.equal(await evaluate("[...document.querySelectorAll('[data-blog-tools] button')].every(el=>el.getAttribute('aria-label') && !el.textContent.trim() && el.querySelector('svg'))"),true);
         assert.ok(await evaluate("document.querySelector('#blog-upload-dialog input[name=image_alt]').required"));
+        assert.deepEqual(await evaluate("[...document.querySelector('[data-blog-fields]').children].slice(0,5).map(el=>el.hasAttribute('data-blog-tools') ? 'toolbar' : el.querySelector('input,textarea,select')?.name)"),['categoria_id','titulo','resumo','toolbar','corpo_md']);
+        assert.ok(await evaluate("!document.querySelector('#crm-profile-name,#crm-top-creci') && !document.body.textContent.includes('Iêda Holanda F. Sousa')"));
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-blog-post-list] td[data-label=Status] span')].map(el=>el.textContent)"),['Publicado','Destaque']);
+        assert.ok(await evaluate("[...document.querySelectorAll('[data-blog-post-list] button')].every(el=>el.textContent!=='Excluir') && document.querySelector('[data-blog-delete]').hidden"));
+        await evaluate("document.querySelector('[data-blog-post-list] button[title=Editar]').click()");
+        await until(() => evaluate("!document.querySelector('[data-blog-delete]').hidden"));
+        assert.deepEqual(await evaluate("[...document.querySelector('#blog-editor form footer').children].slice(-3).map(el=>el.textContent)"),['Despublicar','Excluir','Fechar']);
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('#blog-editor select[name=property] option')].map(el=>el.value)"),['','YTI-0001','YTI-0002']);
+        assert.match(await evaluate("document.querySelector('[data-blog-properties]').textContent"),/YTI-0003/);
+        await evaluate("window.confirm = () => false; document.querySelector('[data-blog-delete]').click()");
+        assert.ok(await evaluate("!document.getElementById('blog-editor').hidden"));
         assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
       } else {
         assert.equal(await evaluate("Boolean(document.querySelector('.cookie-banner:not([hidden])'))"),true);

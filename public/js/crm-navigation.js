@@ -112,5 +112,3 @@
                 showToast(`Comissão ponderada: ${formatBRL(comm.salesWeighted)} (vendas 5%) + ${formatBRL(comm.rentalWeighted)} (1º aluguel).`);
             }
         }
-        const crmGreeting = 'Olá, ' + crmFirstName(document.getElementById('crm-profile-name').textContent);
-        document.getElementById('crm-greeting').textContent = crmGreeting;

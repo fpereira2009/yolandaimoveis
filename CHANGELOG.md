@@ -5,6 +5,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+- Compacta o cabeçalho do CRM e reorganiza o editor de artigos. Destaca artigos na lista, concentra a exclusão no editor e oferece apenas imóveis disponíveis ou reservados para novos vínculos.
+
 - Reduz levemente a tipografia do corpo dos artigos e centraliza as legendas cadastradas da capa e das imagens internas em itálico.
 
 - Padroniza os filtros de categoria do blog com os estados dos filtros de imóveis e remove o sublinhado do link de retorno da listagem.

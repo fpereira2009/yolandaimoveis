@@ -12,6 +12,7 @@ const upload = document.getElementById('blog-upload-dialog');
 const uploadForm = upload.querySelector('form');
 let posts = [], categories = [], images = [], properties = [], related = [], id, status, customSeo;
 const seoFields = {seo_title:'titulo', seo_description:'resumo'};
+const deleteButton = editor.querySelector('[data-blog-delete]');
 const editToggle = editor.querySelector('[data-blog-edit]');
 function editing(enabled) {
   editor.querySelector('[data-blog-fields]').disabled = !enabled;
@@ -24,6 +25,7 @@ editToggle.addEventListener('click', () => {
   if (enabled) fields.titulo.focus();
 });
 function updateStatus() {
+  deleteButton.hidden = !id;
   const canUpload = id && status === 'rascunho';
   editor.querySelector('[data-blog-upload-open]').disabled = !canUpload;
   editor.querySelector('[data-upload-hint]').textContent = canUpload ? '' : 'Salve como rascunho antes de enviar imagens.';
@@ -32,7 +34,7 @@ function updateStatus() {
 function renderAssociations() {
   const name = property => [property.code, property.title, property.neighborhood].filter(Boolean).join(' · ');
   fields.property.replaceChildren(option('', 'Selecione um imóvel'), ...properties
-    .filter(property => !related.includes(property.code)).map(property => option(property.code,name(property))));
+    .filter(property => ['Disponível','Reservado'].includes(property.status) && !related.includes(property.code)).map(property => option(property.code,name(property))));
   fields.property.disabled = related.length >= 3;
   editor.querySelector('[data-blog-properties]').replaceChildren(...related.map(code => {
     const item = document.createElement('li');
@@ -97,13 +99,18 @@ function renderList() {
       button(publishing ? 'Publicar' : 'Despublicar',safely(async () => {
         await api('/blog-posts/' + post.id,{method:'PATCH',body:{status:publishing ? 'publicado' : 'rascunho'}});
         await load();
-      })),button('Excluir',safely(async () => {
-        if (!confirm('Excluir artigo? As imagens ficam registradas para remoção manual.')) return;
-        await api('/blog-posts/' + post.id,{method:'DELETE'});
-        await load();
       })));
+    const statusLabels = document.createElement('div');
+    statusLabels.className = 'flex flex-col items-start gap-1';
+    statusLabels.append(badge);
+    if (post.destaque) {
+      const featured = document.createElement('span');
+      featured.className = 'rounded-full px-2 py-1 text-xs font-heading font-bold bg-terracotta-soft text-terracotta';
+      featured.textContent = 'Destaque';
+      statusLabels.append(featured);
+    }
     const date = post.publicado_em ? post.publicado_em.slice(0,10).split('-').reverse().join('/') : 'Sem publicação';
-    const cells = [['Título / Slug',title,slug],['Categoria',post.categoria],['Status',badge],
+    const cells = [['Título / Slug',title,slug],['Categoria',post.categoria],['Status',statusLabels],
       ['Data / Leitura',date + ' · ' + post.tempo_leitura_min + ' min'],['Ações',actions]];
     for (const [label,...content] of cells) {
       const cell = document.createElement('td');
@@ -312,6 +319,21 @@ async function saveArticle(mode) {
     showToast(mode === 'draft' ? 'Rascunho salvo.' : 'Artigo salvo.');
   } finally { saving = false; }
 }
+deleteButton.addEventListener('click',safely(async () => {
+  if (!id || saving || !confirm('Excluir artigo? As imagens ficam registradas para remoção manual.')) return;
+  const deletingId = id;
+  saving = true;
+  try {
+    await api('/blog-posts/' + deletingId,{method:'DELETE'});
+    if (id === deletingId) {
+      id = undefined;
+      editor.hidden = true;
+      view.querySelector('[data-blog-new]').focus();
+    }
+    await load();
+    showToast('Artigo excluído.');
+  } finally { saving = false; }
+}));
 editor.querySelector('[data-blog-draft]').addEventListener('click',safely(() => saveArticle('draft')));
 form.addEventListener('submit',safely(event => {
   event.preventDefault();
