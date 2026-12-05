@@ -332,7 +332,8 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     const photo = cards[0].pictures.find(image => image.path.startsWith('/api/media/file/properties/'));
     assert.ok(photo);
     assert.equal(cards[2].pictures.some(image => image.path.startsWith('/api/media/file/properties/')),false);
-    assert.ok(cards[0].pictures.some(image => image.path === '/img/logo.png'));
+    const logo = cards[0].pictures.find(image => image.path === '/img/logo.png');
+    assert.deepEqual(logo.box,[56,7,68,68]);
     const [x,y,w,h] = photo.box;
     assert.ok(Math.abs(w / h - photo.source[0] / photo.source[1]) < 0.001);
     assert.ok(Math.abs(x + w/2 - 540) < 0.001 && Math.abs(y+h/2-498) < 0.001);
@@ -1096,7 +1097,9 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         }
         if (path.startsWith('/blog/') && path !== '/blog/arquivo') {
           assert.equal(await evaluate("document.querySelector('article nav [aria-current=page]').textContent"),'Compra');
-          assert.equal(await evaluate("getComputedStyle(document.querySelector('.blog-article-cover > div')).aspectRatio"),'16 / 9');
+          const cover = await evaluate("(() => {const box=document.querySelector('.blog-article-cover > div'); const r=box.getBoundingClientRect();return [r.width,r.height,getComputedStyle(box.firstElementChild).objectFit]})()");
+          assert.ok(Math.abs(cover[0]*9/16-cover[1]) < 1 && cover[2] === 'cover');
+          if (width === 1280) assert.deepEqual(cover,[576,324,'cover']);
           const type = await evaluate("(() => {const css=el=>getComputedStyle(el);return {body:[...document.querySelectorAll('.blog-prose :is(p,li,blockquote,h2,h3)')].map(el=>css(el).fontSize),captions:[...document.querySelectorAll('[data-blog-article] figcaption')].map(el=>[css(el).textAlign,css(el).fontStyle,css(el).fontSize,css(el).marginTop])}})()");
           assert.deepEqual(type.body,['18px','15px','16px','15px','15px']);
           assert.deepEqual(type.captions,Array.from({length:2},()=>['center','italic','12px','8px']));
@@ -1158,8 +1161,15 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   }
   await load('count=3&articles=0');
   assert.equal(await evaluate("document.querySelector('#blog').hidden && [...document.querySelectorAll('[data-blog-link]')].every(el=>el.hidden)"),true);
-  await load('count=3&articles=1');
-  assert.equal(await evaluate("document.querySelector('#blog-track').children.length && !document.querySelector('#blog').hidden"),true);
+  await viewport(1280);
+  for (const path of ['/?count=3&articles=1','/blog?articles=1']) {
+    await command('Page.navigate',{url:origin+path});
+    await until(() => evaluate('location.pathname+location.search==='+JSON.stringify(path)+" && document.readyState==='complete' && !!document.querySelector('[data-blog-cover] img')"));
+    const [count,w,h,fit] = await evaluate("(() => {const covers=document.querySelectorAll('[data-blog-cover]');const r=covers[0].getBoundingClientRect();return [covers.length,r.width,r.height,getComputedStyle(covers[0].firstElementChild).objectFit]})()");
+    assert.equal(count,1);
+    assert.ok(w>300 && w<420 && Math.abs(w*9/16-h)<1 && fit==='cover',JSON.stringify({path,w,h,fit}));
+    t.diagnostic('1280px, '+path+': capa única '+w.toFixed(1)+' × '+h.toFixed(1)+' px');
+  }
   await load('count=3&articles=3');
   assert.equal(await evaluate("document.querySelector('#blog-track').children.length"),3);
   const faq = await evaluate(`(()=>{const [first,second]=document.querySelectorAll('[data-faq]');
