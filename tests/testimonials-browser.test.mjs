@@ -8,6 +8,8 @@ import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import test from 'node:test';
 import {onRequestGet} from '../functions/index.js';
+import {crmWebIntelligence} from '../functions/_shared/api/web-intelligence.js';
+import {webFixture} from './helpers/web-intelligence-fixture.mjs';
 import {articlePage,archivePage,listPage} from '../functions/_shared/blog-pages.js';
 
 const chrome = [
@@ -39,6 +41,8 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   } catch {
     t.diagnostic('Base 4.11.10 indisponível no histórico local.');
   }
+  const web = webFixture();
+  t.after(()=>web.db.close());
   const auditExp = process.env.YTI_CHECK_EXP_FOOTER === '1';
   const exp = 'http://127.0.0.1:8788';
   const crmBaseline = file => execFileSync('git',['show','2ada7c7:'+file],{encoding:'utf8'});
@@ -131,6 +135,10 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       } else if (auditExp && url.pathname === '/density-base.css') {
         res.setHeader('Content-Type',types.css);
         res.end(crmBaseline('public/app/hub.css'));
+      } else if (!auditExp && url.pathname === '/api/crm/analytics/overview') {
+        const response=await crmWebIntelligence(web.env,new Request(url));
+        res.setHeader('Content-Type','application/json');
+        res.end(await response.text());
       } else if (auditExp && ['/api/crm/meu-dia','/api/crm/analytics/overview'].includes(url.pathname)) {
         const result = await fetch(exp + url.pathname + url.search);
         res.statusCode = result.status;
@@ -249,6 +257,38 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   const viewport = (width, mobile = false) => command('Emulation.setDeviceMetricsOverride', {
     width, height: 850, deviceScaleFactor: 1, mobile,
   });
+  if (!auditExp) {
+  const webUrl=(process.env.YTI_CHECK_EXP_WEB==='1'?exp:origin)+'/app/?web=414';
+  for (const width of [360,390,768,1280]) {
+    await viewport(width);
+    await command('Page.navigate',{url:webUrl});
+    await until(()=>evaluate("location.href === "+JSON.stringify(webUrl)+" && typeof window.loadCrmReport === 'function'"));
+    await evaluate("document.querySelector('[data-crm-module=inteligencia]').click()");
+    await until(()=>evaluate("document.getElementById('crm-report-status').dataset.state === 'válido'"));
+    assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth && document.querySelector('#view-analytics').scrollWidth <= innerWidth"),width+'px Inteligência Web');
+    assert.ok(await evaluate("[...document.querySelectorAll('#view-analytics button, #view-analytics select')].every(control=>control.getBoundingClientRect().height >= 44)"));
+    assert.match(await evaluate("document.getElementById('crm-environment').textContent"),/EXP.*4\.14\.0.*GA4 sintético/);
+    assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Estoque baixo/);
+    assert.doesNotMatch(await evaluate("document.getElementById('crm-report-data').textContent"),/5500000000|Cliente Sintético|Fila de retorno/);
+  }
+  await evaluate("document.getElementById('crm-report-period').value='30';document.getElementById('crm-report-period').dispatchEvent(new Event('change'))");
+  await until(()=>evaluate("document.querySelector('#crm-report-status').dataset.state==='válido'"));
+  await evaluate("document.getElementById('crm-report-refresh').click()");
+  await until(()=>evaluate("document.querySelector('#crm-report-status').dataset.state==='válido' && document.getElementById('crm-report-refresh').disabled"));
+  for(const mode of ['summary','full']) {
+    await evaluate("document.getElementById('crm-print-mode').value="+JSON.stringify(mode)+";document.getElementById('crm-report-pdf').click()");
+    assert.ok(await evaluate("document.getElementById('app-shell').inert && !document.getElementById('crm-print').hidden"));
+    assert.match(await evaluate("document.getElementById('crm-print').textContent"),/Glossário dos indicadores/);
+    const printed=await command('Page.printToPDF',{printBackground:true,preferCSSPageSize:true});
+    const pdf=Buffer.from(printed.data,'base64').toString('latin1');
+    const pages=[...pdf.matchAll(/\/Type\s*\/Page\b/g)].length;
+    assert.match(pdf,/\/MediaBox\s*\[0 0 59[45][.\d]* 84[12][.\d]*\]/);
+    assert.ok(mode==='summary'?pages>=2&&pages<=3:pages>=3,mode+' A4 · '+pages+' páginas');
+    t.diagnostic('Inteligência Web · '+mode+' A4 '+pages+' páginas');
+    await evaluate("document.getElementById('crm-print-close').click()");
+  }
+
+  }
   if (process.env.YTI_CHECK_EXP_SOCIAL_CARD === '1') {
     await viewport(1280);
     await command('Page.navigate',{url:exp+'/app/'});

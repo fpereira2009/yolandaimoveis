@@ -67,7 +67,7 @@
         #new-crc-modal > div > div { min-height: 100dvh; }
         @media (min-width: 640px) { #new-crc-modal > div > div { min-height: 0; } }
     </style>
-    <link rel="stylesheet" href="/app/hub.css?v=4.13.2&amp;rev=4">
+    <link rel="stylesheet" href="/app/hub.css?v=4.14.0">
 <link rel="stylesheet" href="/css/editorial.css?v=4.13.0">
 <style>.crm-blog-dialog {width:min(48rem,calc(100% - 2rem));max-height:calc(100% - 2rem);margin:auto;padding:1.5rem;border:1px solid var(--color-sand-border);border-radius:var(--radius-card);color:var(--color-charcoal);background:var(--color-white)}.crm-blog-dialog::backdrop{background:color-mix(in srgb, var(--color-charcoal) 55.00000000000001%, transparent)}</style>
 </head>
@@ -199,13 +199,12 @@
                 </footer>
             </main>
             <main id="view-analytics" class="crm-workspace hidden px-4 sm:px-6 lg:px-8 pt-3 pb-safe-nav max-w-7xl w-full mx-auto space-y-4">
-                <header class="crm-analytics-header bg-white p-4 rounded-2xl border border-sand-border shadow-card">
+                <header class="crm-analytics-header">
                     <div>
                         <div class="crm-analytics-title">
-                            <h1 id="crm-report-title" class="font-heading font-extrabold text-moss text-base sm:text-lg" tabindex="-1">Inteligência Web · Performance da Página</h1>
-                            <p id="crm-environment" class="crm-source" hidden></p>
+                            <h1 id="crm-report-title" class="font-heading font-extrabold text-moss text-base sm:text-lg" tabindex="-1">Inteligência Web</h1>
                         </div>
-                        <p class="text-xs text-charcoal/70">Revisão semanal às segundas · Checagem de 5 min às quintas para contatos pendentes</p>
+                        <div id="crm-environment" class="crm-source"></div>
                     </div>
                     <div class="crm-report-toolbar">
                         <label for="crm-report-period">Período</label>
@@ -213,7 +212,7 @@
                         <button title="Atualizar indicadores do painel" type="button" id="crm-report-refresh" class="crm-action">Atualizar</button>
                     </div>
                     <div class="crm-report-toolbar crm-export-actions">
-                        <button title="Exportar relatório em PDF" type="button" id="crm-report-pdf" class="crm-action crm-action-primary" disabled>Exportar PDF</button>
+                        <label for="crm-print-mode">PDF</label><select title="Selecionar o conteúdo do PDF" id="crm-print-mode" class="crm-action"><option value="summary">Resumo</option><option value="full">Completo</option></select><button title="Exportar relatório em PDF" type="button" id="crm-report-pdf" class="crm-action crm-action-primary" disabled>Exportar PDF</button>
                     </div>
                     <p id="crm-report-status" class="crm-note" role="status"></p>
                 </header>
@@ -222,12 +221,12 @@
                     <details>
                         <summary title="Abrir ou fechar glossário dos indicadores" class="font-semibold text-moss cursor-pointer">Glossário dos indicadores</summary>
                         <dl id="crm-glossary" class="crm-glossary">
-                            <div><dt>Usuários</dt><dd>Pessoas distintas consideradas ativas pelo GA4 no período.</dd></div>
+                            <div><dt>Usuários</dt><dd>Pessoas distintas contabilizadas pelo GA4 no período (totalUsers).</dd></div>
                             <div><dt>Sessões</dt><dd>Visitas contabilizadas pelo GA4, inclusive as repetidas pela mesma pessoa.</dd></div>
                             <div><dt>Buscas</dt><dd>Eventos de pesquisa na vitrine.</dd></div>
                             <div><dt>Imóveis vistos</dt><dd>Aberturas de fichas, inclusive acessos diretos.</dd></div>
-                            <div><dt>Contatos registrados</dt><dd>Envios de contato registrados pelo evento lead_whatsapp.</dd></div>
-                            <div><dt>Captações</dt><dd>Contatos de proprietários registrados pelo evento owner_lead.</dd></div>
+                            <div><dt>Contatos registrados</dt><dd>Registros do site no D1. A razão de leads por sessão é agregada.</dd></div>
+                            <div><dt>Captações</dt><dd>Registros da categoria Captação no D1, incluídos no total de leads.</dd></div>
                         </dl>
                     </details>
                 </footer>
@@ -786,7 +785,7 @@
         </form>
     </dialog>
     <script src="/app/meu-dia.js?v=4.13.19"></script>
-    <script src="/app/hub.js?v=4.13.19"></script>
+    <script src="/app/hub.js?v=4.14.0"></script>
 <dialog id="blog-image-draft-dialog" class="crm-blog-dialog" aria-labelledby="blog-image-draft-title" aria-describedby="blog-image-draft-message">
 <h2 id="blog-image-draft-title" class="font-heading text-base font-bold text-moss">Salvar rascunho</h2>
 <p id="blog-image-draft-message" class="my-3">Para seguir com o carregamento de imagens precisamos salvar um rascunho do texto. Deseja salvar o rascunho agora?</p>

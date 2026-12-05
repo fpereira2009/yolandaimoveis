@@ -5,6 +5,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.14.0] - 2026-12-04
+
+- Módulo de Inteligência Web em rolagem única. Compara períodos completos de 7, 30 ou 90 dias, separa conversões D1 de interações GA4 e apresenta aquisição, recorrência, demanda, eficiência, operação e SLA.
+- Relatórios A4 em dois modos. A API autenticada retorna métricas agregadas e registros sem dados de contato. Cache GA4 de 30 minutos com a migration 0013 existente. EXP usa dados sintéticos e bloqueia consultas GA4.
+- A atribuição de canal de leads depende de dados persistidos. O campo atual registra apenas Site, Painel ou CRC. Canais e origem/mídia mostram a atribuição como indisponível.
+- Recuperação local por reversão do commit e reinício da instância EXP. Sem nova migration ou alteração externa.
+
 ## [4.13.20] - 2026-12-04
 
 - Na vitrine, um artigo isolado conserva a largura de um cartão no notebook. A capa na leitura fica centralizada em 16:9 e limitada a 576 px de largura.
