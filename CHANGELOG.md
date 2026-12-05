@@ -8,6 +8,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 ## [4.13.19] - 2026-12-04
 
 - O card 9:16 usa faixas institucionais compactas, foto de 980 × 780 px e até quatro linhas da descrição abaixo do preço. O selo Mais detalhes mantém uma área livre acima do rodapé.
+- O cartão branco termina 32 px antes do selo, ancora os indicadores com 36 px de respiro inferior e permite até seis linhas de descrição.
 
 ## [4.13.18] - 2026-12-04
 

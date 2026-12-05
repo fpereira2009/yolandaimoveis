@@ -256,7 +256,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     await evaluate("document.querySelector('[data-crm-module=imoveis]').click()");
     await until(() => evaluate("!!document.querySelector('.crm-property-save-card')"));
     const cards = await evaluate('(' + (async function auditSocialCard() {
-      const first = crmProps.find(property => property.code === 'YTI-9003');
+      const first = crmProps.find(property => property.code === 'YTI-9001');
       const button = [...document.querySelectorAll('.crm-property-save-card')].find(button => button.getAttribute('onclick').includes(first.code));
       const text = [], pictures = [];
       let download;
@@ -279,17 +279,26 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         const img = new Image();
         img.src = download.url;
         await img.decode();
-        const reader = document.createElement('canvas').getContext('2d');
-        const palette = [[40,75],[40,90],[40,1820],[40,1900],[402,1692],[72,1080]].map(([x,y]) => {
-          reader.drawImage(img,x,y,1,1,0,0,1,1);
-          return [...reader.getImageData(0,0,1,1).data].slice(0,3);
-        });
-        return {name:download.name,mime:download.url.split(';',1)[0],size:[img.naturalWidth,img.naturalHeight],text:text.splice(0),pictures:pictures.splice(0),palette};
+        const sample = document.createElement('canvas');
+        sample.width = img.naturalWidth;
+        sample.height = img.naturalHeight;
+        const reader = sample.getContext('2d');
+        reader.drawImage(img,0,0);
+        const colorAt = (x,y) => [...reader.getImageData(x,y,1,1).data].slice(0,3);
+        const near = (color,target) => color.every((channel,index) => Math.abs(channel-target[index]) <= 8);
+        const rows = Array.from({length:75},(_,index)=>1620+index);
+        const panelLastWhite = rows.findLast(y=>near(colorAt(540,y),[255,255,255]));
+        const stickerFirstTerracotta = rows.find(y=>near(colorAt(540,y),[200,109,81]));
+        const lastIndicatorSand = Array.from({length:38},(_,index)=>1588+index)
+          .findLast(y=>near(colorAt(150,y),[245,242,235]));
+        const palette = [[40,75],[40,90],[40,1820],[40,1900],[402,1692],[72,1080]].map(([x,y]) => colorAt(x,y));
+        return {name:download.name,mime:download.url.split(';',1)[0],size:[img.naturalWidth,img.naturalHeight],text:text.splice(0),pictures:pictures.splice(0),palette,gap:stickerFirstTerracotta-panelLastWhite-1,inset:panelLastWhite-lastIndicatorSand};
       };
       button.click();
       for(let attempt=0; !download && attempt<100; attempt++) await new Promise(resolve=>setTimeout(resolve,100));
       const withPhoto = await decode();
       first.description = '**Descrição longa.** '.repeat(60);
+      first.title = 'Imóvel de teste para o limite de título e descrição '.repeat(5);
       await downloadPropertySocialCard(first.code);
       const longDescription = await decode();
       first.photo_url = '';
@@ -298,9 +307,11 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       return [withPhoto,longDescription,await decode()];
     }).toString() + ')()');
     for (const card of cards) {
-      assert.equal(card.name,'card-YTI-9003.jpg');
+      assert.equal(card.name,'card-YTI-9001.jpg');
       assert.equal(card.mime,'data:image/jpeg');
       assert.deepEqual(card.size,[1080,1920]);
+      assert.ok(Math.abs(card.gap-32)<=3, 'Faixa entre cartão e selo: '+card.gap);
+      assert.ok(Math.abs(card.inset-36)<=3, 'Respiro abaixo dos indicadores: '+card.inset);
       const find = fragment => card.text.find(item => item.value.includes(fragment));
       assert.ok(find('Yolanda Transações Imobiliárias').y < 82);
       assert.ok(find('Área Total').y < find('Mais detalhes').y && find('Mais detalhes').y < find('WhatsApp:').y);
@@ -311,12 +322,13 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     }
     const description = card => card.text.filter(entry => entry.font.includes('27px') && entry.font.includes('Inter'));
     assert.ok(description(cards[0]).length > 0);
-    assert.equal(description(cards[1]).length,4);
+    assert.equal(description(cards[1]).length,6);
     assert.match(description(cards[1]).at(-1).value,/…$/);
     assert.ok(description(cards[1]).every(entry => !entry.value.includes('*') && entry.color === '#232825'));
     assert.equal(description(cards[2]).length,0);
     const specsY = card => card.text.find(entry => entry.value === 'Área Total').y;
-    assert.ok(specsY(cards[1]) > specsY(cards[0]) && specsY(cards[0]) > specsY(cards[2]));
+    assert.ok(cards.every(card => specsY(card) === specsY(cards[0])));
+    assert.ok(description(cards[1]).at(-1).y < specsY(cards[1])-92);
     const photo = cards[0].pictures.find(image => image.path.startsWith('/api/media/file/properties/'));
     assert.ok(photo);
     assert.equal(cards[2].pictures.some(image => image.path.startsWith('/api/media/file/properties/')),false);
@@ -325,7 +337,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.ok(Math.abs(w / h - photo.source[0] / photo.source[1]) < 0.001);
     assert.ok(Math.abs(x + w/2 - 540) < 0.001 && Math.abs(y+h/2-498) < 0.001);
     assert.ok(w >= 980 && h >= 780);
-    t.diagnostic('localhost: JPEG 1080 × 1920 exportado pela aba Imóveis, com faixas de 82/72 px, descrições curta, longa e vazia e selo centralizado');
+    t.diagnostic('localhost: card-YTI-9001.jpg, 1080 × 1920, faixa medida de '+cards[0].gap+' px e respiro inferior medido de '+cards[0].inset+' px');
   }
   const articleButtonStyle = selector => evaluate('(() => {const el=document.querySelector('+JSON.stringify(selector)+'); const css=getComputedStyle(el); return [el.offsetHeight,getComputedStyle(el.querySelector("svg")).stroke,...["borderRadius","padding","fontSize","fontWeight","fontFamily","lineHeight","backgroundColor","color","boxShadow","borderWidth","columnGap"].map(key=>css[key])]})()');
   const ownerSubmit = '#anunciar button[type=submit]';

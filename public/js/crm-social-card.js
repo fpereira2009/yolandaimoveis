@@ -213,13 +213,15 @@
                 description.innerHTML = YolandaDescription.toHtml(p.description, {legacyHtml:true})
                     .replace(/<br>|<\/(?:p|div|li|h4)>/g, ' ');
                 const descriptionFont = '400 27px ' + bodyFont;
-                const descriptionLineH = 36;
-                const descriptionY = priceY + 48;
+                const descriptionLineH = 40;
+                const descriptionY = priceY + 52;
                 ctx.font = descriptionFont;
-                const descriptionLines = wrapSocialText(ctx, description.content.textContent, contentWidth, 4);
-                const specsY = priceY + 30 + descriptionLines.length * descriptionLineH;
+                const descriptionLines = wrapSocialText(ctx, description.content.textContent, contentWidth, 6);
+                const stickerY = 1680;
+                const cardBottom = stickerY - 32;
+                const cardH = cardBottom - cardY;
                 const boxH = 118;
-                const cardH = specsY + boxH + 30 - cardY;
+                const specsY = cardBottom - 36 - boxH;
                 ctx.fillStyle = color('white');
                 drawSocialRoundedRect(ctx, cardX, cardY, cardW, cardH, 32);
                 ctx.fill();
@@ -272,7 +274,6 @@
                 ctx.textAlign = 'left';
 
                 const stickerW = 360, stickerH = 72;
-                const stickerY = 1680;
                 ctx.fillStyle = color('terracotta');
                 drawSocialRoundedRect(ctx, (W - stickerW) / 2, stickerY, stickerW, stickerH, stickerH / 2);
                 ctx.fill();

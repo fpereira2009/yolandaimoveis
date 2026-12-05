@@ -79,7 +79,7 @@ test('Salvar Card define o canvas 9:16, o selo e a exportação JPEG', () => {
   const generator = read('public/js/crm-social-card.js');
   assert.match(generator, /const W = 1080;\s*const H = 1920;\s*const canvas = .*?;\s*canvas\.width = W;\s*canvas\.height = H;/);
   assert.match(generator, /YolandaDescription\.toHtml\(p\.description/);
-  assert.match(generator, /wrapSocialText\(ctx, description\.content\.textContent, contentWidth, 4\)/);
+  assert.match(generator, /wrapSocialText\(ctx, description\.content\.textContent, contentWidth, 6\)/);
   assert.match(generator, /ctx\.fillText\('Mais detalhes/);
   assert.match(generator, /canvas\.toDataURL\('image\/jpeg', 0\.95\)/);
 });
