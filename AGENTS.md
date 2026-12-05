@@ -68,6 +68,11 @@ Adote a identidade **Moderno & Acolhedor**, que transmite bem-estar, arquitetura
 - **Carvão `#232825`.** Neutro de apoio para o texto principal.
 - **WhatsApp `#25D366`.** Canal único de atendimento. Ações de ligação telefônica são proibidas.
 
+##### Fonte única de design tokens (`public/css/tokens.css` e `tailwind.config.js`)
+- `public/css/tokens.css` é a fonte única de verdade visual compartilhada entre o Site Público (`/`, `/imoveis/{slug}`, `/blog`, `/blog/{slug}` e páginas institucionais) e o CRM (`/app/`, `hub.css` e `editorial.css`).
+- Todo novo componente, tela ou template SSR deve consumir as variáveis semânticas de `tokens.css` (`--color-*`, `--font-*`, `--text-vitrine-*` ou `--text-crm-*`, `--radius-*`, `--shadow-*`, `--touch-target-min`) e as classes compiladas a partir de `tailwind.config.js` em `public/css/tailwind.min.css`.
+- É proibido declarar configurações `tailwind.config` inline duplicadas, valores hexadecimais soltos ou escalas tipográficas fora dos dois perfis oficiais definidos em `tokens.css`. Ao adicionar novas classes utilitárias Tailwind, recompilar `public/css/tailwind.min.css` pelo script em `performance/`.
+
 ### Tipografia e hierarquia
 
 - Use `Plus Jakarta Sans` nos títulos, KPIs e botões, com pesos 600, 700 ou 800.
