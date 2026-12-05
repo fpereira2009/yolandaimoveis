@@ -45,7 +45,7 @@ test('faixa inclusiva, limites independentes, invalidez, limpeza e privacidade',
     'price-filter-status':{textContent:''}
   };
   let rendered;
-  const window = {};
+  const window = {YTIConsent:{allowsAnalytics:()=>true}};
   const context = vm.createContext({
     window, document:{addEventListener(){}, querySelectorAll:()=>[], getElementById:id=>nodes[id]},
     activeFinalidade:'Todos', properties:[0, 100000, 200000.10, 400000, null].map((valor, i)=>({
@@ -82,8 +82,8 @@ test('faixa inclusiva, limites independentes, invalidez, limpeza e privacidade',
   assert.equal(JSON.stringify(window.dataLayer).includes('privado@example.test'),false);
   assert.equal(window.dataLayer.at(-1).property_code,null);
   assert.equal(window.dataLayer.at(-1).property_price,null);
-  const panel = home.slice(home.indexOf('<!-- Barra de Filtros Interativos -->'),home.indexOf('<!-- Grid Responsivo'));
-  const reset = panel.match(/<\/fieldset>\s*<button type="button" onclick="([^"]+)"\s+class="property-detail-control[^"]+">\s*Limpar filtros\s*<\/button>\s*<\/div>\s*$/);
+  const panel = home.slice(home.indexOf('<div id="property-filters"'),home.indexOf('<!-- Grid Responsivo'));
+  const reset = panel.match(/<\/fieldset>\s*<button type="button" onclick="([^"]+)"\s+class="property-detail-control[^"]+">\s*Limpar filtros\s*<\/button>\s*<\/div>\s*<\/div>\s*$/);
   assert.ok(reset);
   assert.equal((panel.match(/onclick="resetFilters\(\)"/g) || []).length,1);
   nodes['filter-type'].value = 'Casa';
@@ -192,7 +192,8 @@ const contrast = (a,b) => {
 };
 
 test('tokens de terracota e WhatsApp atendem contraste AA nos fundos usados', () => {
-  const tokens = Object.fromEntries([...css.matchAll(/--([\w-]+): #([\da-f]{6});/gi)].map(m=>[m[1],m[2]]));
+  const source = Object.fromEntries([...read('public/css/tokens.css').matchAll(/--color-([\w-]+): #([\da-f]{6});/gi)].map(m=>[m[1],m[2]]));
+  const tokens = Object.fromEntries([...css.matchAll(/--([\w-]+): var\(--color-([\w-]+)\);/g)].map(([,alias,token])=>[alias,source[token]]));
   const pairs = [
     ['terracotta-text','f5f2eb'], ['terracotta-text','ffffff'], ['terracotta-text','f8ebe7'],
     ['terracotta-hover','f5f2eb'], ['terracotta-button','ffffff'], ['terracotta-hover','ffffff'],

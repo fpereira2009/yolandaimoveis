@@ -1,3 +1,5 @@
+import {MIN_TESTIMONIALS} from './testimonial-text.js?v=4.13.0';
+
 (() => {
   const section = document.getElementById('depoimentos');
   const track = document.getElementById('testimonials-track');
@@ -18,9 +20,12 @@
     const quote = textElement('span', '“');
     quote.className = 'testimonial-quote';
     quote.setAttribute('aria-hidden', 'true');
-    element.append(quote, textElement('blockquote', item.texto), textElement('strong', item.nome_exibicao));
+    const attribution = document.createElement('div');
+    attribution.className = 'testimonial-attribution';
+    attribution.append(textElement('strong', item.nome_exibicao));
+    element.append(quote, textElement('blockquote', item.texto), attribution);
     if (typeof item.bairro === 'string' && item.bairro.trim()) {
-      element.append(textElement('span', item.bairro.trim()));
+      attribution.append(textElement('span', item.bairro.trim()));
     }
     return element;
   }
@@ -60,10 +65,9 @@
 
   let scheduleNavigation;
   function render(items) {
-    const visible = Array.isArray(items) && items.length > 0;
+    const visible = Array.isArray(items) && items.length >= MIN_TESTIMONIALS;
     links.forEach(link => { link.hidden = !visible; });
     if (!visible) return;
-    track.toggleAttribute('data-single', items.length === 1);
     track.toggleAttribute('data-partial-next', items.length > 3);
     track.replaceChildren(...items.map(card));
     section.hidden = false;

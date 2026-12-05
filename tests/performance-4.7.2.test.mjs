@@ -47,7 +47,8 @@ function fakeDOM(initial) {
 }
 
 test('subconjunto inclui todos os ícones estáticos e dinâmicos da homepage', () => {
-  assert.ok(iconNames.length >= 15, 'esperados os ícones da homepage e da galeria');
+  assert.ok(iconNames.includes('message-circle') && iconNames.includes('share-2'));
+  assert.ok(!iconNames.includes('phone'));
   for (const name of iconNames) {
     assert.ok(bundle.includes(`'${name}':`), `ícone faltando: ${name}`);
   }
@@ -85,7 +86,7 @@ test('renderização dinâmica para cards, modal e fallback sem foto', () => {
 });
 
 test('homepage usa recursos locais e mantém scripts da vitrine', () => {
-  assert.match(html, /src="\/js\/lucide-vitrine-472\.js\?v=4\.7\.2" defer/);
+  assert.match(html, /src="\/js\/lucide-vitrine-472\.js\?v=4\.13\.3" defer/);
   assert.doesNotMatch(html, /unpkg\.com\/lucide|cdn\.tailwindcss\.com/);
   assert.match(html, /href="\/css\/tailwind\.min\.css"/);
   assert.match(html, /href="\/img\/favicon-32\.png"/);

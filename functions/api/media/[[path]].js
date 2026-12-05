@@ -5,10 +5,13 @@
 import { mediaEnabled, mediaPath, parsePropertyCode, propertyImageRows, serializeImage } from '../../_shared/property-media.js';
 import { authenticate } from '../../_shared/access-auth.js';
 import { verifyWriteOrigin, readJson } from '../../_shared/request-guards.js';
+import {renderMarkdown} from '../../../public/js/blog-markdown.js';
+import {postImages} from '../../_shared/api/blog.js';
 import { HttpError } from '../../_shared/api/common.js';
 
 const MAX_BYTES = 6 * 1024 * 1024;
 const MAX_MULTIPART_BYTES = 7 * 1024 * 1024;
+const MAX_BLOG_MULTIPART_BYTES = 8 * 1024 * 1024 + 16384;
 const IMAGE_CACHE = 'public, max-age=31536000, immutable';
 const json = (value, status = 200) => new Response(JSON.stringify(value), {
   status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
@@ -89,7 +92,7 @@ async function publicObject(env, key, method, request) {
   });
   return new Response(method === 'HEAD' ? null : object.body, {headers});
 }
-async function parseUploadedImage(request) {
+async function parseUploadedImage(request, maxMultipart = MAX_MULTIPART_BYTES) {
   const mime = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
   // Compatibilidade com o upload binário das versões anteriores.
   if (mime !== 'multipart/form-data') {
@@ -98,7 +101,7 @@ async function parseUploadedImage(request) {
     return {full, thumb: null, mainMime: mime, ext, dims: null};
   }
   // Leitura limitada antes de decodificar FormData: evita body sem Content-Length ilimitado.
-  const payload = await boundedRead(request, MAX_MULTIPART_BYTES);
+  const payload = await boundedRead(request, maxMultipart);
   const form = await new Response(payload, {headers:{'Content-Type': request.headers.get('Content-Type')}}).formData();
   const main = form.get('main'); const small = form.get('thumb');
   if (!(main instanceof Blob) || !(small instanceof Blob)) throw new ApiError(400, 'Fotos principal e miniatura obrigatórias.');
@@ -179,16 +182,118 @@ async function removeImage(env, propertyId, imageId) {
   ]);
   return json({ images: (await propertyImageRows(env, propertyId)).map(r => serializeImage(r, env)) });
 }
+async function blogObject(env, key, method, request) {
+  if (!/^blog\/[1-9]\d*\/[a-f0-9-]{36}(?:-thumb)?\.(?:webp|jpg)$/.test(key)) throw new ApiError(404, 'Imagem não encontrada.');
+  const row = await env.DB.prepare("SELECT p.status,i.content_type FROM blog_post_images i JOIN blog_posts p ON p.id=i.post_id WHERE i.object_key=? OR i.thumb_key=?").bind(key,key).first();
+  const type = key.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
+  if (!row || row.content_type !== type) throw new ApiError(404, 'Imagem não encontrada.');
+  const published = row.status === 'publicado';
+  if (!published) {
+    try { await authenticate(request, env); }
+    catch { throw new ApiError(404, 'Imagem não encontrada.'); }
+  }
+  const object = await env.MEDIA_BUCKET[method === 'HEAD' ? 'head' : 'get'](key);
+  if (!object || object.httpMetadata?.contentType !== type) throw new ApiError(404, 'Imagem não encontrada.');
+  return new Response(method === 'HEAD' ? null : object.body, {headers:{
+    'Content-Type':type, 'Cache-Control':published ? IMAGE_CACHE : 'private, no-store', 'X-Content-Type-Options':'nosniff',
+  }});
+}
+
+async function uploadBlog(env, id, request) {
+  const post = await env.DB.prepare('SELECT status FROM blog_posts WHERE id=?').bind(id).first();
+  if (!post) throw new ApiError(404, 'Artigo não encontrado.');
+  if (post.status !== 'rascunho') throw new ApiError(409, 'Salve o artigo como rascunho antes do upload.');
+  if ((await postImages(env,id)).length >= 20) throw new ApiError(409, 'Limite de 20 imagens.');
+  const alt = new URL(request.url).searchParams.get('alt')?.trim() || '';
+  const caption = new URL(request.url).searchParams.get('legenda')?.trim() || '';
+  if (!alt || alt.length > 180 || caption.length > 180) throw new ApiError(400, 'Informe texto alternativo e legenda de até 180 caracteres.');
+  const {full, thumb, mainMime, ext, dims} = await parseUploadedImage(request, MAX_BLOG_MULTIPART_BYTES);
+  if (!thumb || !dims || Math.max(dims.tw,dims.th) > 480) throw new ApiError(400, 'Miniatura de até 480 px obrigatória.');
+  const prefix = 'blog/' + id + '/' + crypto.randomUUID();
+  const key = prefix + '.' + ext;
+  const thumbKey = prefix + '-thumb.' + ext;
+  const saved = [];
+  try {
+    for (const [name, data] of [[key, full],[thumbKey,thumb]]) {
+      await env.MEDIA_BUCKET.put(name, data, {httpMetadata:{contentType:mainMime}});
+      saved.push(name);
+    }
+    const row = await env.DB.prepare("INSERT INTO blog_post_images(post_id,object_key,thumb_key,content_type,size_bytes,position,width,height,thumb_width,thumb_height,alt,legenda) SELECT p.id,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM blog_post_images WHERE post_id=p.id),?,?,?,?,?,? FROM blog_posts p WHERE p.id=? AND p.status='rascunho' AND (SELECT COUNT(*) FROM blog_post_images WHERE post_id=p.id)<20 RETURNING id")
+      .bind(key,thumbKey,mainMime,full.byteLength,dims.w,dims.h,dims.tw,dims.th,alt,caption,id).first();
+    if (!row) throw new ApiError(409, 'O artigo mudou ou atingiu o limite durante o upload.');
+    return json({item:{...row,url:'/api/media/file/' + key,thumb_url:'/api/media/file/' + thumbKey,alt,legenda:caption}},201);
+  } catch (error) {
+    await Promise.allSettled(saved.map(name => env.MEDIA_BUCKET.delete(name)));
+    throw error;
+  }
+}
+
+async function changeBlogImage(env, postId, imageId, request) {
+  const post = await env.DB.prepare('SELECT corpo_md,capa_image_id,capa_alt,status,atualizado_em FROM blog_posts WHERE id=?').bind(postId).first();
+  const images = post ? await postImages(env,postId) : [];
+  const image = images.find(item => item.id === imageId);
+  if (!image) throw new ApiError(404, 'Imagem não encontrada.');
+  const removing = request.method === 'DELETE';
+  const isCover = post.capa_image_id === imageId;
+  let operations, metadata, markdown = post.corpo_md;
+  const unchanged = 'EXISTS (SELECT 1 FROM blog_posts WHERE id=? AND atualizado_em=?)';
+  if (removing) {
+    markdown = markdown.replace(/!\[[^\]\r\n]*\]\(([^)\r\n]+)\)/g,(match,url) => url === image.url ? '' : match);
+    operations = [env.DB.prepare('INSERT INTO blog_orphan_images(object_key,thumb_key) SELECT object_key,thumb_key FROM blog_post_images WHERE id=? AND post_id=? AND ' + unchanged)
+      .bind(imageId,postId,postId,post.atualizado_em),env.DB.prepare('DELETE FROM blog_post_images WHERE id=? AND post_id=? AND changes()=1').bind(imageId,postId)];
+  } else {
+    const body = await readJson(request,4096);
+    const alt = typeof body?.alt === 'string' ? body.alt.trim() : '';
+    const legenda = typeof body?.legenda === 'string' ? body.legenda.trim() : '';
+    if (!alt || alt.length > 180 || legenda.length > 180) throw new ApiError(400,'Informe nome e legenda de até 180 caracteres.');
+    metadata = {...image,alt,legenda};
+    operations = [env.DB.prepare('UPDATE blog_post_images SET alt=?,legenda=? WHERE id=? AND post_id=? AND ' + unchanged)
+      .bind(alt,legenda,imageId,postId,postId,post.atualizado_em)];
+  }
+  const kept = removing ? images.filter(item => item.id !== imageId) : images.map(item => item.id === imageId ? metadata : item);
+  const html = renderMarkdown(markdown,new Map(kept.map(item => [item.url,item])));
+  const status = removing && isCover ? 'rascunho' : post.status;
+  const cover = removing && isCover ? null : post.capa_image_id;
+  const alt = isCover ? metadata?.alt || '' : post.capa_alt;
+  const clearQueue = status === 'rascunho' ? ',arquivado_em=NULL,arquivado_motivo=NULL,fila_em=NULL' : '';
+  operations.push(env.DB.prepare('UPDATE blog_posts SET corpo_md=?,corpo_html=?,capa_image_id=?,capa_alt=?,status=?,atualizado_em=?'+clearQueue+' WHERE id=? AND changes()=1 RETURNING id')
+    .bind(markdown,html,cover,alt,status,new Date().toISOString(),postId));
+  const results = await env.DB.batch(operations);
+  if (!results.at(-1)?.results?.length) throw new ApiError(409,'O artigo mudou. Reabra o editor e tente novamente.');
+  return json({item:metadata,status});
+}
+
 export async function onRequest({ request, env, params }) {
   try {
     if (!mediaEnabled(env)) throw new ApiError(503, 'Galeria R2 indisponível. Confira MEDIA_ENV, DB e MEDIA_BUCKET.');
     const parts = [].concat(params.path || []);
     const method = request.method;
     if (parts[0] === 'file' && (method === 'GET' || method === 'HEAD')) {
-      return await publicObject(env, parts.slice(1).join('/'), method, request);
+      const key = parts.slice(1).join('/');
+      return await (parts[1] === 'blog' ? blogObject(env,key,method,request) : publicObject(env,key,method,request));
     }
     await authenticate(request, env);
     if (method !== 'GET') verifyWriteOrigin(request);
+    if (parts[0] === 'blog-orphans' && parts.length === 1) {
+      if (method === 'GET') {
+        const {results} = await env.DB.prepare('SELECT object_key,orphaned_at FROM blog_orphan_images ORDER BY orphaned_at DESC LIMIT 100').all();
+        return json({items:results});
+      }
+      if (method === 'DELETE') {
+        const key = new URL(request.url).searchParams.get('key') || '';
+        if (!/^blog\/[1-9]\d*\/[a-f0-9-]{36}\.(?:webp|jpg)$/.test(key)) throw new ApiError(400, 'Chave inválida.');
+        const orphan = await env.DB.prepare('SELECT object_key,thumb_key FROM blog_orphan_images WHERE object_key=?').bind(key).first();
+        if (!orphan) throw new ApiError(404, 'Imagem órfã não encontrada.');
+        await env.MEDIA_BUCKET.delete(orphan.thumb_key);
+        await env.MEDIA_BUCKET.delete(orphan.object_key);
+        await env.DB.prepare('DELETE FROM blog_orphan_images WHERE object_key=?').bind(key).run();
+        return json({ok:true});
+      }
+    }
+    if (parts[0] === 'blog' && parts.length === 3 && parts[2] === 'images' && method === 'PUT' && /^[1-9]\d*$/.test(parts[1])) return await uploadBlog(env,Number(parts[1]),request);
+    if (parts[0] === 'blog' && parts.length === 4 && parts[2] === 'images' && /^[1-9]\d*$/.test(parts[1]) && /^[1-9]\d*$/.test(parts[3]) && ['PATCH','DELETE'].includes(method)) {
+      return await changeBlogImage(env,Number(parts[1]),Number(parts[3]),request);
+    }
     if (parts[0] !== 'properties' || parts[2] !== 'images' || parts.length > 4) throw new ApiError(404, 'Rota não encontrada.');
     const propertyId = await existingProperty(env, parts[1]);
     if (parts.length === 3) {

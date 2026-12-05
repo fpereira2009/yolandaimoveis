@@ -1,4 +1,4 @@
-/* Yolanda Vitrine 4.7.2 — 16 ícones SVG leves, sem dependência externa.
+/* Yolanda Vitrine 4.7.2 — Ícones SVG leves, sem dependência externa.
  * Compatibilidade restrita: window.lucide.createIcons() usado na homepage/vitrine.
  * Formas baseadas nos ícones Lucide (licença MIT, ver LICENSE-LUCIDE.txt).
  * NÃO substituir a biblioteca do CRM (/app), que usa outros ícones.
@@ -7,10 +7,12 @@
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
   const icons = Object.freeze({
+    'link': [['path', {d: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7m2.3 5.9a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7'}]],
     'lock': [['rect', {width: 18, height: 11, x: 3, y: 11, rx: 2}], ['path', {d: 'M7 11V7a5 5 0 0 1 10 0v4'}]],
     'message-circle': [['path', {d: 'M7.9 20A9 9 0 1 1 20 16.2l.5 4.3-4.3-.5A9 9 0 0 1 7.9 20Z'}]],
     'menu': [['path', {d: 'M4 6h16M4 12h16M4 18h16'}]],
     'search': [['circle', {cx: 11, cy: 11, r: 8}], ['path', {d: 'm21 21-4.3-4.3'}]],
+    'arrow-down': [['path', {d: 'M12 5v14m7-7-7 7-7-7'}]],
     'arrow-right': [['path', {d: 'M5 12h14m-7-7 7 7-7 7'}]],
     'refresh-cw': [['path', {d: 'M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5'}]],
     'shield-check': [['path', {d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10'}], ['path', {d: 'm9 12 2 2 4-4'}]],

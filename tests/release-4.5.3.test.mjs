@@ -111,5 +111,5 @@ ok(properties.includes('.bind('), 'persistência D1 usa statements parametrizado
 ok(read('wrangler.toml').includes('yolanda-crm-dev') && read('wrangler.toml').includes('yolanda-imoveis-dev'), 'bindings Preview preservados');
 ok(read('functions/_shared/access-auth.js').includes("redirect: 'manual'"), 'autenticação Cloudflare Access preservada');
 eq(JSON.parse(read('package.json')).version, JSON.parse(read('package-lock.json')).version, 'versão alinhada ao lockfile');
-ok(html.includes('?v=4.5.3'), 'cache-busting do CRM atualizado');
+ok(/crm-input-masks\.js\?v=\d+\.\d+\.\d+/.test(html), 'cache-busting do CRM atualizado');
 console.log(`PASSOU: ${checks} verificações específicas da versão 4.5.3.`);

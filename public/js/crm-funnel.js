@@ -186,10 +186,6 @@
                            class="crm-contact-button crm-whatsapp-action">
                             <i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>
                         </a>
-                        <a href="tel:+${esc(normPhone(lead.phone))}" aria-label="Ligar para o contato" title="Ligar para o contato"
-                           class="crm-contact-button crm-phone-action">
-                            <i data-lucide="phone" class="w-4 h-4" aria-hidden="true"></i>
-                        </a>
 
                         <button onclick="openLeadDetail('${esc(lead.id)}', true)" title="Abrir opções para mover lead de etapa" class="crm-contrast-action crm-nowrap-action flex-1">
                             <i data-lucide="arrow-right-left" class="w-3.5 h-3.5"></i>

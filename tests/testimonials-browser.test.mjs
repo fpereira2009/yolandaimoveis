@@ -8,6 +8,7 @@ import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import test from 'node:test';
 import {onRequestGet} from '../functions/index.js';
+import {articlePage,archivePage,listPage} from '../functions/_shared/blog-pages.js';
 
 const chrome = [
   process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -30,7 +31,7 @@ async function until(check) {
 }
 
 test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e métricas locais', {
-  skip: !chrome && 'Chromium indisponível', timeout: 90000
+  skip: !chrome && 'Chromium indisponível', timeout: 120000
 }, async t => {
   let baseline;
   try {
@@ -38,11 +39,74 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   } catch {
     t.diagnostic('Base 4.11.10 indisponível no histórico local.');
   }
+  const auditExp = process.env.YTI_CHECK_EXP_FOOTER === '1';
+  const exp = 'http://127.0.0.1:8788';
+  const crmBaseline = file => execFileSync('git',['show','2ada7c7:'+file],{encoding:'utf8'});
+  const blogBaseline = file => execFileSync('git',['show','5d38698:'+file],{encoding:'utf8'});
+  let baselineBlog;
+  const previousTailwind = html => html.replace('/css/tailwind.min.css','/tailwind-4131.css');
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://127.0.0.1');
       res.setHeader('Cache-Control', 'no-store');
-      if (url.pathname === '/') {
+      const articleCount = Number(url.searchParams.get('articles') ?? 4);
+      const blog = Array.from({length:articleCount},(_,i) => ({
+        slug:'guia-sintetico-'+(i+1), titulo:'Artigo sintético de compra', resumo:'Resumo sintético',
+        capa_alt:'Paisagem sintética', capa_legenda:'Legenda sintética da capa', publicado_em:'2026-12-01T10:00:00Z', atualizado_em:'2026-12-01T10:00:00Z',
+        tempo_leitura_min:2, destaque:i===0?1:0, categoria:'Compra', categoria_slug:'compra',
+        object_key:'blog/1/12345678-1234-4234-a234-1234567890ab.webp',
+        thumb_key:i%2 ? 'blog/1/retrato.webp' : 'blog/1/paisagem.webp',
+        corpo_html:'<h2>Compra planejada</h2><p>Texto sintético para leitura.</p><h3>Próximos passos</h3><ul><li>Etapa sintética</li></ul><blockquote>Citação sintética</blockquote><figure><img src="/img/resende-hero-480.webp" alt="Paisagem sintética"><figcaption>Legenda interna</figcaption></figure>',
+        imoveis_relacionados:'["YTI-0001","YTI-0002"]',
+      }));
+      const DB = {prepare(sql) {
+        const get = args => sql.includes('SELECT COUNT(*) AS total FROM blog_posts') ? [{total:7}] : sql.includes('FROM blog_posts p') ?
+          (sql.includes('p.slug=?') ? blog.filter(item => item.slug === args[0]) : sql.includes('p.arquivado_em IS NOT NULL') ? Array.from({length:7},(_,i)=>({...blog[i%2],slug:'arquivo-sintetico-'+(i+1),titulo:'Avaliação sintética '+(i+1)})) : blog) :
+          sql.includes('FROM blog_categories') ? [{nome:'Compra',slug:'compra',artigos:articleCount}] :
+          sql.includes('FROM property_images') ? [1,2].map(id => ({id,property_id:1,object_key:'properties/1/foto-'+id+'.webp',position:id})) :
+          sql.includes('FROM properties') ? [{id:1,slug:'casa-sintetica',title:'Casa sintética',neighborhood:'Centro',status:'Disponível',price:250000,purpose:'Comprar',city:'Resende',area_m2:100,bedrooms:2,bathrooms:1,parking:1}] : [];
+        const bind = (...args) => ({bind,all:async()=>({results:get(args)}),first:async()=>get(args)[0]});
+        return bind();
+      }};
+      if (/\/blog\/1\/(?:retrato|paisagem)\.webp$/.test(url.pathname)) {
+        const [w,h] = url.pathname.endsWith('retrato.webp') ? [120,240] : [240,120];
+        res.setHeader('Content-Type','image/svg+xml');
+        return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><rect width="100%" height="100%" fill="green"/></svg>');
+      }
+      if (url.pathname.startsWith('/api/media/file/')) {
+        res.setHeader('Content-Type','image/webp');
+        return res.end(readFileSync(new URL('img/resende-hero-480.webp',publicRoot)));
+      }
+      if (url.pathname === '/blog' || url.pathname.startsWith('/blog/')) {
+        const previous = auditExp && url.searchParams.has('typography-base');
+        if (previous && !baselineBlog) {
+          const file = new URL('../functions/_shared/blog-pages.js',import.meta.url);
+          const source = blogBaseline('functions/_shared/blog-pages.js').replace(/from '(\.[^']+)'/g,(_,path)=>'from '+JSON.stringify(new URL(path,file).href));
+          baselineBlog = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+        }
+        const handler = url.pathname === '/blog' ? (previous ? baselineBlog.listPage : listPage) : url.pathname === '/blog/arquivo' ? archivePage : (previous ? baselineBlog.articlePage : articlePage);
+        const response = await handler({env:{DB,MEDIA_ENV:'preview',MEDIA_BUCKET:{},ASSETS:{fetch:async () => new Response(markup)}},request:new Request(url),
+          params:{slug:url.pathname.split('/').at(-1)}});
+        res.statusCode = response.status;
+        res.setHeader('Content-Type', types.html);
+        const html = await response.text();
+        res.end(previous ? previousTailwind(html).replace(/\/css\/editorial\.css\?[^" ]+/, '/typography-base.css') : html);
+      } else if (url.pathname === '/tailwind-4131.css') {
+        res.setHeader('Content-Type',types.css);
+        res.end(blogBaseline('public/css/tailwind.min.css'));
+      } else if (auditExp && url.pathname === '/typography-base.css') {
+        res.setHeader('Content-Type',types.css);
+        res.end(blogBaseline('public/css/editorial.css'));
+      } else if (url.pathname === '/app/') {
+        const previous = auditExp && url.searchParams.has('density-base');
+        const source = previous ? crmBaseline('public/app/index.html').replace(/\/app\/hub\.css\?[^" ]+/,'/density-base.css')
+          : readFileSync(new URL('app/index.html',publicRoot),'utf8');
+        const app = source
+          .replace(/<script src="https:[^"]*cdn[.]tailwindcss[.]com[^"]*"><[/]script>/,
+            '<link rel="stylesheet" href="/tailwind-4131.css">');
+        res.setHeader('Content-Type',types.html);
+        res.end(app);
+      } else if (url.pathname === '/') {
         const count = Number(url.searchParams.get('count'));
         const rows = Array.from({length: count}, (_, i) => ({
           id: i, name: 'Pessoa Sintética', depoimento_texto: i === 0 ? quote : 'Texto sintético.',
@@ -52,17 +116,38 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           id: i + 1, slug: 'casa-sintetica-' + (i + 1), title: 'Casa sintética',
           type: 'Casa', purpose: 'Comprar', price: 100000, city: 'Resende - RJ', neighborhood: 'Centro',
         })) : [];
-        const page = url.searchParams.has('baseline') ? baseline : markup;
+        const page = url.searchParams.has('baseline') ? previousTailwind(baseline) : markup;
         const response = await onRequestGet({
           request: new Request('http://127.0.0.1/'),
           next: async () => new Response(page, {headers: {'Content-Type': types.html}}),
-          env: {DB: {prepare: sql => ({all: async () => ({results: sql.includes('FROM clients') ? rows : sql.includes('FROM properties') ? properties : []})})}},
+          env: {DB:{prepare(sql) {
+            if (sql.includes('FROM clients')) return {all:async()=>({results:rows})};
+            if (sql.includes('FROM properties')) return {all:async()=>({results:properties})};
+            return DB.prepare(sql);
+          }}},
         });
         res.setHeader('Content-Type', types.html);
         res.end(await response.text());
+      } else if (auditExp && url.pathname === '/density-base.css') {
+        res.setHeader('Content-Type',types.css);
+        res.end(crmBaseline('public/app/hub.css'));
+      } else if (auditExp && ['/api/crm/meu-dia','/api/crm/analytics/overview'].includes(url.pathname)) {
+        const result = await fetch(exp + url.pathname + url.search);
+        res.statusCode = result.status;
+        res.setHeader('Content-Type','application/json');
+        res.end(await result.text());
+      } else if (url.pathname === '/api/crm/meu-dia') {
+        res.setHeader('Content-Type','application/json');
+        res.end(JSON.stringify({today:'2026-12-04',geradoEm:'2026-12-04T12:00:00Z',resumo:{atrasados:0,abertos:0,novos:0,visitas:0},fila:[],agenda:[],insights:[],limits:{mobile:4,desktop:7}}));
       } else if (url.pathname.startsWith('/api/')) {
         res.setHeader('Content-Type', 'application/json');
-        res.end('{"items":[]}');
+        const category = {id:1,nome:'Compra',slug:'compra',artigos:1};
+        const post = {...blog[0],id:1,categoria_id:1,status:'publicado',corpo_md:'## Panorama\n\n### Etapas\n\n**Destaque** e *ênfase* com [link](/blog).\n\n> Citação\n\n- Um\n- Dois\n\n1. Visitar\n2. Negociar\n\n| Coluna | Valor |\n| --- | --- |\n| A | B |\n\n![Foto](/api/media/file/blog/1/12345678-1234-4234-a234-1234567890ab.webp)',imoveis_relacionados:'["YTI-0003"]',images:[{id:1,url:'/api/media/file/blog/1/12345678-1234-4234-a234-1234567890ab.webp',alt:'Foto de teste',legenda:'Legenda da foto'}]};
+        if (url.pathname === '/api/blog-posts/1') return res.end(JSON.stringify(post));
+        const properties = ['Disponível','Reservado','Vendido','Inativo','Outro'].map((status,i)=>({code:'YTI-000'+(i+1),title:'Imóvel sintético '+(i+1),status}));
+        const fixtures = {'/api/blog-categories':[category],'/api/blog-posts':[post],'/api/properties':properties,
+          '/api/clients':[{id:1,depoimento_autorizado:1}]};
+        res.end(JSON.stringify({items:fixtures[url.pathname] || []}));
       } else {
         const file = new URL('.' + url.pathname, publicRoot);
         assert.ok(file.href.startsWith(publicRoot.href));
@@ -110,7 +195,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error('Tempo excedido: ' + method));
-    }, 5000);
+    }, method === 'Page.navigate' ? 15000 : 5000);
     pending.set(id, message => {
       clearTimeout(timer);
       pending.delete(id);
@@ -129,10 +214,21 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   await command('Network.setBlockedURLs', {urls: ['https://*']});
   await command('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value: 'reduce'}]});
   await command('Page.addScriptToEvaluateOnNewDocument', {source: `
+    window.crmConsoleErrors = [];
+    window.addEventListener('error', event => window.crmConsoleErrors.push(event.message));
+    window.addEventListener('unhandledrejection', event => window.crmConsoleErrors.push(String(event.reason)));
+    const originalError = console.error.bind(console);
+    console.error = (...args) => { window.crmConsoleErrors.push(args.map(String).join(' '));originalError(...args); };
     window.metrics = {lcp: 0, cls: 0};
     window.testimonialCalls = [];
     window.propertyNavigation = [];
+    window.howNavigation = [];
     Object.defineProperty(window, 'YTIAnalytics', {configurable: true, set(value) {
+      const trackEditorial = value.trackEditorial;
+      value.trackEditorial = (event, payload) => {
+        if (event === 'how_it_works_step') howNavigation.push(payload);
+        trackEditorial(event,payload);
+      };
       const trackProperty = value.track;
       value.track = (...args) => {
         if (args[0] === 'property_nav') propertyNavigation.push(args[3].direction);
@@ -153,6 +249,154 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   const viewport = (width, mobile = false) => command('Emulation.setDeviceMetricsOverride', {
     width, height: 850, deviceScaleFactor: 1, mobile,
   });
+  if (process.env.YTI_CHECK_EXP_SOCIAL_CARD === '1') {
+    await viewport(1280);
+    await command('Page.navigate',{url:exp+'/app/'});
+    await until(() => evaluate("typeof downloadPropertySocialCard === 'function'"));
+    await evaluate("document.querySelector('[data-crm-module=imoveis]').click()");
+    await until(() => evaluate("!!document.querySelector('.crm-property-save-card')"));
+    const cards = await evaluate('(' + (async function auditSocialCard() {
+      const first = crmProps.find(property => property.code === 'YTI-9001');
+      const button = [...document.querySelectorAll('.crm-property-save-card')].find(button => button.getAttribute('onclick').includes(first.code));
+      const text = [], pictures = [];
+      let download;
+      const drawText = CanvasRenderingContext2D.prototype.fillText;
+      const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+      const click = HTMLAnchorElement.prototype.click;
+      CanvasRenderingContext2D.prototype.fillText = function(value,x,y,...rest) {
+        if (this.canvas.width === 1080) text.push({value,x,y,font:this.font,color:this.fillStyle});
+        return drawText.call(this,value,x,y,...rest);
+      };
+      CanvasRenderingContext2D.prototype.drawImage = function(img,...args) {
+        if (this.canvas.width === 1080 && img.src) pictures.push({path:new URL(img.src).pathname,source:[img.naturalWidth,img.naturalHeight],box:args});
+        return drawImage.call(this,img,...args);
+      };
+      HTMLAnchorElement.prototype.click = function() {
+        if (this.download.startsWith('card-')) {download = {name:this.download,url:this.href};return;}
+        return click.call(this);
+      };
+      const decode = async () => {
+        const img = new Image();
+        img.src = download.url;
+        await img.decode();
+        const sample = document.createElement('canvas');
+        sample.width = img.naturalWidth;
+        sample.height = img.naturalHeight;
+        const reader = sample.getContext('2d');
+        reader.drawImage(img,0,0);
+        const colorAt = (x,y) => [...reader.getImageData(x,y,1,1).data].slice(0,3);
+        const near = (color,target) => color.every((channel,index) => Math.abs(channel-target[index]) <= 8);
+        const rows = Array.from({length:75},(_,index)=>1620+index);
+        const panelLastWhite = rows.findLast(y=>near(colorAt(540,y),[255,255,255]));
+        const stickerFirstTerracotta = rows.find(y=>near(colorAt(540,y),[200,109,81]));
+        const lastIndicatorSand = Array.from({length:38},(_,index)=>1588+index)
+          .findLast(y=>near(colorAt(150,y),[245,242,235]));
+        const palette = [[40,75],[40,90],[40,1820],[40,1900],[402,1692],[72,1080]].map(([x,y]) => colorAt(x,y));
+        return {name:download.name,mime:download.url.split(';',1)[0],size:[img.naturalWidth,img.naturalHeight],text:text.splice(0),pictures:pictures.splice(0),palette,gap:stickerFirstTerracotta-panelLastWhite-1,inset:panelLastWhite-lastIndicatorSand};
+      };
+      button.click();
+      for(let attempt=0; !download && attempt<100; attempt++) await new Promise(resolve=>setTimeout(resolve,100));
+      const withPhoto = await decode();
+      first.description = '**Descrição longa.** '.repeat(60);
+      first.title = 'Imóvel de teste para o limite de título e descrição '.repeat(5);
+      await downloadPropertySocialCard(first.code);
+      const longDescription = await decode();
+      first.photo_url = '';
+      first.description = '';
+      await downloadPropertySocialCard(first.code);
+      return [withPhoto,longDescription,await decode()];
+    }).toString() + ')()');
+    for (const card of cards) {
+      assert.equal(card.name,'card-YTI-9001.jpg');
+      assert.equal(card.mime,'data:image/jpeg');
+      assert.deepEqual(card.size,[1080,1920]);
+      assert.ok(Math.abs(card.gap-32)<=3, 'Faixa entre cartão e selo: '+card.gap);
+      assert.ok(Math.abs(card.inset-36)<=3, 'Respiro abaixo dos indicadores: '+card.inset);
+      const find = fragment => card.text.find(item => item.value.includes(fragment));
+      assert.ok(find('Yolanda Transações Imobiliárias').y < 82);
+      assert.ok(find('Área Total').y < find('Mais detalhes').y && find('Mais detalhes').y < find('WhatsApp:').y);
+      assert.equal(find('Mais detalhes').x,540);
+      assert.ok(find('WhatsApp:').y >= 1848 && card.text.at(-1).y < 1920);
+      const expected = [[44,74,62],[245,242,235],[245,242,235],[44,74,62],[200,109,81],[255,255,255]];
+      assert.ok(card.palette.every((color,index) => color.every((channel,c) => Math.abs(channel-expected[index][c]) <= 5)),JSON.stringify(card.palette));
+    }
+    const description = card => card.text.filter(entry => entry.font.includes('27px') && entry.font.includes('Inter'));
+    assert.ok(description(cards[0]).length > 0);
+    assert.equal(description(cards[1]).length,6);
+    assert.match(description(cards[1]).at(-1).value,/…$/);
+    assert.ok(description(cards[1]).every(entry => !entry.value.includes('*') && entry.color === '#232825'));
+    assert.equal(description(cards[2]).length,0);
+    const specsY = card => card.text.find(entry => entry.value === 'Área Total').y;
+    assert.ok(cards.every(card => specsY(card) === specsY(cards[0])));
+    assert.ok(description(cards[1]).at(-1).y < specsY(cards[1])-92);
+    const photo = cards[0].pictures.find(image => image.path.startsWith('/api/media/file/properties/'));
+    assert.ok(photo);
+    assert.equal(cards[2].pictures.some(image => image.path.startsWith('/api/media/file/properties/')),false);
+    assert.ok(cards[0].pictures.some(image => image.path === '/img/logo.png'));
+    const [x,y,w,h] = photo.box;
+    assert.ok(Math.abs(w / h - photo.source[0] / photo.source[1]) < 0.001);
+    assert.ok(Math.abs(x + w/2 - 540) < 0.001 && Math.abs(y+h/2-498) < 0.001);
+    assert.ok(w >= 980 && h >= 780);
+    t.diagnostic('localhost: card-YTI-9001.jpg, 1080 × 1920, faixa medida de '+cards[0].gap+' px e respiro inferior medido de '+cards[0].inset+' px');
+  }
+  const articleButtonStyle = selector => evaluate('(() => {const el=document.querySelector('+JSON.stringify(selector)+'); const css=getComputedStyle(el); return [el.offsetHeight,getComputedStyle(el.querySelector("svg")).stroke,...["borderRadius","padding","fontSize","fontWeight","fontFamily","lineHeight","backgroundColor","color","boxShadow","borderWidth","columnGap"].map(key=>css[key])]})()');
+  const ownerSubmit = '#anunciar button[type=submit]';
+  const brokerContact = '#sobre [data-contact-origin=broker]';
+  if (process.env.YTI_CHECK_EXP_ARTICLE === '1') {
+    const response = await fetch(exp+'/api/artigos?limit=1');
+    assert.equal(response.status,200);
+    const {items:[article]} = await response.json();
+    const articlePath = '/blog/' + encodeURIComponent(article.slug);
+    for (const width of [360,390,1280]) {
+      await viewport(width);
+      await command('Page.navigate',{url:exp+'/'});
+      await until(() => evaluate("location.pathname==='/' && document.readyState==='complete'"));
+      const shareModel = await articleButtonStyle(ownerSubmit);
+      const contactModel = await articleButtonStyle(brokerContact);
+      await command('Page.navigate',{url:exp+articlePath});
+      await until(() => evaluate('location.pathname==='+JSON.stringify(articlePath)+" && !!document.querySelector('[data-blog-cta] svg')"));
+      for (const channel of ['whatsapp','copy_link']) {
+        assert.deepEqual(await articleButtonStyle('[data-blog-share='+channel+']'),shareModel);
+      }
+      assert.deepEqual(await articleButtonStyle('[data-blog-cta]'),contactModel);
+      assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+      t.diagnostic(width+ 'px localhost: modelos do artigo com paridade de estilos e sem overflow');
+    }
+  }
+  if (process.env.YTI_CHECK_EXP_CRM === '1') {
+    const base = exp;
+    const [privateList, publicList] = await Promise.all([fetch(base+'/api/blog'),fetch(base+'/api/public/blog')]);
+    assert.equal(privateList.status,200);
+    assert.equal(publicList.status,200);
+    const {items:posts} = await privateList.json();
+    const {items:published} = await publicList.json();
+    assert.ok(posts.some(item => item.status === 'rascunho') && posts.some(item => item.status === 'publicado'));
+    assert.ok(published.length>0);
+    await viewport(1280);
+    await command('Page.navigate',{url:base+'/app/'});
+    await until(() => evaluate("document.readyState==='complete' && location.pathname==='/app/'"));
+    assert.equal(await evaluate('typeof window.loadCrmBlog'),'function',JSON.stringify(await evaluate('window.crmConsoleErrors')));
+    await evaluate("document.querySelector('[data-crm-module=dia]').click()");
+    try {
+      await until(() => evaluate("document.querySelector('#crm-today-data .meu-dia-start') !== null"));
+    } catch (error) {
+      t.diagnostic(JSON.stringify(await evaluate("({status:document.querySelector('#crm-today-status')?.textContent,errors:window.crmConsoleErrors})")));
+      throw error;
+    }
+    assert.match(await evaluate("document.querySelector('#meu-dia-focus').textContent"),/^Olá, Iêda\./);
+    await evaluate("document.querySelector('[data-crm-module=blog]').click()");
+    await until(() => evaluate("!document.querySelector('#view-blog').classList.contains('hidden') && !!document.querySelector('[data-blog-post-list] button[title=Editar]')"));
+    await evaluate("document.querySelector('[data-blog-post-list] button[title=Editar]').click()");
+    await until(() => evaluate("document.querySelector('#blog-editor [data-blog-editor-title]').textContent==='Editar artigo' && document.querySelector('#blog-editor [contenteditable=true]')?.getClientRects().length>0"));
+    await evaluate("document.querySelector('[data-crm-module=dia]').click()");
+    await until(() => evaluate("document.body.dataset.crmTab==='dia' && !!document.querySelector('#crm-today-data .meu-dia-start')"));
+    assert.deepEqual(await evaluate('window.crmConsoleErrors'),[]);
+    t.diagnostic('localhost: Meu dia, lista de artigos e editor visual com zero pageerror/console.error.');
+    await command('Page.navigate',{url:base+'/'});
+    await until(() => evaluate("location.pathname==='/' && !!document.querySelector('[data-blog-card]')"));
+    t.diagnostic('localhost: '+posts.length+' artigos no CRM e '+published.length+' publicados na API pública.');
+  }
+
   async function load(query) {
     await command('Page.navigate', {url: origin + '/?' + query});
     await until(() => evaluate(`location.search === ${JSON.stringify('?' + query)} && document.readyState === 'complete'`));
@@ -171,7 +415,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       navOnRight: Math.abs(navBox.right - box.right) < 1,
       buttonStyles: buttons.map(button => {
         const css = getComputedStyle(button);
-        return [button.textContent, css.backgroundColor, css.color, css.borderRadius];
+        return [button.querySelector("svg")?.getAttribute("class").split(" ").at(-1), css.backgroundColor, css.color, css.borderRadius];
       }),
       typography: quote && [getComputedStyle(quote).fontFamily, getComputedStyle(author).fontFamily,
         getComputedStyle(quote).textAlign, getComputedStyle(author).textAlign],
@@ -200,7 +444,8 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   for (let count = 0; count <= 4; count++) {
     await load('count=' + count);
     const state = await layout();
-    assert.deepEqual([state.count, state.hidden, state.links, state.controls], [count, count === 0, [count === 0, count === 0], count <= 3]);
+    const hidden = count < 3;
+    assert.deepEqual([state.count, state.hidden, state.links, state.controls], [hidden ? 0 : count, hidden, [hidden, hidden], count <= 3]);
     if (count === 4) assertPartialNext(state);
   }
   await evaluate("sessionStorage.removeItem('yti:testimonials-viewed')");
@@ -209,17 +454,17 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   assert.deepEqual(state.disabled, [true, false]);
   assert.deepEqual(state.targets, [[44, 44], [44, 44]]);
   assert.equal(state.text, quote);
-  assert.deepEqual(state.sectionOrder, ['sobre', 'anunciar']);
+  assert.deepEqual(state.sectionOrder, ['diferenciais', 'como-funciona']);
   assert.equal(state.navOnRight, true);
   assert.deepEqual(state.buttonStyles, [
-    ['<', 'rgb(245, 242, 235)', 'rgb(44, 74, 62)', '12px'],
-    ['>', 'rgb(44, 74, 62)', 'rgb(255, 255, 255)', '12px'],
+    ['lucide-chevron-left', 'rgb(245, 242, 235)', 'rgb(44, 74, 62)', '12px'],
+    ['lucide-chevron-right', 'rgb(44, 74, 62)', 'rgb(255, 255, 255)', '12px'],
   ]);
   assert.match(state.typography[0], /Caveat/);
   assert.match(state.typography[1], /Inter/);
   assert.deepEqual(state.typography.slice(2), ['left', 'right']);
   assert.equal(state.quoteColor, 'rgb(200, 109, 81)');
-  assert.equal(state.verticalAlignment, 'center');
+  assert.ok(['flex-start','flow-start','start'].includes(state.verticalAlignment));
   assert.equal(state.cardHeight[0], state.cardHeight[1]);
   assert.equal(state.review, false);
   assertPartialNext(state);
@@ -292,10 +537,11 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   await command('Emulation.setTouchEmulationEnabled', {enabled: true});
   await load('count=1&mobile=1');
   state = await layout();
-  assert.ok(state.pageFits && state.controls && Math.abs(state.visible[0] - state.width) < 1);
+  assert.ok(state.pageFits && state.controls && state.hidden);
   assert.equal(await evaluate("document.querySelector('#testimonials-track').scrollWidth - document.querySelector('#testimonials-track').clientWidth"), 0);
   await load('count=2&mobile=1');
-  assertPartialNext(await layout(), 1);
+  assert.equal((await layout()).hidden, true);
+  assert.deepEqual(await evaluate('testimonialCalls'), []);
   await load('count=8&mobile=1');
   assertPartialNext(await layout(), 1);
   await evaluate("document.querySelector('#testimonials-track').scrollIntoView({block: 'center', behavior: 'instant'})");
@@ -326,6 +572,755 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       await delay(300);
       metrics[index].push(await evaluate('window.metrics'));
     }
+  }
+  await command('Emulation.setTouchEmulationEnabled', {enabled:false});
+  for (const width of [360,390,430,768,1280]) {
+    await viewport(width);
+    const filterStyle = selector => evaluate('(() => {const el=document.querySelector('+JSON.stringify(selector)+'); const css=getComputedStyle(el); return [el.offsetHeight,...["borderRadius","padding","borderWidth","fontSize","fontWeight","fontFamily","lineHeight","backgroundColor","color","borderStyle","transitionProperty","transitionDuration"].map(key=>css[key])]})()');
+    const hover = async selector => {
+      const {x,y} = await evaluate("(() => {const el=document.querySelector("+JSON.stringify(selector)+");el.scrollIntoView({block:'center',behavior:'instant'});const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()");
+      await command('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+      await until(() => evaluate("document.querySelector("+JSON.stringify(selector)+").matches(':hover')"));
+      await delay(200);
+    };
+    const clearHover = async () => {
+      await command('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
+      await evaluate("window.scrollTo({top:0,behavior:'instant'})");
+    };
+    let homeFilter, homeSelected, homeHovered, homeShareStyle, homeContactStyle, homeContactHover;
+    for (const path of ['/?count=4&articles=4&properties=1','/blog','/blog/arquivo','/blog/guia-sintetico-1','/app/']) {
+      await command('Page.navigate',{url:origin+path});
+      await until(() => evaluate('document.readyState === "complete" && location.pathname + location.search === ' + JSON.stringify(path)));
+      assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,width+'px '+path);
+      if (path.startsWith('/?')) {
+        homeShareStyle = await articleButtonStyle(ownerSubmit);
+        homeContactStyle = await articleButtonStyle('#sobre [data-contact-origin=broker]');
+        await hover('#sobre [data-contact-origin=broker]');
+        homeContactHover = await articleButtonStyle('#sobre [data-contact-origin=broker]');
+        await clearHover();
+        homeFilter = await filterStyle('[data-fin=Comprar]');
+        homeSelected = await filterStyle('[data-fin=Todos]');
+        await hover('[data-fin=Comprar]');
+        homeHovered = await filterStyle('[data-fin=Comprar]');
+        assert.notEqual(homeHovered[8],homeFilter[8]);
+        await clearHover();
+        await until(() => evaluate("!!document.querySelector('#blog-track [data-blog-cover] img')"));
+        await evaluate("document.querySelector('#blog-track [data-blog-cover] img').loading = 'eager'");
+        await until(() => evaluate("document.querySelector('#blog-track [data-blog-cover] img').naturalWidth > 0"));
+        const footer = await evaluate("document.querySelector('footer').textContent");
+        assert.match(footer,/Regiões de Atuação\s+Atendimento em Resende, Itatiaia \(incluindo Penedo\), Quatis e Porto Real\./);
+        assert.ok(await evaluate(`(() => {
+          const toggle=document.getElementById('property-filters-toggle');
+          const filters=document.getElementById(toggle.getAttribute('aria-controls'));
+          const floating=document.querySelector('[data-contact-origin=floating_button]');
+          const marker=document.querySelector('#inicio .bg-whatsapp');
+          const closed=filters.hidden && toggle.getAttribute('aria-expanded')==='false';
+          const buy=document.querySelector('[data-fin=Comprar]');
+          const parity=['height','borderRadius','fontSize'].every(key=>getComputedStyle(buy)[key]===getComputedStyle(toggle)[key]);
+          const integrated=filters.parentElement.contains(toggle) && getComputedStyle(filters).borderTopWidth==='0px';
+          const toolbar=[...document.querySelectorAll('[data-fin],#results-counter')].every(el=>el.getClientRects().length);
+          toggle.click();
+          const footerLink=document.querySelector('footer [data-contact-origin=footer]');
+          const hero=document.querySelector('[data-cta-origin=hero]');
+          const rgb=value=>value.match(/[\\d.]+/g).slice(0,3).map(Number);
+          const luma=input=>rgb(input).map(value=>value/255).map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4).reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0);
+          const primary=getComputedStyle(hero);
+          const ratio=(luma(primary.color)+.05)/(luma(primary.backgroundColor)+.05);
+          const footerContrast=(luma(getComputedStyle(footerLink).color)+.05)/(luma(getComputedStyle(footerLink.closest("footer")).backgroundColor)+.05);
+          return parity && integrated && footerContrast>=4.5 && closed && toolbar && footerLink.offsetHeight>=44 && getComputedStyle(footerLink).color==="rgb(255, 194, 174)" && !filters.hidden && toggle.getAttribute('aria-expanded')==='true' && toggle.offsetHeight>=44 && toggle.offsetWidth>=44 &&
+            getComputedStyle(marker).backgroundColor==='rgb(37, 211, 102)' && floating.offsetHeight===56 && floating.offsetWidth===56 && getComputedStyle(floating).borderRadius==="9999px" && !floating.textContent.trim() &&
+            hero.textContent.trim()==='Ver imóveis disponíveis' && ratio>=4.5 && !!document.querySelector('.testimonial-card .testimonial-attribution strong') &&
+            [...document.querySelectorAll('.property-type-controls button')].every(btn=>btn.querySelector('svg') && (!btn.getClientRects().length || btn.offsetHeight>=44 && btn.offsetWidth>=44));
+        })()`));
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('.faq-sign')).color"),'rgb(147, 67, 47)');
+        if ([360,390,430,1280].includes(width)) {
+          const labels = await evaluate(`(() => {
+            const properties=['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textTransform','display','color','backgroundColor','padding','borderWidth','borderStyle','borderRadius'];
+            const ids=['#anunciar','#diferenciais','#depoimentos','#como-funciona','#faq'];
+            const expected=['Proprietários','Confiança em cada etapa','Confiança comprovada','Como funciona','Dúvidas frequentes'];
+            const luminance=value=>value.match(/[\\d.]+/g).slice(0,3).map(Number).map(c=>c/255)
+              .map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
+            return ids.map((id,i)=>{
+              const label=[...document.querySelectorAll(id+' span')].find(node=>node.textContent===expected[i]);
+              const css=getComputedStyle(label);
+              let surface=label;
+              while (surface && getComputedStyle(surface).backgroundColor==='rgba(0, 0, 0, 0)') surface=surface.parentElement;
+              const background=getComputedStyle(surface).backgroundColor;
+              const pair=[css.color,background].map(luminance).sort((a,b)=>a-b);
+              return {style:Object.fromEntries(properties.map(key=>[key,css[key]])),background,contrast:(pair[1]+.05)/(pair[0]+.05)};
+            });
+          })()`);
+          for (const label of labels) {
+            assert.deepEqual(label.style,labels[0].style,width+'px rótulos de seção');
+            assert.ok(label.contrast>=4.5,width+'px contraste do rótulo');
+          }
+          t.diagnostic('Rótulos de seção '+width+'px '+JSON.stringify({style:labels[0].style,surfaces:labels.map(({background,contrast})=>({background,contrast}))}));
+        }
+        if ([360,390,430,1280].includes(width)) {
+          const cards = await evaluate(`(() => {
+            const grid=document.getElementById('hero-highlights');
+            const entries=[...grid.children];
+            const luma=rgb=>rgb.map(c=>c/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
+            const rgb=value=>value.match(/[\\d.]+/g).map(Number);
+            const contrast=(foreground,background)=>{
+              const base=rgb(background);
+              const [r,g,b,a=1]=rgb(foreground);
+              const blended=[r,g,b].map((channel,i)=>channel*a+base[i]*(1-a));
+              const pair=[luma(blended),luma(base.slice(0,3))].sort((a,b)=>a-b);
+              return (pair[1]+.05)/(pair[0]+.05);
+            };
+            return {
+              columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+              fits:entries.every(card=>[card,...card.querySelectorAll('p')].every(el=>el.scrollWidth<=el.clientWidth)),
+              icons:entries.map(card=>{const box=card.firstElementChild;return [box.offsetWidth,box.offsetHeight];}),
+              boxes:entries.map(card=>{const r=card.getBoundingClientRect();return [r.top,r.height];}),
+              contrast:entries.flatMap(card=>[...card.querySelectorAll('p')].map(node=>
+                contrast(getComputedStyle(node).color,getComputedStyle(card).backgroundColor))),
+            };
+          })()`);
+          assert.equal(cards.columns,width<640?1:3);
+          assert.ok(cards.fits && cards.contrast.every(ratio=>ratio>=4.5));
+          assert.deepEqual(cards.icons,[[44,44],[44,44],[44,44]]);
+          if (width>=640) assert.ok(cards.boxes.every(box=>box[0]===cards.boxes[0][0] && box[1]===cards.boxes[0][1]));
+          t.diagnostic('Cards do hero '+width+'px '+JSON.stringify(cards));
+        }
+        const blog = await evaluate(`(() => {
+          const track=document.getElementById('blog-track');
+          const b=track.getBoundingClientRect();
+          const cards=[...track.children].map(el=>el.getBoundingClientRect());
+          return {full:cards.filter(el=>el.right<=b.right+1).length,partial:(b.right-cards[3].left)/cards[3].width,
+            cta:document.querySelector('#blog [data-cta-origin]').offsetHeight,
+            featured:track.firstElementChild.textContent.includes('Destaque'),
+            target:[...document.querySelectorAll('#blog button')].every(el=>el.offsetHeight>=44&&el.offsetWidth>=44),
+            metadata:!!track.querySelector('time'),read:track.textContent.includes('Ler artigo →')&&track.textContent.includes('2 min')};
+        })()`);
+        assert.ok(blog.featured && blog.metadata && blog.read && blog.target && blog.cta>=44);
+        await command('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
+        await delay(180);
+        const controls = await evaluate("(() => {const read=(el,keys)=>keys.map(key=>getComputedStyle(el)[key]);const ctaKeys=['height','borderRadius','fontSize','fontWeight','fontFamily','padding','borderWidth','backgroundColor','color'];const arrowKeys=['width','height','borderRadius','borderWidth','borderColor','backgroundColor','color','boxShadow','opacity']; const cta=document.querySelector('#blog [data-cta-origin]');const arrows=id=>[...document.querySelectorAll('button[aria-controls='+id+']')].map(el=>[read(el,arrowKeys),el.disabled,el.querySelector('svg')?.innerHTML]);return {cta:read(cta,ctaKeys),buy:read(document.querySelector('[data-fin=Comprar]'),ctaKeys),target:cta.offsetWidth,gap:parseFloat(getComputedStyle(document.querySelector('#blog .editorial-controls')).gap),blog:arrows('blog-track'),testimonials:arrows('testimonials-track')};})()");
+        assert.deepEqual(controls.cta,controls.buy);
+        assert.deepEqual(controls.blog,controls.testimonials);
+        assert.ok(controls.target>=44 && controls.gap>=8 && controls.blog.every(([box])=>parseFloat(box[0])>=44 && parseFloat(box[1])>=44));
+        for (const [bg,fg] of [controls.cta.slice(-2),...controls.blog.map(([box])=>box.slice(5,7))]) {
+          const pair=[luminance(bg),luminance(fg)].sort((a,b)=>a-b);
+          assert.ok((pair[1]+.05)/(pair[0]+.05)>=4.5);
+        }
+        t.diagnostic(width+'px controles do Blog '+JSON.stringify({cta:controls.cta.slice(0,3),navegacao:controls.blog[0][0].slice(0,3),gap:controls.gap}));
+        if(width===1280) {assert.equal(blog.full,3);assert.ok(Math.abs(blog.partial-.15)<.01);}
+        await evaluate("openPropertyModal('YTI-0001')");
+        const details=await evaluate(`(() => {const btn=document.getElementById('interest-submit'); const css=getComputedStyle(btn);
+          return [css.color,css.backgroundColor,btn.offsetHeight];})()`);
+        assert.equal(details[0],'rgb(255, 255, 255)');
+        assert.ok(details[2]>=44 && (luminance(details[0])+.05)/(luminance(details[1])+.05)>=4.5);
+        await evaluate("closePropertyModal()");
+        t.diagnostic(width+'px Blog e detalhes '+JSON.stringify({blog,details}));
+        const shelves = await evaluate(`['.property-type-track','#testimonials-track','#how-track','#blog-track'].map(selector=>{
+          const element=document.querySelector(selector);
+          const css=getComputedStyle(element);
+          const webkit=getComputedStyle(element,'::-webkit-scrollbar');
+          return [css.scrollbarWidth,webkit.display,webkit.width,webkit.height,css.overflowX,css.scrollSnapType,element.scrollWidth>element.clientWidth];
+        })`);
+        for (const shelf of shelves) assert.deepEqual(shelf,['none','none','0px','0px','auto','x mandatory',true]);
+        const geometry = await evaluate(`(() => {
+          const clear = document.querySelector('button[onclick="resetFilters()"]');
+          const buttons = ['#como-funciona [data-contact-origin="como_funciona"]'].map(selector => document.querySelector(selector));
+          const style = element => {
+            const css = getComputedStyle(element);
+            return [element.offsetHeight,css.padding,css.border,css.borderRadius,css.fontFamily,css.fontSize,css.fontWeight,css.backgroundColor,css.color];
+          };
+          const questions = [...document.querySelectorAll('[data-faq]')];
+          const faq = questions[0].parentElement.parentElement;
+          const track = document.getElementById('how-track');
+          const cards = [...track.children];
+          const gap = Math.max(8,Math.min(innerWidth*.02,16));
+          const rect = element => element.getBoundingClientRect();
+          const mobile = innerWidth < 768;
+          const initialWidth = rect(cards[0]).width;
+          const initialHeight = rect(cards[0]).height;
+          const preview = (rect(track).right-rect(cards[1]).left)/rect(cards[1]).width;
+          let baseline;
+          if (mobile) {
+            track.style.setProperty('--how-width','calc((100% - var(--editorial-gap)) / 1.15 * .7)');
+            track.style.setProperty('--how-padding-block','1rem');
+            baseline = {width:rect(cards[0]).width,height:rect(cards[0]).height};
+            track.style.removeProperty('--how-width');
+            track.style.removeProperty('--how-padding-block');
+          }
+          const cta = [...document.querySelectorAll('.final-cta-actions a')];
+          const service = document.querySelector('.footer-service-area');
+          const lineCount = element => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return new Set([...range.getClientRects()].map(box=>box.top)).size;
+          };
+          const next = document.querySelector('[aria-controls="how-track"][data-step="1"]');
+          next.click();
+          return {
+            buttons: buttons.map(style), clear:style(clear),
+            faqWidth:rect(faq).width/rect(faq.parentElement).width,
+            signs:questions.map(button=>Boolean(button.querySelector('.faq-sign svg')) && button.offsetHeight>=44 && button.offsetWidth>=44),
+            answers:questions.map(button=>document.getElementById(button.getAttribute('aria-controls')).textContent),
+            width:initialWidth, height:initialHeight, preview, baseline,
+            expectedWidth:mobile?(track.clientWidth-10)/1.15:.7*(track.clientWidth-3*gap)/3.15,
+            footerLines:lineCount(service), ctaLines:cta.map(lineCount), ctaStyles:cta.map(link=>[getComputedStyle(link).fontFamily,getComputedStyle(link).lineHeight,getComputedStyle(link).fontSize,getComputedStyle(link).fontWeight]),
+            cta:cta.map(link=>[rect(link).width,rect(link).height,rect(link).top,getComputedStyle(link).backgroundColor,
+              getComputedStyle(link).color,getComputedStyle(link).fontSize,getComputedStyle(link).fontWeight,link.getAttribute('href'),
+              link.dataset.ctaOrigin,link.dataset.contactOrigin]),
+            watermarks:cards.map(card=>{
+              const panel=card.firstElementChild;
+              const watermark=panel.querySelector('.how-watermark');
+              const number=watermark.firstElementChild;
+              const copy=panel.querySelector('.how-copy');
+              const css=getComputedStyle(watermark);
+              return {number:number.textContent,ratio:parseFloat(getComputedStyle(number).fontSize)/watermark.clientHeight,
+                color:css.color,hidden:watermark.getAttribute('aria-hidden'),pointer:css.pointerEvents,select:css.userSelect,
+                position:css.position,overflow:getComputedStyle(panel).overflow,
+                layers:[css.zIndex,getComputedStyle(copy).zIndex],heading:getComputedStyle(copy.querySelector('h3')).color,
+                description:getComputedStyle(copy.querySelector('p')).color,
+                top:rect(copy).top-rect(panel).top,previousBadge:Boolean(panel.querySelector('.text-2xl.font-extrabold'))};
+            }),
+            separators:track.querySelectorAll('.how-connector').length,
+            chevrons:cards.map((card,i)=>{
+              const panel=card.firstElementChild;
+              const css=getComputedStyle(panel);
+              const bounds=rect(panel);
+              const content=panel.querySelector('.how-copy');
+              const copy=rect(content);
+              const range=document.createRange();
+              range.selectNodeContents(content);
+              const contentFits=[...range.getClientRects()].every(line=>
+                line.left>=copy.left-1 && line.right<=copy.right+1 && line.top>=bounds.top && line.bottom<=bounds.bottom);
+              return {clip:css.clipPath, shadow:getComputedStyle(card).filter, background:css.backgroundColor,
+                gap:i ? rect(card).left-rect(cards[i-1]).right : null,
+                left:copy.left-bounds.left,right:bounds.right-copy.right,
+                contentFits};
+            }),
+            scroll:track.scrollLeft, stride:Math.min(cards[1].offsetLeft-cards[0].offsetLeft,track.scrollWidth-track.clientWidth),
+          };
+        })()`);
+        assert.ok(geometry.clear[0] >= 44);
+        for (const button of geometry.buttons) assert.deepEqual(button,geometry.clear);
+        assert.ok(Math.abs(geometry.faqWidth-1)<.01);
+        assert.equal(geometry.signs.length,8);
+        assert.ok(geometry.signs.every(Boolean));
+        assert.ok(geometry.answers.every(answer=>answer.startsWith('R. ')));
+        assert.ok(Math.abs(geometry.width-geometry.expectedWidth)<1,width + "px: " + geometry.width + " vs " + geometry.expectedWidth);
+        if(width<768) {
+          assert.ok(geometry.width>geometry.baseline.width && geometry.height<geometry.baseline.height);
+          assert.ok(Math.abs(geometry.preview-.15)<.01);
+        }
+        const [whatsapp,properties]=geometry.cta;
+        assert.equal(whatsapp[0],properties[0]);
+        assert.equal(whatsapp[1],properties[1]);
+        assert.ok(whatsapp[1]>=44 && whatsapp[1]<=48);
+        assert.deepEqual(geometry.ctaLines,[1,1]);
+        assert.deepEqual(geometry.ctaStyles[0],geometry.ctaStyles[1]);
+        assert.match(geometry.ctaStyles[0][0],/Plus Jakarta Sans/);
+        assert.deepEqual(geometry.ctaStyles[0].slice(1),['14px','14px','700']);
+        assert.equal(whatsapp[2]===properties[2],width>=640);
+        assert.deepEqual(properties.slice(3),['rgb(255, 255, 255)','rgb(44, 74, 62)','14px','700','#imoveis','cta_final',null]);
+        assert.equal(whatsapp[9],'cta_final');
+        const colors = await evaluate(`(() => {
+          const eyebrow=document.querySelector('#fale-com-a-ieda .text-terracotta-on-dark');
+          const help=document.querySelector('#faq [data-contact-origin=faq]');
+          return {color:getComputedStyle(eyebrow).color,bg:getComputedStyle(eyebrow.parentElement).backgroundColor,
+            help:[help.offsetWidth,help.offsetHeight,getComputedStyle(help).color,getComputedStyle(help).backgroundColor]};
+        })()`);
+        assert.ok((luminance(colors.color)+.05)/(luminance(colors.bg)+.05)>=4.5);
+        assert.ok(colors.help.slice(0,2).every(n=>n>=44));
+        assert.ok((luminance(colors.help[2])+.05)/(luminance(colors.help[3])+.05)>=4.5);
+        assert.ok((luminance(whatsapp[4])+.05)/(luminance(whatsapp[3])+.05)>=4.5);
+        assert.deepEqual(geometry.watermarks.map(item=>item.number),['1','2','3','4','5','6']);
+        for(const item of geometry.watermarks) {
+          assert.ok(item.ratio >= .89 && item.ratio <= .91);
+          assert.deepEqual([item.color,item.hidden,item.pointer,item.select,item.position,item.overflow],
+            ['rgba(44, 74, 62, 0.09)','true','none','none','absolute','hidden']);
+          assert.deepEqual(item.layers,['0','10']);
+          assert.deepEqual([item.heading,item.description],['rgb(44, 74, 62)','rgb(35, 40, 37)']);
+          assert.ok(Math.abs(item.top-(width<768?12:16))<=1 && !item.previousBadge);
+        }
+        assert.equal(geometry.separators,0);
+        assert.equal(geometry.chevrons.length,6);
+        const first = 'polygon(0px 0px, calc(100% - 22px) 0px, 100% 50%, calc(100% - 22px) 100%, 0px 100%)';
+        const middle = first.slice(0,-1)+', 22px 50%)';
+        const last = 'polygon(0px 0px, 100% 0px, 100% 100%, 0px 100%, 22px 50%)';
+        for (const [i,card] of geometry.chevrons.entries()) {
+          assert.equal(card.clip,i===0?first:i===5?last:middle);
+          assert.match(card.shadow,/drop-shadow/);
+          assert.equal(card.background,'rgb(255, 255, 255)');
+          assert.ok(card.contentFits && card.left >= (i===0 ? 16 : 38) && card.right >= (i===5 ? 16 : 38),JSON.stringify(card));
+          if (i) assert.ok(Math.abs(card.gap-(width<768 ? 10 : -10))<1);
+        }
+        assert.ok(Math.abs(geometry.scroll-geometry.stride)<2);
+        await until(() => evaluate("howNavigation.some(event=>event.direction==='next' && event.step_number>=2 && event.step_number<=6)"));
+        await evaluate("document.querySelector('[aria-controls=how-track][data-step=\"-1\"]').click()");
+        await until(() => evaluate("howNavigation.some(event=>event.direction==='prev' && event.step_number===1)"));
+        await evaluate("document.querySelector('[aria-controls=blog-track][data-step=\"1\"]').click()");
+        await until(() => evaluate("document.getElementById('blog-track').scrollLeft>0"));
+        await until(() => evaluate("document.querySelector('[aria-controls=blog-track][data-step=\"-1\"]').getAttribute('aria-disabled')==='false'"));
+        await evaluate("document.querySelector('[aria-controls=blog-track][data-step=\"-1\"]').click()");
+        await until(() => evaluate("document.getElementById('blog-track').scrollLeft===0 && !document.querySelector('[aria-controls=blog-track][data-step=\\\"1\\\"]').disabled"));
+        await evaluate("document.getElementById('blog-track').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}))");
+        await until(() => evaluate("document.getElementById('blog-track').scrollLeft>0"));
+        const howPosition = () => evaluate("document.getElementById('how-track').scrollLeft");
+        await evaluate("document.getElementById('how-track').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}))");
+        await until(async () => (await howPosition()) > 0);
+        await until(() => evaluate("document.querySelector('[aria-controls=how-track][data-step=\"-1\"]').getAttribute('aria-disabled')==='false'"));
+        await evaluate("document.getElementById('how-track').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'}))");
+        await until(async () => (await howPosition()) === 0);
+        if (width === 360) {
+          await command('Emulation.setTouchEmulationEnabled',{enabled:true});
+          await evaluate("document.getElementById('how-track').scrollIntoView({block:'center',behavior:'instant'})");
+          const y = await evaluate("Math.round(document.getElementById('how-track').getBoundingClientRect().top + 30)");
+          await command('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:285,y}]});
+          for (const x of [245,200,155,110,65]) await command('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y}]});
+          await command('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+          await until(async () => (await howPosition()) > 0);
+          await command('Emulation.setTouchEmulationEnabled',{enabled:false});
+        }
+        t.diagnostic(width+'px: CTA '+properties[0].toFixed(1)+' × '+properties[1]+'px por botão, rodapé '+geometry.footerLines+' linha(s), chevrons '+geometry.width.toFixed(1)+' × '+geometry.height.toFixed(1)+'px'+(width<768?', próximos '+(geometry.preview*100).toFixed(1)+'%, altura anterior '+geometry.baseline.height.toFixed(1)+'px':''));
+      }
+      if (path === '/app/') {
+        await until(() => evaluate("document.querySelector('#crm-today-data .meu-dia-start') !== null"));
+        assert.match(await evaluate("document.getElementById('meu-dia-focus').textContent"),/^Olá, Iêda\./);
+        assert.equal(await evaluate("Boolean(document.querySelector('[data-crm-module=blog]')) && !window.YTIConsent"),true);
+        await evaluate("document.querySelector('[data-crm-module=blog]').click()");
+        assert.equal(await evaluate("!document.getElementById('view-blog').classList.contains('hidden')"),true);
+        await until(() => evaluate("document.querySelector('[data-blog-testimonials]').textContent === '1'"));
+        assert.ok(await evaluate("document.getElementById('blog-editor').hidden"));
+        await evaluate("document.querySelector('[data-blog-new]').click()");
+        await until(() => evaluate("!document.getElementById('blog-editor').hidden"));
+        assert.match(await evaluate("document.querySelector('#view-blog h2').textContent"), /Gestão do Blog/);
+        assert.ok(await evaluate("document.querySelector('[data-blog-new]').offsetHeight >= 44"));
+        assert.equal(await evaluate("document.querySelector('[data-blog-total]').textContent + document.querySelector('[data-blog-testimonials]').textContent"),'11');
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('.crm-blog-table tbody tr')).display"),width < 768 ? 'block' : 'table-row');
+        await evaluate("document.querySelector('[data-blog-tab=categories]').click()");
+        assert.equal(await evaluate("!document.getElementById('blog-categories-dialog').hidden && [...document.querySelectorAll('[data-blog-category-list] button')].find(el=>el.textContent==='Excluir').disabled"),true);
+        await evaluate("document.querySelector('[data-blog-tab=articles]').click()");
+        assert.ok(await evaluate("document.getElementById('blog-editor').getBoundingClientRect().width <= innerWidth"));
+        await evaluate("document.querySelector('[data-blog-publish]').click()");
+        await until(() => evaluate("!document.querySelector('[data-blog-errors]').hidden"));
+        const pasted = await evaluate(`(() => {
+          const fields = document.querySelector('#blog-editor form').elements;
+          fields.titulo.value = 'Título de teste';
+          fields.titulo.dispatchEvent(new Event('input',{bubbles:true}));
+          const data = new DataTransfer();
+          data.setData('text/html','<h2 onclick="noop()">Teste</h2><script>Suprimido</script><p><strong>negrito</strong> <em>itálico</em><img src="https://images.invalid/a.png"><a href="javascript:alert(1)">texto</a></p><table><tr><th>A</th></tr><tr><td>B</td></tr></table>');
+          const visual = document.getElementById('blog-visual-body');
+          visual.focus();
+          visual.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));
+          const preview = document.querySelector('[data-blog-preview]');
+          return {seo:fields.seo_title.value, tags:[...preview.querySelector(':scope > div').querySelectorAll('h2,strong,em,table')].map(el=>el.tagName), unsafe:!!preview.querySelector('img,a') || !!visual.querySelector('script,[onclick]') || visual.textContent.includes('Suprimido')};
+        })()`);
+        assert.deepEqual(pasted,{seo:'Título de teste',tags:['H2','STRONG','EM','TABLE'],unsafe:false});
+        assert.equal(await evaluate("[...document.querySelectorAll('[data-blog-tools] button')].every(el=>el.getAttribute('aria-label') && !el.textContent.trim() && el.querySelector('svg'))"),true);
+        assert.ok(await evaluate("document.querySelector('#blog-upload-dialog input[name=image_alt]').required"));
+        const formatted = await evaluate("(() => {const field=document.getElementById('blog-visual-body'); const selected=document.getSelection(); const select=node=>{const range=document.createRange();range.selectNodeContents(node);selected.removeAllRanges();selected.addRange(range);}; const action=title=>{const b=[...document.querySelectorAll('[data-blog-tools] button')].find(el=>el.title===title);b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));b.click();};field.innerHTML='<p>Comprar</p><p>Visitar</p><p>Negociar</p>';field.focus(); select(field);action('Lista numerada');const ordered=[...field.querySelectorAll('ol li')].map(el=>el.textContent);field.innerHTML='<p>Um título visual</p>';select(field.firstChild);action('H2');select(field.querySelector('h2'));action('Negrito');return {ordered,heading:field.querySelector('h2 strong')?.textContent,visible:field.textContent,markdown:document.querySelector('[name=corpo_md]').value,preview:!!document.querySelector('[data-blog-preview] h2 strong')};})()");
+        assert.deepEqual(formatted,{ordered:['Comprar','Visitar','Negociar'],heading:'Um título visual',visible:'Um título visual',markdown:'## **Um título visual**',preview:true});
+        await evaluate("(() => {const field=document.getElementById('blog-visual-body');field.focus();const select=getSelection();select.selectAllChildren(field)})()");
+        await command('Input.insertText',{text:'Texto digitado no editor'});
+        assert.ok(await evaluate("document.getElementById('blog-visual-body').textContent==='Texto digitado no editor' && document.querySelector('[data-blog-preview]').textContent.includes('Texto digitado no editor')"));
+        assert.ok(await evaluate("getComputedStyle(document.querySelector('[data-blog-preview]')).overflowY==='auto' && document.querySelector('#blog-editor input[name=destaque]').closest('fieldset').querySelector('legend').textContent==='Detalhes Finais'"));
+        const previewLayout = await evaluate("(() => {const field=document.getElementById('blog-visual-body');const previous=field.innerHTML;const panel=document.querySelector('[data-blog-preview]');const column=panel.parentElement;const editor=document.querySelector('[data-blog-fields]'); const update=()=>field.dispatchEvent(new Event('input',{bubbles:true}));field.innerHTML=Array(120).fill('<p>Trecho sintético para verificar a rolagem da prévia.</p>').join('');update();const before=(()=>{column.style.display='block';column.style.contain='none';panel.style.maxHeight='384px';const height=panel.getBoundingClientRect().height;panel.removeAttribute('style');column.removeAttribute('style');return height})();panel.scrollTop=120;const outer=column.getBoundingClientRect();const body=panel.getBoundingClientRect();const fields=editor.getBoundingClientRect();const css=getComputedStyle(column);const result={before,after:body.height,viewport:innerHeight,overflow:getComputedStyle(panel).overflowY,scrolls:panel.scrollTop>0,aligned:Math.abs(outer.bottom-fields.bottom)<1&&Math.abs(outer.top-fields.top)<1,remaining:outer.bottom-body.bottom-parseFloat(css.paddingBottom)-parseFloat(css.borderBottomWidth),fits:document.documentElement.scrollWidth<=innerWidth};field.innerHTML=previous;update();panel.scrollTop=0;return result})()");
+        assert.equal(previewLayout.before,384);
+        assert.equal(previewLayout.overflow,'auto');
+        assert.ok(previewLayout.scrolls && previewLayout.fits);
+        if (width >= 1024) {
+          assert.ok(previewLayout.aligned && Math.abs(previewLayout.remaining)<1 && previewLayout.after>previewLayout.before);
+        } else {
+          assert.ok(Math.abs(previewLayout.after-previewLayout.viewport*.7)<1);
+        }
+        t.diagnostic(width+'px prévia '+JSON.stringify(previewLayout));
+        assert.deepEqual(await evaluate("[...document.querySelector('[data-blog-fields]').children].slice(0,5).map(el=>el.hasAttribute('data-blog-tools') ? 'toolbar' : el.querySelector('input,textarea,select')?.name)"),['categoria_id','titulo','resumo','toolbar','corpo_md']);
+        assert.ok(await evaluate("!document.querySelector('#crm-profile-name,#crm-top-creci') && !document.body.textContent.includes('Iêda Holanda F. Sousa')"));
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-blog-post-list] td[data-label=Status] span')].map(el=>el.textContent)"),['Publicado','Destaque']);
+        assert.ok(await evaluate("[...document.querySelectorAll('[data-blog-post-list] button')].every(el=>el.textContent!=='Excluir') && document.querySelector('[data-blog-delete]').hidden"));
+        await evaluate("document.querySelector('[data-blog-post-list] button[title=Editar]').click()");
+        await until(() => evaluate("!document.querySelector('[data-blog-delete]').hidden"));
+        assert.ok(await evaluate("(() => {const body=document.getElementById('blog-visual-body'); return body.isContentEditable && ['h2','h3','strong','em','a','blockquote','ul li','ol li','table td','figure img','figcaption'].every(tag=>body.querySelector(tag)) && !body.textContent.includes('##')})()"));
+        assert.deepEqual(await evaluate("[...document.querySelector('#blog-editor form footer').children].slice(-3).map(el=>el.textContent)"),['Despublicar','Excluir','Fechar']);
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('#blog-editor select[name=property] option')].map(el=>el.value)"),['','YTI-0001','YTI-0002']);
+        assert.match(await evaluate("document.querySelector('[data-blog-properties]').textContent"),/YTI-0003/);
+        await evaluate("window.confirm = () => false; document.querySelector('[data-blog-delete]').click()");
+        assert.ok(await evaluate("!document.getElementById('blog-editor').hidden"));
+        assert.ok(await evaluate("!document.querySelector('#blog-editor [data-blog-library], #blog-editor input[type=file]') && !!document.querySelector('#blog-editor [name=capa_image_id]')"));
+        const openImages = "document.querySelector('[data-blog-upload-open]').click()";
+        const toolbar = await evaluate("(() => {const row=document.querySelector('[data-blog-tools]');const buttons=[...row.querySelectorAll('button')];return {tops:[...new Set(buttons.map(b=>b.offsetTop))],height:Math.min(...buttons.map(b=>b.offsetHeight)),width:Math.min(...buttons.map(b=>b.offsetWidth)),fits:row.scrollWidth<=row.clientWidth}})()");
+        assert.equal(toolbar.tops.length,1);
+        assert.ok(toolbar.height>=44 && toolbar.width>=44);
+        if (width === 1280) assert.ok(toolbar.fits);
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('[name=destaque]').closest('label')).fontSize"),'16px');
+        const colors = await evaluate("[getComputedStyle(document.querySelector('[data-blog-tools] button')).color,getComputedStyle(document.getElementById('blog-editor')).backgroundColor]");
+        const contrast = (luminance(colors[1])+.05)/(luminance(colors[0])+.05);
+        assert.ok(contrast>=4.5);
+        t.diagnostic(width+'px toolbar '+JSON.stringify({...toolbar,contrast}));
+        await evaluate(openImages);
+        assert.ok(await evaluate("(() => {const d=document.querySelector('#blog-upload-dialog');return d.matches(':modal') && !d.querySelector('[name=capa_image_id],[name=capa_alt],[title=\"Inserir no artigo\"]') && !!d.querySelector('button[title=Editar]') && !!d.querySelector('button[title=Excluir]')})()"));
+        await evaluate("document.querySelector('#blog-upload-dialog footer button').click()");
+        await evaluate("(() => {const cover=document.querySelector('#blog-editor [name=capa_image_id]');cover.value='1';cover.dispatchEvent(new Event('change'));document.querySelector('[data-blog-tools] [title=\"Inserir imagem\"]').click()})()");
+        await evaluate("document.querySelector('[data-blog-image-options] button').click()");
+        assert.ok(await evaluate("document.activeElement.id==='blog-visual-body' && document.querySelector('#blog-visual-body img') && document.querySelector('[name=corpo_md]').value.includes('/api/media/file/blog/1/12345678-1234-4234-a234-1234567890ab.webp') && !document.querySelector('[data-blog-cover-preview]').hidden"));
+        await evaluate(openImages);
+        assert.ok(await evaluate("document.querySelector('#blog-image-draft-dialog').matches(':modal')"));
+        await evaluate("document.querySelector('[data-blog-image-draft-no]').click()");
+        assert.ok(await evaluate("document.activeElement.id==='blog-visual-body' && !document.querySelector('#blog-upload-dialog').open"));
+        await evaluate("(() => {const original=window.fetch;window.fetch=(url,options)=>{if(url==='/api/blog-posts/1'&&options?.method==='PATCH'){window.savedVisualArticle=JSON.parse(options.body);return Promise.resolve(Response.json({id:1,status:'rascunho'}));} if(url==='/api/blog-posts/1'&&window.savedVisualArticle) return original(url,options).then(async r=>Response.json({...await r.json(),...window.savedVisualArticle,imoveis_relacionados:JSON.stringify(window.savedVisualArticle.imoveis_relacionados)}));if(url==='/api/media/blog/1/images/1') return Promise.resolve(Response.json(options?.method==='DELETE'?{status:'rascunho'}:{status:'rascunho',item:{...JSON.parse(options.body),id:1,url:'/api/media/file/blog/1/12345678-1234-4234-a234-1234567890ab.webp'}}));return original(url,options);};})()");
+        await evaluate(openImages);
+        await evaluate("document.querySelector('[data-blog-image-draft-yes]').click()");
+        await until(() => evaluate("document.querySelector('#blog-upload-dialog').matches(':modal')"));
+        assert.match(await evaluate('window.savedVisualArticle.corpo_md'),/## Panorama[\s\S]*### Etapas[\s\S]*\*\*Destaque\*\*[\s\S]*1\. Visitar[\s\S]*\| Coluna \| Valor \|/);
+        await evaluate("window.headingBeforeReopen=document.querySelector('#blog-visual-body h2');document.querySelector('#blog-upload-dialog footer button').click();document.querySelector('[data-blog-post-list] button[title=Editar]').click()");
+        await until(() => evaluate("document.querySelector('[data-blog-publish]').textContent==='Validar e Publicar no Site' && !!document.querySelector('#blog-visual-body h2') && window.headingBeforeReopen!==document.querySelector('#blog-visual-body h2')"));
+        assert.ok(await evaluate("!!document.querySelector('#blog-visual-body figcaption') && !!document.querySelector('[data-blog-preview] table')"));
+        await evaluate(openImages);
+        await evaluate("document.querySelector('[data-blog-library] button[title=Editar]').click()");
+        await evaluate("(() => {const form=document.querySelector('[data-blog-library] form');form.querySelector('input').value='Nome revisado';form.requestSubmit()})()");
+        await until(() => evaluate("document.querySelector('[data-blog-library] img')?.alt==='Nome revisado'"));
+        await evaluate("window.confirm=()=>true;document.querySelector('[data-blog-library] button[title=Excluir]').click()");
+        await until(() => evaluate("!document.querySelector('[data-blog-library] li') && !document.querySelector('#blog-editor [name=capa_image_id]').value"));
+        assert.ok(await evaluate("!document.querySelector('#blog-editor [name=corpo_md]').value.includes('/api/media/file/blog/1/12345678-1234-4234-a234-1234567890ab.webp')"));
+        await evaluate("document.querySelector('#blog-upload-dialog footer button').click()");
+        if (width === 360) {
+          await evaluate("document.querySelector('[data-blog-new]').click()");
+
+          await until(() => evaluate("document.querySelector('#blog-editor [name=titulo]').value === '' && document.querySelector('[data-blog-delete]').hidden"));
+          await evaluate("(() => {const original=window.fetch; window.fetch=(url,options)=>{if (url==='/api/blog-posts' && options?.method==='POST') return Promise.resolve(Response.json({id:2,status:'rascunho'})); if (String(url).startsWith('/api/media/blog/2/images?') && options?.method==='PUT') {window.imageUploadParts=[...options.body.keys()];window.imageUploadFormat=[options.body.get('main').type,options.body.get('width'),options.body.get('thumbWidth')];return Promise.resolve(Response.json({item:{id:2,url:'/api/media/file/blog/2/upload.webp',alt:'Foto enviada',legenda:'Legenda enviada'}},{status:201}));} return original(url,options);};const form=document.querySelector('#blog-editor form');form.elements.titulo.value='Novo artigo sintético';form.elements.categoria_id.value='1';form.querySelector('[data-blog-upload-open]').click()})()");
+          assert.ok(await evaluate("document.querySelector('#blog-image-draft-dialog').matches(':modal')"));
+          const targets = await evaluate("[...document.querySelectorAll('#blog-image-draft-dialog button')].map(el=>[el.offsetWidth,el.offsetHeight,getComputedStyle(el).color,getComputedStyle(el).backgroundColor])");
+          assert.ok(targets.every(([w,h])=>w>=44 && h>=44));
+          assert.deepEqual(targets[0].slice(2),['rgb(255, 255, 255)','rgb(44, 74, 62)']);
+          await evaluate("document.querySelector('[data-blog-image-draft-yes]').click()");
+          await until(() => evaluate("document.querySelector('#blog-upload-dialog').matches(':modal')"));
+          await evaluate("(async () => {const form=document.querySelector('#blog-upload-dialog form');const data=new DataTransfer();const canvas=document.createElement('canvas');canvas.width=1800;canvas.height=600;const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));data.items.add(new File([blob],'foto.png',{type:'image/png'}));form.elements.image_file.files=data.files;form.elements.image_file.dispatchEvent(new Event('change'));form.elements.image_alt.value='Foto enviada';form.elements.image_caption.value='Legenda enviada'})()");
+          await until(() => evaluate("document.querySelector('[data-upload-preview]').naturalWidth===480 && !document.querySelector('[data-upload-preview]').hidden"));
+          await evaluate("document.querySelector('#blog-upload-dialog form').requestSubmit()");
+          await until(() => evaluate("document.querySelector('[data-upload-feedback]').textContent.startsWith('Imagem enviada.')"));
+          assert.deepEqual(await evaluate('window.imageUploadFormat'),['image/webp','1600','480']);
+          assert.deepEqual(await evaluate('window.imageUploadParts'),['main','thumb','width','height','thumbWidth','thumbHeight']);
+          await evaluate("document.querySelector('#blog-upload-dialog footer button').click()");
+          assert.ok(await evaluate("document.querySelector('[data-blog-image-count]').textContent.includes('capa definida') && document.querySelector('#blog-editor [name=titulo]').value==='Novo artigo sintético'"));
+        }
+        if ([360,390,1280].includes(width)) {
+          const closed = () => evaluate("document.getElementById('blog-editor').hidden");
+          await evaluate((
+            function mockSaves() {
+              const fetchFixture = window.fetch;
+              let saved;
+              window.editorWrites = [];
+              window.fetch = async (url, options) => {
+                if (url === '/api/blog-posts' && options?.method !== 'POST' && saved) {
+                  const listing = await (await fetchFixture(url,options)).json();
+                  return Response.json({...listing,items:[...listing.items,saved]});
+                }
+                if ((url === '/api/blog-posts' && options?.method === 'POST') || url === '/api/blog-posts/33') {
+                  if (!options?.body) return Response.json(saved);
+                  const post = JSON.parse(options.body);
+                  window.editorWrites.push(options.method + ' ' + post.status);
+                  if (window.rejectBlogPublication) return Response.json({error:'Conflito sintético'},{status:409});
+                  saved = {...post,id:33,imoveis_relacionados:JSON.stringify(post.imoveis_relacionados),
+                    images:[{id:33,url:'/api/media/file/blog/1/12345678-1234-4234-a234-1234567890ab.webp',alt:'Capa sintética'}]};
+                  return Response.json(saved,{status:options.method === 'POST' ? 201 : 200});
+                }
+                return fetchFixture(url,options);
+              };
+            }
+          ).toString().replace(/^/, '(').concat(')()'));
+          await evaluate("document.querySelector('[data-blog-new]').click()");
+          await until(() => evaluate("document.querySelector('#blog-editor [name=titulo]').value === ''"));
+          await evaluate("(() => {const f=document.querySelector('#blog-editor form').elements; f.titulo.value='Ciclo sintético do editor'; f.categoria_id.value='1'; f.resumo.value='Resumo sintético'; const body=document.querySelector('#blog-visual-body');body.textContent='Corpo curto';body.dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('[data-blog-draft]').click()})()");
+          await until(closed);
+          const reopen = async () => {
+            const edit = "[...document.querySelectorAll('[data-blog-post-list] tr')].find(row => row.textContent.includes('Ciclo sintético do editor'))?.querySelector('button[title=Editar]')";
+            await until(async () => {
+              if (!(await closed())) return true;
+              await evaluate(edit + '?.click()');
+              return false;
+            });
+          };
+          await reopen();
+          await evaluate("document.querySelector('#blog-editor button[value=save]').click()");
+          await until(closed);
+          await reopen();
+          await evaluate("document.querySelector('[data-blog-publish]').click()");
+          assert.match(await evaluate("document.querySelector('[data-blog-errors]').textContent"),/300 caracteres/);
+          assert.equal(await closed(),false);
+          await evaluate("(() => {const body=document.querySelector('#blog-visual-body');body.textContent='Conteúdo sintético para publicação. '.repeat(12);body.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#blog-editor [name=capa_image_id]').value='33';window.rejectBlogPublication=true;document.querySelector('[data-blog-publish]').click()})()");
+          await until(() => evaluate("window.editorWrites.length === 3 && !document.querySelector('[data-blog-publish]').disabled"));
+          assert.equal(await closed(),false);
+          assert.match(await evaluate("document.querySelector('#blog-visual-body').textContent"),/Conteúdo sintético/);
+          await evaluate("window.rejectBlogPublication=false;document.querySelector('[data-blog-publish]').click()");
+          await until(closed);
+          assert.deepEqual(await evaluate('window.editorWrites'),['POST rascunho','PATCH rascunho','PATCH publicado','PATCH publicado']);
+          await reopen();
+          await evaluate("document.querySelector('[data-crm-module=dia]').click();document.querySelector('[data-crm-module=blog]').click()");
+          assert.equal(await closed(),true);
+          t.diagnostic(width + 'px: ciclo do editor do Blog, com respostas HTTP simuladas');
+        }
+        assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
+        assert.deepEqual(await evaluate('window.crmConsoleErrors'),[]);
+      } else {
+        assert.equal(await evaluate("Boolean(document.querySelector('.cookie-banner:not([hidden])'))"),true);
+        if (path.startsWith('/blog')) {
+          assert.equal(await evaluate("document.querySelector('header [data-contact-origin=header]').classList.contains('bg-terracotta') && !!document.querySelector('footer .footer-service-area')"),true);
+        }
+        if (path === '/blog') {
+          const category = '.blog-category-filters a:last-child';
+          assert.deepEqual(await filterStyle(category),homeFilter);
+          assert.deepEqual(await filterStyle('.blog-category-filters [aria-current=page]'),homeSelected);
+          await hover(category);
+          assert.deepEqual(await filterStyle(category),homeHovered);
+          await clearHover();
+          assert.equal(await evaluate("getComputedStyle(document.querySelector('.blog-back-link')).textDecorationLine"),'none');
+          await hover('.blog-back-link');
+          assert.equal(await evaluate("getComputedStyle(document.querySelector('.blog-back-link')).textDecorationLine"),'none');
+          await clearHover();
+          assert.ok(await evaluate("new Set([...document.querySelectorAll('main nav a.fin-pill')].map(a=>a.offsetTop)).size === 1"));
+          t.diagnostic(width+'px filtro '+JSON.stringify(homeFilter));
+          assert.match(await evaluate("document.querySelector('main h1').textContent"), /Artigos e orientações imobiliárias/);
+          assert.ok(await evaluate("!document.querySelector('#arquivo') && document.querySelector('main a[href=\"/blog/arquivo\"]').textContent.includes('(7)')"));
+          assert.equal(await evaluate("document.querySelector('main nav [aria-current=page]').textContent"),'Todas');
+          assert.equal(await evaluate("getComputedStyle(document.querySelector('main ul')).gridTemplateColumns.split(' ').length"), width < 768 ? 1 : width < 1024 ? 2 : 3);
+          assert.ok(await evaluate("document.querySelector('#public-header') && document.querySelector('#public-footer') && document.querySelector('[data-contact-origin=floating_button]') ? true : false"));
+        }
+        if (path === '/blog' || path === '/blog/arquivo') {
+          await evaluate("document.querySelectorAll('main [data-blog-cover] img').forEach(img=>img.loading='eager')");
+          await until(() => evaluate("[...document.querySelectorAll('main [data-blog-cover] img')].slice(0,2).every(img=>img.naturalWidth>0)"));
+          const covers = await evaluate("[...document.querySelectorAll('main [data-blog-cover] img')].slice(0,2).map(img=>({orientation:Math.sign(img.naturalWidth-img.naturalHeight),width:img.offsetWidth,height:img.offsetHeight,card:img.closest('li').getBoundingClientRect().height,fit:getComputedStyle(img).objectFit,position:getComputedStyle(img).objectPosition}))");
+          assert.deepEqual(covers.map(c=>c.orientation),[1,-1]);
+          assert.ok(covers.every(c=>Math.abs(c.width/c.height-16/9)<.03 && c.fit==='cover' && c.position==='50% 50%'));
+          assert.ok(Math.abs(covers[0].card-covers[1].card)<1);
+        }
+        if (path === '/blog/arquivo') {
+          assert.equal(await evaluate("document.querySelectorAll('#arquivo [data-blog-origin=arquivo]').length"),6);
+          assert.ok(await evaluate("document.querySelector('#arquivo nav a').href.endsWith('/blog/arquivo?arq_page=2#arquivo')"));
+        }
+        if (path.startsWith('/blog/') && path !== '/blog/arquivo') {
+          assert.equal(await evaluate("document.querySelector('article nav [aria-current=page]').textContent"),'Compra');
+          assert.equal(await evaluate("getComputedStyle(document.querySelector('.blog-article-cover > div')).aspectRatio"),'16 / 9');
+          const type = await evaluate("(() => {const css=el=>getComputedStyle(el);return {body:[...document.querySelectorAll('.blog-prose :is(p,li,blockquote,h2,h3)')].map(el=>css(el).fontSize),captions:[...document.querySelectorAll('[data-blog-article] figcaption')].map(el=>[css(el).textAlign,css(el).fontStyle,css(el).fontSize,css(el).marginTop])}})()");
+          assert.deepEqual(type.body,['18px','15px','16px','15px','15px']);
+          assert.deepEqual(type.captions,Array.from({length:2},()=>['center','italic','12px','8px']));
+          assert.ok(await evaluate("document.querySelector('[data-blog-share=whatsapp]').offsetHeight >= 44 && !!document.querySelector('[data-blog-share=copy_link] svg')"));
+          assert.equal(await evaluate("document.querySelector('[data-blog-cta]').textContent"),'Conversar sobre este tema');
+          assert.ok(await evaluate("!!document.querySelector('main a[href^=\\\"/imoveis/\\\"]')"));
+          assert.ok(await evaluate("[...document.querySelectorAll('section h2')].some(el=>el.textContent==='Leia também')"));
+          const ctaSelector = '[data-blog-cta]';
+          const ctaStyle = await articleButtonStyle(ctaSelector);
+          assert.deepEqual(ctaStyle,homeContactStyle);
+          await hover(ctaSelector);
+          const ctaHover = await articleButtonStyle(ctaSelector);
+          assert.deepEqual(ctaHover,homeContactHover);
+          await clearHover();
+          const shares = await Promise.all(['whatsapp','copy_link'].map(channel => articleButtonStyle('[data-blog-share='+channel+']')));
+          for (const style of shares) {
+            assert.deepEqual(style,homeShareStyle);
+            assert.equal(style.at(-1),'8px');
+          }
+          const targets = await evaluate("(() => { const share=[...document.querySelectorAll('[data-blog-share]')];const rects=share.map(el=>el.getBoundingClientRect());const [a,b]=rects;const gap=Math.max(b.left-a.right,b.top-a.bottom);return {gap,widths:[...rects,document.querySelector('[data-blog-cta]').getBoundingClientRect()].map(rect=>rect.width)} })()");
+          assert.ok(targets.gap >= 8 && targets.widths.every(n => n >= 44));
+          const luminance = color => color.match(/\d+/g).map(Number).map(value => value/255).map(value => value<=0.04045 ? value/12.92 : ((value+0.055)/1.055)**2.4).reduce((sum,value,index)=>sum+value*[0.2126,0.7152,0.0722][index],0);
+          const contrast = style => (luminance(style[9])+0.05)/(luminance(style[8])+0.05);
+          assert.ok([ctaStyle,ctaHover,...shares].every(style => style[0]>=44 && contrast(style)>=4.5));
+          t.diagnostic(width + 'px botões artigo: ' + JSON.stringify({shares:shares[0],cta:ctaStyle,alturaReferencia:homeContactStyle[0],contraste:[contrast(ctaStyle),contrast(ctaHover),contrast(shares[0])],folga:targets.gap}));
+          if (width === 360) {
+            await evaluate('(' + function exerciseSharing() {
+              const article = document.querySelector('[data-blog-article]');
+              window.capturedEditorial = [];
+              window.YTIAnalytics.trackEditorial = (event,payload) => window.capturedEditorial.push([event,payload.channel ?? null]);
+              Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async url => {window.copiedArticle = url;}}});
+              article.addEventListener('click',event => event.preventDefault());
+              for (const control of article.querySelectorAll('[data-blog-share], [data-blog-cta]')) control.click();
+            }.toString() + ')()');
+            await until(() => evaluate("document.querySelector('[data-blog-status]').textContent === 'Copiado!'"));
+            assert.equal(await evaluate("window.copiedArticle === document.querySelector('[data-blog-share=copy_link]').dataset.url"),true);
+            assert.deepEqual(await evaluate('window.capturedEditorial'),[['blog_share','whatsapp'],['blog_cta_click',null],['blog_share','copy_link']]);
+          }
+          const aligned = await evaluate("[...document.querySelector('[data-blog-article]').children].slice(0,4).map(el=>{const {left,width}=el.getBoundingClientRect();return [left,width]})");
+          assert.ok(aligned.every(box=>box[0]===aligned[0][0] && box[1]===aligned[0][1]));
+          const contact = await evaluate("(() => {const a=document.querySelector('[data-property-contact]'); const css=getComputedStyle(a);return [css.color,css.backgroundColor,a.offsetHeight,a.offsetWidth]})()");
+          assert.deepEqual(contact.slice(0,2),['rgb(255, 255, 255)','rgb(44, 74, 62)']);
+          assert.ok(contact.slice(2).every(n=>n>=44));
+          assert.ok(await evaluate("(() => { const cards=[...document.querySelectorAll('[data-blog-article] ~ section a[data-blog-card]')]; return cards.length>0 && cards.every(card=>card.children.length===1 && !card.querySelector('[data-blog-cover], img') && card.querySelector('h3') && card.querySelector('time') && card.textContent.includes('Ler artigo →')); })()"));
+          assert.ok(await evaluate("document.body.textContent.includes('Compartilhar este artigo:')"));
+          await evaluate("document.querySelector('[data-related-properties] a[data-property-modal-code]').click()");
+          assert.equal(await evaluate("document.getElementById('property-gallery-counter').textContent"),'1 / 2');
+          await until(() => evaluate("document.querySelector('#property-gallery-swipe img').naturalWidth > 0"));
+          await evaluate("movePropertyGallery(1)");
+          assert.equal(await evaluate("document.getElementById('property-gallery-counter').textContent"),'2 / 2');
+          await until(() => evaluate("(() => {const img=document.querySelector('#property-gallery-swipe img'); return img.src.endsWith('foto-2.webp') && img.naturalWidth>0})()"));
+          await evaluate("closePropertyModal()");
+          assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth && location.pathname.startsWith('/blog/')"));
+          t.diagnostic(width+'px coluna do artigo [esquerda, largura] '+JSON.stringify(aligned[0]));
+        }
+        assert.ok(await evaluate("[...document.querySelectorAll('.cookie-actions button')].filter(el=>el.getClientRects().length).every(el=>el.offsetHeight>=44)"));
+      }
+    }
+  }
+  await load('count=3&articles=0');
+  assert.equal(await evaluate("document.querySelector('#blog').hidden && [...document.querySelectorAll('[data-blog-link]')].every(el=>el.hidden)"),true);
+  await load('count=3&articles=1');
+  assert.equal(await evaluate("document.querySelector('#blog-track').children.length && !document.querySelector('#blog').hidden"),true);
+  await load('count=3&articles=3');
+  assert.equal(await evaluate("document.querySelector('#blog-track').children.length"),3);
+  const faq = await evaluate(`(()=>{const [first,second]=document.querySelectorAll('[data-faq]');
+    first.click();second.click();
+    const schema=[...document.querySelectorAll('script[type="application/ld+json"]')].map(el=>JSON.parse(el.textContent)).find(item=>item['@type']==='FAQPage');
+    return [first.getAttribute('aria-expanded'),second.getAttribute('aria-expanded'),schema.mainEntity.length,
+      schema.mainEntity[1].acceptedAnswer.text===document.getElementById(second.getAttribute('aria-controls')).textContent];
+  })()`);
+  assert.deepEqual(faq,['false','true',8,true]);
+  assert.equal(await evaluate("typeof dataLayer === 'undefined'"),true);
+  await evaluate("document.querySelector('.cookie-banner [data-cookie-accept]').click()");
+  assert.equal(await evaluate("window.YTIConsent.allowsAnalytics()"),true);
+  await evaluate("document.cookie='_ga=synthetic; Path=/'; document.cookie='_ga_TEST=synthetic; Path=/'; document.querySelector('footer [data-cookie-preferences]').click()");
+  assert.equal(await evaluate("document.querySelector('.cookie-dialog').open"),true);
+  await evaluate("document.querySelector('[data-cookie-refuse]').click()");
+  assert.equal(await evaluate("!window.YTIConsent.allowsAnalytics() && !document.cookie.includes('_ga') && JSON.parse(localStorage.getItem('yti:cookie-preferences:v1')).analytics===false"),true);
+
+  if (auditExp) {
+    const {items:published} = await (await fetch(exp+'/api/artigos')).json();
+    assert.ok(published.length,'O Wrangler local precisa de ao menos um artigo sintético publicado.');
+    const articlePath = '/blog/' + published[0].slug;
+    const sitemap = await (await fetch(exp+'/sitemap.xml')).text();
+    const propertyPath = new URL(sitemap.match(/<loc>([^<]+\/imoveis\/[^<]+)<\/loc>/)[1]).pathname;
+    for (const width of [360,390,430,1280]) {
+      await viewport(width);
+      await command('Page.navigate',{url:exp+propertyPath});
+      await until(() => evaluate('document.readyState === "complete" && location.href === ' + JSON.stringify(exp+propertyPath)));
+      const controls = await evaluate("Array.from(document.querySelectorAll('[data-contact-origin=seo_sidebar], #seo-interest button[type=submit]'), el => [getComputedStyle(el).color,getComputedStyle(el).backgroundColor,el.offsetHeight])");
+      assert.equal(controls.length,2);
+      for (const [color,background,height] of controls) {
+        assert.equal(color,'rgb(255, 255, 255)');
+        assert.equal(background,'rgb(44, 74, 62)');
+        assert.ok(height >= 44);
+      }
+      t.diagnostic(width+'px ficha SSR '+JSON.stringify(controls));
+    }
+    for (const width of [360,768,1280]) {
+      await viewport(width);
+      for (const path of ['/',propertyPath,'/blog',articlePath,'/app/']) {
+        await command('Page.navigate',{url:exp+path});
+        await until(() => evaluate('document.readyState === "complete" && location.href === ' + JSON.stringify(exp+path)));
+        if (path === '/app/') {
+          await until(() => evaluate("typeof window.loadCrmBlog === 'function'"));
+          await evaluate("document.querySelector('[data-crm-module=blog]').click()");
+          await until(() => evaluate("document.getElementById('blog-editor').hidden && document.querySelector('[data-blog-post-list] tr') !== null"));
+          assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth && document.querySelector('[data-blog-new]').offsetHeight >= 44"));
+          await evaluate("document.querySelector('[data-blog-tab=categories]').click()");
+          assert.ok(await evaluate("!document.getElementById('blog-categories-dialog').hidden && document.querySelector('[data-blog-category-list] input') !== null"));
+          continue;
+        }
+        if (path === '/blog') assert.equal(await evaluate("getComputedStyle(document.querySelector('main ul')).gridTemplateColumns.split(' ').length"),width < 768 ? 1 : width < 1024 ? 2 : 3);
+        if (path === articlePath) assert.ok(await evaluate("!!document.querySelector('.prose-yolanda') && !!document.querySelector('[data-blog-share=copy_link]') && !!document.querySelector('[data-blog-cta]')"));
+        const layout = await evaluate(`(() => {
+          const footer=document.querySelector('footer');
+          return {text:footer?.textContent, fits:document.documentElement.scrollWidth<=innerWidth};
+        })()`);
+        assert.ok(layout.text && layout.fits,width+'px '+path);
+        assert.doesNotMatch(layout.text,/Manejo|Campos Elíseos|Jardim Jalisco|Cidade Alegria|Boa Vista I e II|Mirante da (?:Serra|Colina)/);
+        if (path === '/') assert.match(layout.text,/Regiões de Atuação\s+Atendimento em Resende, Itatiaia \(incluindo Penedo\), Quatis e Porto Real\./);
+      }
+    }
+    const selectors = {
+      Funil:['#crm-greeting','#funnel-tabs-container h3','#view-funil [data-cat=Todas] span','#funnel-search','#mode-tabs-btn'],
+      CRC:['#view-crc h3','#view-crc h3','#crc-modal label','#crc-search','#view-crc [data-crc=Todos]'],
+      MeuDia:['#meu-dia-focus','.meu-dia-card h2','#meu-dia-sheet label','#meu-dia-sheet select','.meu-dia-lock'],
+      Blog:['#view-blog > section h2','#view-blog h3','#blog-editor label','#blog-editor input[name=titulo]','[data-blog-new]'],
+      Inteligencia:['#crm-report-title','.crm-week-summary h2','label[for=crm-report-period]','#crm-report-period','#crm-report-refresh'],
+    };
+    async function measure(url, width, candidate) {
+      await command('Page.navigate',{url});
+      await until(() => evaluate('document.readyState === "complete" && location.href === ' + JSON.stringify(url)));
+      for (const tab of ['dia','funil','crc','blog','inteligencia']) {
+        await evaluate('document.querySelector(' + JSON.stringify('[data-crm-module='+tab+']') + ').click()');
+        if (tab === 'blog') {
+          await evaluate("if (document.getElementById('blog-editor').hidden) document.querySelector('[data-blog-new]').click()");
+          await until(() => evaluate("!document.getElementById('blog-editor').hidden"));
+        }
+        if (tab === 'inteligencia') await until(() => evaluate("!!document.querySelector('.crm-week-summary h2')"));
+        if (candidate && ['dia','blog','inteligencia'].includes(tab)) {
+          const id = tab === 'inteligencia' ? 'analytics' : tab;
+          assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'),tab+' '+width+'px');
+          assert.ok(await evaluate(`[...document.querySelectorAll('#view-${id} button')].filter(el=>el.getClientRects().length).every(el=>el.offsetWidth>=44 && el.offsetHeight>=44)`),tab+' alvos a '+width+'px');
+        }
+      }
+      return evaluate(`Object.fromEntries(Object.entries(${JSON.stringify(selectors)}).map(([key,rows])=>[key,rows.map(selector=>{
+        const el=document.querySelector(selector); return el ? parseFloat(getComputedStyle(el).fontSize) : null;
+      })]))`);
+    }
+    for (const width of [360,390,430,1280]) {
+      await viewport(width);
+      const before = await measure(origin+'/app/?density-base',width,false);
+      const after = await measure(exp+'/app/',width,true);
+      const heading = width < 640 ? 16 : 18;
+      const card = width < 640 ? 14 : 16;
+      const field = width < 640 ? 12 : 14;
+      assert.deepEqual(after.Blog,[heading,card,field,field,12]);
+      assert.deepEqual(after.Inteligencia,[heading,card,field,field,12]);
+      assert.equal(after.MeuDia[0],heading);
+      assert.equal(after.MeuDia[1],card);
+      assert.equal(after.MeuDia[4],12);
+      assert.equal(after.Funil[3],field);
+      assert.equal(after.CRC[3],field);
+      t.diagnostic('Escala CRM '+width+'px '+JSON.stringify({before,after}));
+    }
+    const typography = {
+      home:['h1','#diferenciais h2','#diferenciais h3','#diferenciais p.mt-2','#diferenciais p.text-xs','.final-cta-actions a'],
+      property:['h1','.property-ssr-details h2',null,'.property-description','.property-detail-header span','[data-contact-origin=seo_sidebar]'],
+      list:['main h1','main li h2',null,'main li p.line-clamp-3','main li time','main nav a'],
+      article:['main h1','.prose-yolanda h2','main li h3','.prose-yolanda p','main article time','[data-blog-cta]'],
+    };
+    async function publicScale(url, selectors, checkTargets = false) {
+      await command('Page.navigate',{url});
+      await until(() => evaluate('document.readyState === "complete" && location.href === ' + JSON.stringify(url)));
+      const result = await evaluate(`(() => {
+        const selected=${JSON.stringify(selectors)};
+        const styles=selected.map(selector=>{
+          const node=selector && document.querySelector(selector);
+          if(!node) return null;
+          const css=getComputedStyle(node);
+          return [parseFloat(css.fontSize),css.fontFamily.split(',')[0].replace(/["']/g,'')];
+        });
+        const targets=[...document.querySelectorAll('body.public-blog :is(#public-header,#public-footer,main nav) :is(a,button),main [data-blog-share],main [data-blog-cta],main [data-blog-card],main [data-contact-origin=card]')].filter(el=>el.getClientRects().length);
+        const cta=document.querySelector('[data-blog-cta]');
+        const rgb=value=>value.match(/[\\d.]+/g).slice(0,3).map(Number);
+        const luma=input=>rgb(input).map(value=>value/255).map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4).reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0);
+        const contrast=(fg,bg)=>{const pair=[fg,bg].map(luma).sort((a,b)=>a-b);return (pair[1]+.05)/(pair[0]+.05)};
+        const eyebrow=document.querySelector('main .text-terracotta-on-dark');
+        const ctaContrast=cta ? contrast(getComputedStyle(cta).color,getComputedStyle(cta).backgroundColor) : null;
+        const eyebrowContrast=eyebrow ? contrast(getComputedStyle(eyebrow).color,getComputedStyle(eyebrow.closest('section')).backgroundColor) : null;
+        return {styles, fits:document.documentElement.scrollWidth<=innerWidth, targets:targets.filter(el=>el.offsetWidth<44 || el.offsetHeight<44).map(el=>[el.textContent.trim(),el.offsetWidth,el.offsetHeight]),
+          contrast:ctaContrast, eyebrowContrast};
+      })()`);
+      if (checkTargets) {
+        assert.ok(result.fits,url+' largura');
+        assert.equal(await evaluate("getComputedStyle(document.documentElement).getPropertyValue('--touch-target-min').trim()"),'44px');
+        assert.equal(await evaluate("getComputedStyle(document.body).backgroundColor"),'rgb(245, 242, 235)');
+        assert.deepEqual(result.targets,[],url+' alvos abaixo de 44 px');
+        if (result.contrast !== null) assert.ok(result.contrast>=4.5,url+' contraste do CTA');
+        if (result.eyebrowContrast !== null) assert.ok(result.eyebrowContrast>=4.5,url+' contraste do rótulo no Musgo');
+      }
+      return result.styles;
+    }
+    for (const width of [360,390,430,1280]) {
+      await viewport(width);
+      const home = await publicScale(exp+'/',typography.home);
+      const property = await publicScale(exp+propertyPath,typography.property);
+      const listBefore = await publicScale(origin+'/blog?typography-base',typography.list);
+      const articleBefore = await publicScale(origin+'/blog/guia-sintetico-1?typography-base',typography.article);
+      const list = await publicScale(exp+'/blog',typography.list,true);
+      const article = await publicScale(exp+articlePath,typography.article,true);
+      const sampleHeading = await publicScale(origin+'/blog/guia-sintetico-1',['.prose-yolanda h2']);
+      assert.deepEqual(sampleHeading[0],[18,'Plus Jakarta Sans']);
+      assert.deepEqual(list[0],home[0]);
+      assert.deepEqual(article[0],property[0]);
+      assert.deepEqual(list[3],[16,'Inter']);
+      assert.deepEqual(list[4],[12,'Inter']);
+      assert.deepEqual(article[3],[15,'Inter']);
+      assert.deepEqual(article[5],home[5]);
+      t.diagnostic('Tipografia pública '+width+'px '+JSON.stringify({home,property,listBefore,list,articleBefore,article,sampleHeading}));
+    }
+    t.diagnostic('Wrangler local: home, imóvel SSR, listagem, artigo e workspace do Blog conferidos em 360, 768 e 1280 px.');
   }
   t.diagnostic('390 px, recursos externos bloqueados, sem throttling. Base e candidato: ' + JSON.stringify(metrics));
   assert.ok(metrics[1].every(sample => sample.cls === 0 && sample.lcp <= 2500));

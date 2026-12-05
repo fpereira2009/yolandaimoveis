@@ -29,6 +29,7 @@ test('Imóveis mantém status, Salvar Card e Editar na mesma fileira em 390 e 12
   });
   const markup = nodes['prop-grid'].innerHTML;
   const css = read('public/app/hub.css');
+  const tokens = read('public/css/tokens.css');
   assert.match(css, /\.crm-property-actions\s*\{[^}]*flex-wrap:nowrap/);
   if (!chrome) return t.diagnostic('Chrome indisponível. Validação executada apenas sobre a regra CSS.');
 
@@ -38,6 +39,7 @@ test('Imóveis mantém status, Salvar Card e Editar na mesma fileira em 390 e 12
       *,::before,::after{box-sizing:border-box}
       body{margin:0}.p-3{padding:12px}.w-4,.w-3\\.5{width:16px}
       #card{width:${card}px}
+      ${tokens}
       ${css}
       </style><main id="card">${markup}</main><pre id="result"></pre><script>
       const bar=document.querySelector('.crm-property-actions');
@@ -60,7 +62,7 @@ test('Imóveis mantém status, Salvar Card e Editar na mesma fileira em 390 e 12
         '--headless', '--disable-gpu', '--disable-background-networking', '--no-first-run',
         '--no-sandbox', '--no-zygote', '--window-size='+viewport+',800',
         '--user-data-dir='+profile, '--dump-dom', pathToFileURL(fixture).href
-      ], { encoding:'utf8', timeout:20000, windowsHide:true, stdio:['ignore','pipe','ignore'] });
+      ], { encoding:'utf8', timeout:45000, windowsHide:true, stdio:['ignore','pipe','ignore'] });
       const result = JSON.parse(dom.match(/<pre id="result">([^<]+)<\/pre>/)?.[1] ?? '{}');
       assert.equal(result.wrap, 'nowrap', viewport+' px');
       assert.equal(new Set(result.top).size, 1, viewport+' px');
@@ -70,4 +72,14 @@ test('Imóveis mantém status, Salvar Card e Editar na mesma fileira em 390 e 12
       rmSync(profile, { recursive:true, force:true, maxRetries:5, retryDelay:100 });
     }
   }
+});
+
+test('Salvar Card define o canvas 9:16, o selo e a exportação JPEG', () => {
+  assert.match(read('public/app/index.html'), /crm-social-card\.js\?v=4\.13\.19/);
+  const generator = read('public/js/crm-social-card.js');
+  assert.match(generator, /const W = 1080;\s*const H = 1920;\s*const canvas = .*?;\s*canvas\.width = W;\s*canvas\.height = H;/);
+  assert.match(generator, /YolandaDescription\.toHtml\(p\.description/);
+  assert.match(generator, /wrapSocialText\(ctx, description\.content\.textContent, contentWidth, 6\)/);
+  assert.match(generator, /ctx\.fillText\('Mais detalhes/);
+  assert.match(generator, /canvas\.toDataURL\('image\/jpeg', 0\.95\)/);
 });

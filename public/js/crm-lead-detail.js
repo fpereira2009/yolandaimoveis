@@ -105,10 +105,6 @@
                        class="crm-contact-button crm-whatsapp-action">
                         <i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>
                     </a>
-                    <a href="tel:+${esc(normPhone(lead.phone))}" aria-label="Ligar para o contato" title="Ligar para o contato"
-                       class="crm-contact-button crm-phone-action">
-                        <i data-lucide="phone" class="w-5 h-5" aria-hidden="true"></i>
-                    </a>
                 </div>
 
                 <!-- Próximo follow-up + atalhos de 1 toque -->

@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Yolanda CRM">
-    <script src="/app/install.js?v=4.11.10"></script>
+    <script src="/app/install.js?v=4.13.19"></script>
     <link rel="manifest" href="/app/manifest.webmanifest" crossorigin="use-credentials">
     <link rel="icon" type="image/png" href="/img/logo.png">
     <link rel="apple-touch-icon" href="/img/logo.png">    <title>Área Restrita | Yolanda Transações Imobiliárias - Funil & CRM</title>
@@ -20,59 +20,22 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 
-    <!-- Tailwind CSS (pinned version; adicione integrity="sha384-..." após gerar o hash do bundle) -->
-    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <link rel="stylesheet" href="/css/tokens.css?v=4.13.3">
+    <link rel="stylesheet" href="/css/tailwind.min.css">
 
     <!-- Lucide Icons (pinned version; adicione integrity="sha384-..." após gerar o hash do bundle) -->
     <script src="/js/lucide-crm-469.min.js"></script>
 
-    <!-- Custom Tailwind Palette Configuration ("Moderno & Acolhedor") -->
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        sand: {
-                            DEFAULT: '#F5F2EB',
-                            border: '#E5E0D5',
-                            dark: '#EBE6DA'
-                        },
-                        moss: {
-                            DEFAULT: '#2C4A3E',
-                            light: '#3B6152',
-                            dark: '#1E342B',
-                            soft: '#EBF0EE'
-                        },
-                        terracotta: {
-                            DEFAULT: '#C86D51',
-                            hover: '#B45B3F',
-                            soft: '#F9ECE8'
-                        },
-                        charcoal: '#232825',
-                        whatsapp: '#25D366'
-                    },
-                    fontFamily: {
-                        heading: ['"Plus Jakarta Sans"', 'sans-serif'],
-                        sans: ['"Inter"', 'sans-serif'],
-                    },
-                    boxShadow: {
-                        'card': '0 2px 12px -2px rgba(44, 74, 62, 0.06)',
-                        'nav': '0 -4px 20px rgba(44, 74, 62, 0.08)'
-                    }
-                }
-            }
-        }
-    </script>
 
     <style>
         body {
-            background-color: #F5F2EB;
-            color: #232825;
-            font-family: 'Inter', sans-serif;
+            background-color: var(--color-sand);
+            color: var(--color-charcoal);
+            font-family: var(--font-body);
             -webkit-tap-highlight-color: transparent;
         }
         h1, h2, h3, h4, .font-heading {
-            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-family: var(--font-heading);
         }
         .no-scrollbar::-webkit-scrollbar {
             display: none;
@@ -85,26 +48,28 @@
             padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
         }
         @keyframes pulseHighlight {
-            0%, 100% { box-shadow: 0 0 0 0 rgba(200, 109, 81, 0); }
-            25%, 75% { box-shadow: 0 0 0 4px rgba(200, 109, 81, 0.35); border-color: #C86D51; }
+            0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-terracotta) 0%, transparent); }
+            25%, 75% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-terracotta) 35%, transparent); border-color: var(--color-terracotta); }
         }
         .card-highlight {
             animation: pulseHighlight 2.2s ease-in-out;
         }
         .property-description p + p { margin-top: .65em; }
-        .property-description h4 { font-weight: 800; color: #2C4A3E; margin: .75em 0 .3em; }
+        .property-description h4 { font-weight: 800; color: var(--color-moss); margin: .75em 0 .3em; }
         .property-description ul { list-style: disc; padding-left: 1.4em; margin: .4em 0; }
         .property-description ol { list-style: decimal; padding-left: 1.4em; margin: .4em 0; }
         .property-description li + li { margin-top: .25em; }
-        .property-rich-editor:empty:before { content: 'Descreva o imóvel ou cole um texto formatado...'; color: #8b948d; }
-        #crc-testimonial { border-left: 4px solid #C86D51; background: #F5F2EB; border-radius: 1rem; padding: 1rem; }
-        #crc-testimonial textarea, #crc-testimonial input[type="text"] { min-height: 44px; font-size: 15px; }
-        #crc-testimonial-consent-label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; }
-        #new-crc-modal button, [data-crc="Depoimento"] { min-height: 44px; }
+        .property-rich-editor:empty:before { content: 'Descreva o imóvel ou cole um texto formatado...'; color: var(--color-ink-soft); }
+        #crc-testimonial { border-left: 4px solid var(--color-terracotta); background: var(--color-sand); border-radius: var(--radius-card); padding: 1rem; }
+        #crc-testimonial textarea, #crc-testimonial input[type="text"] { min-height: var(--touch-target-min); font-size: 15px; }
+        #crc-testimonial-consent-label { display: flex; align-items: center; gap: 8px; min-height: var(--touch-target-min); font-size: 15px; }
+        #new-crc-modal button, [data-crc="Depoimento"] { min-height: var(--touch-target-min); }
         #new-crc-modal > div > div { min-height: 100dvh; }
         @media (min-width: 640px) { #new-crc-modal > div > div { min-height: 0; } }
     </style>
-    <link rel="stylesheet" href="/app/hub.css?v=4.11.10-create">
+    <link rel="stylesheet" href="/app/hub.css?v=4.13.2&amp;rev=4">
+<link rel="stylesheet" href="/css/editorial.css?v=4.13.0">
+<style>.crm-blog-dialog {width:min(48rem,calc(100% - 2rem));max-height:calc(100% - 2rem);margin:auto;padding:1.5rem;border:1px solid var(--color-sand-border);border-radius:var(--radius-card);color:var(--color-charcoal);background:var(--color-white)}.crm-blog-dialog::backdrop{background:color-mix(in srgb, var(--color-charcoal) 55.00000000000001%, transparent)}</style>
 </head>
 <body data-crm-tab="dia" class="antialiased selection:bg-moss selection:text-white">
 
@@ -118,18 +83,12 @@
                 </div>
                 <p class="font-heading font-bold text-white text-base">Yolanda Imobiliária</p>
             </div>
-            <div class="hidden lg:block p-4 mx-4 mt-4 rounded-2xl bg-moss-dark/70 border border-white/10">
-                <p id="crm-profile-name" class="font-heading font-bold text-white text-sm">Iêda Holanda F. Sousa</p>
-                <p class="text-xs text-sand font-semibold mt-0.5">CRECI-RJ 112406</p>
-                <p class="text-[11px] text-sand/80 mt-1 flex items-center gap-1">
-                    <i data-lucide="map-pin" aria-hidden="true" class="w-3 h-3"></i> Resende e Região
-                </p>
-            </div>
             <nav class="crm-menu" aria-label="Navegação do CRM">
                 <button title="Abrir Meu dia" type="button" data-crm-module="dia" aria-current="page"><i data-lucide="calendar" aria-hidden="true" class="crm-menu-icon"></i><span>Meu dia</span></button>
                 <button title="Abrir Funil de Vendas" type="button" data-crm-module="funil"><i data-lucide="kanban" aria-hidden="true" class="crm-menu-icon"></i><span>Funil de Vendas</span><span id="sidebar-leads-badge" class="crm-menu-count" aria-hidden="true">0</span></button>
                 <button title="Abrir Clientes / CRM" type="button" data-crm-module="crc"><i data-lucide="users" aria-hidden="true" class="crm-menu-icon"></i><span>Clientes / CRM</span><span id="sidebar-crc-badge" class="crm-menu-count" aria-hidden="true">0</span></button>
                 <button title="Abrir Imóveis" type="button" data-crm-module="imoveis"><i data-lucide="building-2" aria-hidden="true" class="crm-menu-icon"></i><span>Imóveis</span></button>
+                <button title="Abrir Blog" type="button" data-crm-module="blog"><i data-lucide="book-open" aria-hidden="true" class="crm-menu-icon"></i><span>Blog</span></button>
                 <button title="Abrir Inteligência Web" type="button" data-crm-module="inteligencia"><i data-lucide="bar-chart-3" aria-hidden="true" class="crm-menu-icon"></i><span>Inteligência Web</span></button>
             </nav>
             <div class="hidden lg:block p-4 border-t border-white/10">
@@ -152,7 +111,6 @@
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
                                 <h2 id="crm-greeting" class="font-heading font-extrabold text-moss text-base sm:text-lg truncate">Olá, Iêda</h2>
-                                <span id="crm-top-creci" class="hidden sm:inline-block px-2 py-0.5 rounded-md bg-moss-soft text-moss text-[11px] font-bold">CRECI-RJ 112406</span>
                             </div>
                             <p id="current-date-label" class="text-xs text-charcoal/70 truncate">Gestão Comercial • Resende e Região</p>
                         </div>
@@ -241,7 +199,7 @@
                 </footer>
             </main>
             <main id="view-analytics" class="crm-workspace hidden px-4 sm:px-6 lg:px-8 pt-3 pb-safe-nav max-w-7xl w-full mx-auto space-y-4">
-                <header class="crm-analytics-header bg-white p-3.5 rounded-2xl border border-sand-border shadow-card">
+                <header class="crm-analytics-header bg-white p-4 rounded-2xl border border-sand-border shadow-card">
                     <div>
                         <div class="crm-analytics-title">
                             <h1 id="crm-report-title" class="font-heading font-extrabold text-moss text-base sm:text-lg" tabindex="-1">Inteligência Web · Performance da Página</h1>
@@ -260,7 +218,7 @@
                     <p id="crm-report-status" class="crm-note" role="status"></p>
                 </header>
                 <div id="crm-report-data" class="crm-analytics-grid"></div>
-                <footer class="bg-white border border-sand-border rounded-2xl p-3.5">
+                <footer class="bg-white border border-sand-border rounded-2xl p-4 shadow-card">
                     <details>
                         <summary title="Abrir ou fechar glossário dos indicadores" class="font-semibold text-moss cursor-pointer">Glossário dos indicadores</summary>
                         <dl id="crm-glossary" class="crm-glossary">
@@ -407,6 +365,45 @@
             </main>
 
             <!-- ==================== TAB 3: IMÓVEIS ==================== -->
+            <main id="view-blog" class="hidden px-4 sm:px-6 lg:px-8 pt-3 pb-safe-nav max-w-7xl w-full mx-auto space-y-4">
+<section class="bg-white rounded-2xl border border-sand-border p-4 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4">
+<div><div class="flex flex-wrap gap-2 text-xs"><span class="bg-moss-soft text-moss px-2 py-1 rounded-full font-heading font-bold">CRM YOLANDA • /APP</span><span class="text-moss px-2 py-1">Cloudflare Access Autenticado</span></div><h2 class="font-heading font-extrabold text-moss text-base sm:text-lg mt-2">Gestão do Blog &amp; Conteúdo</h2></div>
+<div class="flex flex-wrap gap-2"><div class="bg-sand p-1 rounded-2xl border border-sand-border flex" role="group" aria-label="Gestão do blog">
+<button type="button" title="Artigos" aria-pressed="true" aria-controls="blog-articles-panel" data-blog-tab="articles" class="min-h-[44px] px-3 rounded-xl font-heading font-bold text-moss">Artigos</button>
+<button type="button" title="Categorias" aria-pressed="false" aria-controls="blog-categories-dialog" data-blog-tab="categories" class="min-h-[44px] px-3 rounded-xl font-heading font-bold text-moss">Categorias</button></div>
+<button type="button" title="Criar novo artigo" data-blog-new class="min-h-[44px] rounded-2xl bg-terracotta hover:bg-terracotta-hover text-white px-4 font-heading font-bold">+ Novo Artigo</button></div></section>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs" aria-live="polite"><p class="bg-moss-soft text-moss rounded-xl p-3">O site só exibe a seção Blog quando há artigos publicados. Hoje: <strong data-blog-total>—</strong>.</p><p class="bg-sand-warm text-moss rounded-xl p-3">O site só exibe depoimentos quando há 3 ou mais autorizados. Hoje: <strong data-blog-testimonials>—</strong>.</p></div>
+<div id="blog-articles-panel" class="space-y-4">
+<section class="bg-white rounded-2xl border border-sand-border p-4 shadow-card space-y-4">
+<h3 class="font-heading font-bold text-moss text-sm sm:text-base">Lista de Artigos</h3><label>Status <select title="Filtrar pelo status" id="blog-status" class="min-h-[44px] rounded-xl bg-sand border border-sand-border px-3"><option value="">Todos</option><option value="rascunho">Rascunhos</option><option value="publicado">Ativos</option><option value="arquivado">Arquivados</option></select></label>
+<table class="crm-blog-table"><thead><tr><th scope="col">Título / Slug</th><th scope="col">Categoria</th><th scope="col">Status</th><th scope="col">Data / Leitura</th><th scope="col">Ações</th></tr></thead><tbody data-blog-post-list></tbody></table><p data-blog-empty hidden>Nenhum artigo encontrado.</p></section>
+<section id="blog-editor" hidden class="bg-white rounded-2xl border border-sand-border p-4 shadow-card" aria-labelledby="blog-editor-title">
+<header class="flex justify-between items-center gap-2 mb-4"><h2 id="blog-editor-title" data-blog-editor-title class="font-heading text-sm sm:text-base font-bold text-moss">Novo artigo</h2><div class="flex gap-2"><button type="button" data-blog-edit aria-pressed="false" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white" title="Editar">Editar</button><button type="button" data-blog-dialog-close aria-label="Fechar" title="Fechar" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white"><i data-lucide="x" aria-hidden="true" class="w-4 h-4"></i></button></div></header>
+<form novalidate class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+<fieldset data-blog-fields class="min-w-0 space-y-3 lg:col-span-9 xl:col-span-8">
+<label class="block">Categoria *<select name="categoria_id" title="Categoria" required class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></select></label>
+<label class="block">Título do Artigo (10 a 90 caracteres) *<input name="titulo" title="Título do Artigo" maxlength="90" required minlength="10" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"><span data-blog-title-count class="text-xs"></span></label>
+<label class="block">Resumo (até 180 caracteres) *<textarea name="resumo" title="Resumo do Artigo" maxlength="180" rows="2" class="block w-full rounded-xl border border-sand-border p-3"></textarea><span data-blog-summary-count aria-live="polite" class="text-xs"></span></label>
+<div class="flex flex-nowrap items-center gap-1 overflow-x-auto" data-blog-tools role="group" aria-label="Barra de ferramentas"></div>
+<div><p class="mb-2">Corpo do Artigo (mínimo 300 caracteres para publicar) *</p><div id="blog-visual-body" class="blog-prose blog-visual-body rounded-xl border border-sand-border p-3" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Corpo do Artigo" aria-describedby="blog-body-count"></div><input type="hidden" name="corpo_md"><span id="blog-body-count" data-blog-body-count class="text-xs"></span></div>
+<label class="block">Imóveis relacionados (até 3 códigos)<select name="property" title="Associar imóvel"  class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></select></label>
+<ul class="space-y-2" aria-label="Imóveis associados" data-blog-properties></ul>
+<button type="button" data-blog-upload-open title="Carregar Imagens" aria-haspopup="dialog" aria-controls="blog-upload-dialog" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white"><i data-lucide="image" aria-hidden="true" class="inline-block w-4 h-4 mr-1"></i>Carregar Imagens<span data-blog-image-count></span></button>
+<label class="block">Título SEO<input name="seo_title" title="Título SEO" maxlength="90"  class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
+<label class="block">Texto SEO<input name="seo_description" title="Texto SEO" maxlength="180"  class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
+<fieldset class="rounded-xl border border-sand-border bg-sand p-3"><legend class="font-heading font-bold text-moss">Detalhes Finais</legend><label class="block">Imagem da capa<select name="capa_image_id" title="Imagem da capa" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></select></label><img data-blog-cover-preview hidden alt="" class="mt-2 w-20 h-14 rounded-xl object-cover"><label class="inline-flex min-h-[44px] min-w-[44px] items-center gap-2 !text-base font-heading font-bold text-moss"><input type="checkbox" name="destaque" title="Artigo em destaque"> Artigo em destaque</label></fieldset>
+</fieldset>
+<aside class="blog-preview-column flex min-w-0 flex-col gap-3 bg-sand rounded-2xl border border-sand-border p-4 lg:col-span-3 xl:col-span-4"><h3 class="font-heading font-bold text-moss text-xs tracking-widest">PRÉ-VISUALIZAÇÃO AO VIVO</h3><p data-blog-reading class="text-xs"></p><div data-blog-preview tabindex="0" role="region" aria-label="Pré-visualização do artigo" class="blog-prose min-h-0 flex-1 max-h-[70vh] overflow-y-auto rounded-xl border border-sand-border p-3 lg:max-h-none"></div></aside>
+<div data-blog-errors hidden role="alert" class="lg:col-span-12 bg-terracotta-soft border border-terracotta/40 rounded-xl p-4"></div><footer class="flex flex-wrap gap-2 lg:col-span-12"><button title="Salvar como Rascunho" type="button" data-blog-draft class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss">Salvar como Rascunho</button><button type="submit" value="save" class="min-h-[44px] rounded-xl bg-terracotta px-4 font-heading font-bold text-white hover:bg-terracotta-hover" title="Salvar Artigo">Salvar Artigo</button><button type="submit" data-blog-publish value="publish" class="min-h-[44px] rounded-xl bg-moss px-4 font-heading font-bold text-white" title="Publicar">Validar e Publicar no Site</button><button type="button" data-blog-delete hidden class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-terracotta hover:bg-terracotta-soft" title="Excluir">Excluir</button><button type="button" data-blog-dialog-close class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white" title="Fechar">Fechar</button></footer>
+</form></section>
+
+<details class="bg-white rounded-2xl border border-sand-border p-4"><summary title="Gerenciar imagens órfãs" class="min-h-[44px] font-bold text-moss">Imagens órfãs</summary><div data-blog-orphans></div></details></div>
+<section id="blog-categories-dialog" hidden class="bg-white rounded-2xl border border-sand-border p-4 shadow-card space-y-4" aria-labelledby="blog-categories-title">
+<h2 id="blog-categories-title" class="font-heading text-sm sm:text-base font-bold text-moss">Categorias</h2>
+<form class="flex flex-wrap items-end gap-3"><label class="block">Nova categoria (3–40 caracteres)<input name="nome" title="Nova categoria" required minlength="3" maxlength="40" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label><button title="Adicionar categoria" type="submit" class="min-h-[44px] bg-terracotta hover:bg-terracotta-hover text-white rounded-xl px-4 font-heading font-bold">+ Nova categoria</button></form>
+<div data-blog-category-list></div></section>
+
+</main>
             <main id="view-imoveis" class="hidden px-4 sm:px-6 lg:px-8 pt-3 pb-safe-nav md:pb-10 max-w-7xl w-full mx-auto space-y-4">
                 <div class="bg-white p-4 rounded-3xl border border-sand-border shadow-card flex flex-col lg:flex-row gap-3 lg:items-center">
                     <input title="Buscar imóveis" type="text" id="prop-search" oninput="renderProps()" placeholder="Buscar por código, título, bairro ou tipo" class="flex-1 w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
@@ -733,7 +730,7 @@
                             <input title="Autorizar a publicação do depoimento" type="checkbox" id="crc-testimonial-consent" autocomplete="off" aria-describedby="crc-testimonial-help" disabled>
                             Autorizo a publicação no site
                         </label>
-                        <p id="crc-testimonial-help" class="text-xs text-charcoal">Só depoimentos autorizados aparecem na vitrine de imóveis</p>
+                        <p id="crc-testimonial-help" class="text-xs text-charcoal">O site só exibe depoimentos quando há 3 ou mais autorizados. Hoje: <span id="crc-testimonial-total">0</span>.</p>
                         <div id="crc-testimonial-evidence" hidden>
                             <label for="crc-testimonial-origin" class="block text-sm font-semibold text-moss">Como o cliente autorizou</label>
                             <input title="Informar como o cliente autorizou" type="text" id="crc-testimonial-origin" autocomplete="off" maxlength="500" class="w-full px-3 py-2 rounded-xl bg-white border border-sand-border">
@@ -762,17 +759,17 @@
     </div>
 
     <!-- ==================== JAVASCRIPT LOGIC ==================== -->
-    <script src="/js/property-description.js?v=4.3.1"></script>
-    <script src="/js/crm-input-masks.js?v=4.5.3"></script>
-    <script src="/js/crm-core.js?v=4.12.0"></script>
-    <script src="/js/crm-navigation.js?v=4.11.10"></script>
-    <script src="/js/crm-funnel.js?v=4.11.10"></script>
-    <script src="/js/crm-lead-detail.js?v=4.11.10"></script>
-    <script src="/js/crm-lead-actions.js?v=4.11.10"></script>
-    <script src="/js/crm-clients.js?v=4.12.0-testimonials-3"></script>
-    <script src="/js/crm-properties.js?v=4.11.10-footer"></script>
-    <script src="/js/crm-social-card.js?v=4.5.3"></script>
-    <script src="/js/crm-lifecycle.js?v=4.12.0"></script>
+    <script src="/js/property-description.js?v=4.13.19"></script>
+    <script src="/js/crm-input-masks.js?v=4.13.19"></script>
+    <script src="/js/crm-core.js?v=4.13.19"></script>
+    <script src="/js/crm-navigation.js?v=4.13.19"></script>
+    <script src="/js/crm-funnel.js?v=4.13.19"></script>
+    <script src="/js/crm-lead-detail.js?v=4.13.19"></script>
+    <script src="/js/crm-lead-actions.js?v=4.13.19"></script>
+    <script src="/js/crm-clients.js?v=4.13.19"></script>
+    <script src="/js/crm-properties.js?v=4.13.19"></script>
+    <script src="/js/crm-social-card.js?v=4.13.19&amp;rev=2"></script>
+    <script src="/js/crm-lifecycle.js?v=4.13.19"></script>
     <section id="crm-print" hidden></section>
     <dialog id="meu-dia-sheet" aria-labelledby="meu-dia-sheet-title">
         <form id="meu-dia-sheet-form">
@@ -782,13 +779,33 @@
             <footer class="meu-dia-sheet-actions">
                 <button title="Confirmar registro de atividade" class="crm-action crm-action-primary" type="submit">Confirmar</button>
                 <div id="meu-dia-contact-actions" hidden>
-                    <a class="crm-contact-button crm-phone-action" aria-label="Ligar para o contato" title="Ligar para o contato" aria-disabled="true"><i data-lucide="phone" aria-hidden="true"></i></a>
+
                     <a class="crm-contact-button crm-whatsapp-action" aria-label="Abrir conversa no WhatsApp" title="Abrir conversa no WhatsApp" target="_blank" rel="noopener noreferrer"><i data-lucide="message-circle" aria-hidden="true"></i></a>
                 </div>
             </footer>
         </form>
     </dialog>
-    <script src="/app/meu-dia.js?v=4.11.10"></script>
-    <script src="/app/hub.js?v=4.11.10"></script>
+    <script src="/app/meu-dia.js?v=4.13.19"></script>
+    <script src="/app/hub.js?v=4.13.19"></script>
+<dialog id="blog-image-draft-dialog" class="crm-blog-dialog" aria-labelledby="blog-image-draft-title" aria-describedby="blog-image-draft-message">
+<h2 id="blog-image-draft-title" class="font-heading text-base font-bold text-moss">Salvar rascunho</h2>
+<p id="blog-image-draft-message" class="my-3">Para seguir com o carregamento de imagens precisamos salvar um rascunho do texto. Deseja salvar o rascunho agora?</p>
+<p data-blog-image-draft-warning hidden class="text-sm mb-3">O artigo publicado voltará para rascunho.</p>
+<div class="flex gap-2"><button type="button" data-blog-image-draft-yes title="Salvar rascunho" class="min-h-[44px] min-w-[44px] rounded-xl bg-moss px-4 font-heading font-bold text-white">Sim</button><button type="button" data-blog-image-draft-no autofocus title="Continuar editando" class="min-h-[44px] min-w-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss">Não</button></div>
+</dialog>
+<dialog id="blog-image-picker" class="crm-blog-dialog" aria-labelledby="blog-image-picker-title"><header class="flex items-center justify-between gap-2 mb-3"><h2 id="blog-image-picker-title" class="font-heading font-bold text-moss">Inserir imagem</h2><button type="button" data-blog-dialog-close title="Fechar" class="min-h-[44px] min-w-[44px] rounded-xl border border-sand-border px-3 text-moss">Fechar</button></header><p data-blog-picker-empty hidden>Use Carregar Imagens para adicionar a primeira foto.</p><ul data-blog-image-options class="space-y-2"></ul></dialog>
+<dialog id="blog-upload-dialog" class="crm-blog-dialog" aria-labelledby="blog-upload-title">
+<header class="flex justify-between items-center gap-2 mb-4"><h2 id="blog-upload-title" class="font-heading text-xl font-bold text-moss">Imagens do artigo</h2><button type="button" autofocus data-blog-dialog-close aria-label="Fechar" title="Fechar" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white"><i data-lucide="x" aria-hidden="true" class="w-4 h-4"></i></button></header>
+<form class="space-y-3 mt-4"><p data-upload-hint></p><p data-upload-feedback role="status"></p><fieldset data-upload-fields class="min-w-0 space-y-3">
+<label class="block">Arquivo de imagem<input name="image_file" title="Arquivo de imagem" required type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
+<img data-upload-preview hidden alt="Prévia da imagem selecionada" class="w-full max-w-48 max-h-40 rounded-xl object-contain">
+<label class="block">Nome da imagem<input name="image_alt" title="Nome Imagem" maxlength="180" required class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
+<label class="block">Legenda (opcional)<input name="image_caption" title="Legenda (opcional)" maxlength="180"  class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label>
+<div class="flex flex-wrap gap-2"><button type="submit" class="min-h-[44px] rounded-xl bg-moss px-4 font-heading font-bold text-white hover:bg-moss-light" title="Enviar imagem">Enviar imagem</button></div></fieldset>
+</form>
+<ul class="mt-4 space-y-2 break-words" data-blog-library aria-label="Fotos do artigo"></ul>
+<footer class="mt-4"><button type="button" data-blog-dialog-close title="Concluir" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white">Concluir</button></footer>
+</dialog>
+<script type="module" src="/js/crm-blog.js?v=4.13.19"></script>
 </body>
 </html>

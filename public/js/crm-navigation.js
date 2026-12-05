@@ -4,7 +4,7 @@
             const report = tab === 'inteligencia';
             document.body.dataset.crmTab = tab;
             document.getElementById('view-analytics').classList.toggle('hidden', !report);
-            for (const view of ['dia','funil','crc','imoveis']) {
+            for (const view of ['dia','funil','crc','imoveis','blog']) {
                 document.getElementById('view-'+view).classList.toggle('hidden', view !== tab);
             }
             document.querySelectorAll('[data-crm-module]').forEach(button => {
@@ -14,8 +14,12 @@
 
             const headerCta = document.getElementById('header-primary-cta');
             headerCta.title = tab === 'imoveis' ? 'Cadastrar novo imóvel' :
-                tab === 'crc' ? 'Cadastrar novo cliente' : 'Criar novo lead';
-            if (tab === 'imoveis') {
+                tab === 'crc' ? 'Cadastrar novo cliente' : tab === 'blog' ? 'Criar novo artigo' : 'Criar novo lead';
+            if (tab === 'blog') {
+                headerCta.onclick = () => window.openNewBlog?.();
+                headerCta.innerHTML = '<span>+ Novo Artigo</span>';
+                window.loadCrmBlog?.();
+            } else if (tab === 'imoveis') {
                 headerCta.onclick = openNewPropertyModal;
                 headerCta.innerHTML = `<i data-lucide="building-2" class="w-4 h-4"></i><span>Novo Imóvel</span>`;
             } else if (tab === 'crc') {
@@ -108,5 +112,3 @@
                 showToast(`Comissão ponderada: ${formatBRL(comm.salesWeighted)} (vendas 5%) + ${formatBRL(comm.rentalWeighted)} (1º aluguel).`);
             }
         }
-        const crmGreeting = 'Olá, ' + crmFirstName(document.getElementById('crm-profile-name').textContent);
-        document.getElementById('crm-greeting').textContent = crmGreeting;

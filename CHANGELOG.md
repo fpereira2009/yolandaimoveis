@@ -5,6 +5,134 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+## [4.13.19] - 2026-12-04
+
+- O card 9:16 usa faixas institucionais compactas, foto de 980 × 780 px e até quatro linhas da descrição abaixo do preço. O selo Mais detalhes mantém uma área livre acima do rodapé.
+- O cartão branco termina 32 px antes do selo, ancora os indicadores com 36 px de respiro inferior e permite até seis linhas de descrição.
+
+## [4.13.18] - 2026-12-04
+
+- Salvar Card exporta um JPEG vertical de 1080 × 1920 para Stories, com foto em recorte centralizado e espaço para o adesivo de link «Mais detalhes».
+- Os botões de compartilhamento e contato dos artigos seguem os modelos Enviar pelo WhatsApp e Conversar diretamente com a Iêda da vitrine.
+
+## [4.13.17] - 2026-12-04
+
+- A leitura de artigos usa o botão Terracota do contato da vitrine e o padrão de «Quero começar» nos controles de compartilhamento.
+- Os dois botões de WhatsApp do artigo exibem o ícone verde com balão e telefone em traço branco.
+
+## [4.13.16] - 2026-12-04
+
+- O editor do Blog inicia fechado e volta à lista após salvar ou publicar com sucesso. Erros preservam o formulário e o rascunho criado para carregar imagens mantém o editor aberto.
+
+## [4.13.15] - 2026-12-04
+
+- Separa o arquivo público em /blog/arquivo e padroniza o recorte das capas nas duas listagens.
+
+## [4.13.14] - 2026-12-04
+
+- Adiciona a migration 0017 e limita a fila do Blog a nove publicados ativos, com arquivamento automático, arquivamento manual e republicação no CRM.
+- Adiciona arquivo público com pesquisa sem distinção de acentos, filtros e paginação. Artigos arquivados mantêm a URL e o sitemap.
+- Inclui a origem arquivo na telemetria de cliques sem enviar termos de busca.
+
+## [4.13.13] - 2026-12-04
+
+- Padroniza o acesso à lista de artigos com o filtro Comprar e as setas do Blog com as de Depoimentos.
+
+## [4.13.12] - 2026-12-04
+
+- Restaura a saudação de Meu dia a partir do cabeçalho do CRM e renova as URLs dos scripts para carregar o editor visual atualizado.
+- Adiciona aliases de leitura para as listagens privada e pública do Blog e verifica sintaxe e erros de inicialização do CRM.
+
+## [4.13.11] - 2026-12-04
+
+- Adiciona edição visual nativa ao corpo dos artigos, com comandos de formatação, colagem sanitizada e sincronização do Markdown e da prévia lateral.
+
+## [4.13.10] - 2026-12-04
+
+- Expande a prévia do editor de artigos até o fim da coluna em Areia no desktop, com rolagem interna e limite de 70% da altura da janela no mobile.
+
+## [4.13.9] - 2026-12-04
+
+- Separa o gerenciamento de fotos da inserção no texto e da escolha da capa, com barra de ferramentas em uma linha e bloco Detalhes Finais.
+- Permite renomear, legendar e excluir fotos. A exclusão registra os arquivos como órfãos para limpeza manual e retorna o artigo a rascunho se a foto era sua capa publicada.
+
+## [4.13.8] - 2026-12-03
+
+- Confirma o salvamento de rascunhos antes do upload, mostra miniatura otimizada antes do envio, destaca a opção de vitrine e limita a altura da prévia do artigo.
+- Numera linhas selecionadas em sequência e continua listas no editor de artigos.
+
+- Move envio, capa e biblioteca de imagens dos artigos para um modal do CRM, preservando a edição ao fechar.
+
+- Compacta o cabeçalho do CRM e reorganiza o editor de artigos. Destaca artigos na lista, concentra a exclusão no editor e oferece apenas imóveis disponíveis ou reservados para novos vínculos.
+
+- Reduz levemente a tipografia do corpo dos artigos e centraliza as legendas cadastradas da capa e das imagens internas em itálico.
+
+- Padroniza os filtros de categoria do blog com os estados dos filtros de imóveis e remove o sublinhado do link de retorno da listagem.
+
+- Exibe somente o conteúdo textual dos cartões de Leia também na página do artigo, preservando as capas na vitrine e na listagem do blog.
+
+## [4.13.7] - 2026-12-03
+
+- Alinha filtros e coluna de leitura do blog público à vitrine. Reutiliza o cartão editorial em Leia também e habilita os cartões e o modal completo da vitrine nos imóveis relacionados.
+
+## [4.13.6] — 2026-12-03
+
+- Ações de detalhes dos imóveis com texto branco sobre Musgo no modal e na ficha SSR.
+- Blog da vitrine com novo cabeçalho, carrossel e cards. A seção aparece a partir de um artigo publicado.
+
+## [4.13.5] — 2026-12-03
+
+- Filtros detalhados recolhidos por padrão, com finalidades e contador sempre visíveis.
+- Botão flutuante circular de 56 px e balão branco sem monofone e rodapé compacto compartilhado pela vitrine e pelo blog.
+
+## [4.13.4] — 2026-12-02
+
+- Rótulos de Diferenciais, Depoimentos e Como funciona seguem a mesma estrutura e escala de Proprietários, em caixa alta e Terracota de alto contraste.
+- Hero com três cards de credenciamento, cidades atendidas e atendimento presencial ou por videochamada, com ícones SVG locais e grade responsiva.
+- FAQ centralizado com oito acordeões, chevrons e card de apoio por WhatsApp. CTA final em Musgo, com ações Terracota e Branca.
+
+## [4.13.3] — 2026-12-02
+
+- Vitrine com hero e textos revisados, filtros recolhíveis, chevrons compartilhados e WhatsApp flutuante só com ícone. Depoimentos com autoria na base e captação com textos atualizados. Paleta das páginas públicas e CRM vinculada aos tokens compartilhados. Sem migrations.
+
+## [4.13.2] — 2026-12-02
+
+- Tokens compartilhados de paleta, fontes, escalas, bordas, sombras e alvos de toque. Vitrine, CRM, páginas institucionais e SSR carregam os mesmos tokens. O CRM usa o Tailwind pré-compilado. Sem migrations.
+
+## [4.13.1] — 2026-12-02
+
+- Blog público com a escala tipográfica da vitrine e da ficha de imóvel, contêiner e respiros compartilhados, e controles com alvos de 44 px e contraste ajustado.
+
+- Meu dia, Blog e Inteligência Web agora seguem a escala compacta de títulos, controles, formulários e tabelas do CRM. Os cartões usam espaçamento uniforme e os controles preservam a área de toque de 44 px. Sem migrations.
+
+## [4.13.0] — 2026-12-01
+
+- Layout do protótipo aplicado à listagem, ao artigo público e ao workspace de Blog do CRM, com abas, contadores, tabela responsiva e editor com validação e prévia ao vivo.
+
+- FAQ com sinais de abertura e fechamento em Terracota. Páginas do blog com navegação e rodapé da vitrine, saudação da Iêda, compartilhamento no topo e imóveis relacionados com ficha direta.
+- Editor de artigos do CRM com colagem formatada, ações separadas de rascunho e publicação, diálogo de upload, biblioteca, associação de imóveis e preenchimento automático dos campos SEO.
+- O rodapé lista apenas as cidades da região de atuação, em uma frase, com Penedo identificado como distrito de Itatiaia.
+- Contador SSR da carteira, mínimo de três depoimentos ou artigos na home, aviso no CRM e navegação da vitrine revisada.
+- Diferenciais, etapas do atendimento, FAQ com FAQPage e CTA final. Os botões do CTA têm dimensões iguais e texto de 14 px, com Ver imóveis disponíveis em Terracota. No mobile, a prateleira Como Funciona mostra 1,15 bloco em cartões mais largos e baixos. Botões secundários seguem Limpar filtros. O FAQ tem sinais de expansão e ocupa 75% no desktop. As etapas usam blocos chevron com encaixe no desktop, espaço de 10 px no mobile e numeração em marca d’água Musgo atrás do texto. As prateleiras da vitrine ocultam a barra de rolagem e mantêm os gestos, setas e encaixe. Atendimento por WhatsApp com hora marcada.
+- Consentimento explícito antes de carregar GTM ou empilhar analytics. Preferências locais versionadas, revogação e política de privacidade atualizada.
+- Otimização de fotos compartilhada entre Imóveis e Blog, com WebP e fallback JPEG para o par completo.
+- Blog editorial no CRM, categorias, Markdown seguro, mídia isolada em `blog/`, páginas SSR, API pública e sitemap.
+- Contrato de analytics v9 com parâmetros validados e testes de privacidade.
+
+### Referência visual
+
+- Cores de superfície e borda: Areia `#F5F2EB`, Areia quente `#FCFBF8`, borda `#E5DFD3`, branco e tons opacos derivados. Musgo `#2C4A3E`, claro `#3B6152`, escuro `#1E352C` e suave `#EAF0ED`. Terracota `#C86D51`, hover `#B55C41` e suave `#F8EBE7`. Carvão `#232825`; WhatsApp `#25D366`.
+- Tipografia: Plus Jakarta Sans em títulos e botões, Inter no corpo e metadados, Caveat exclusivamente no texto citado. Tamanho mínimo de 15 px no corpo e 12 px em texto secundário.
+- Contêiner `max-w-7xl`; seções `py-12 sm:py-16 px-4 sm:px-6 lg:px-8`; âncoras com 5 rem; `space-y-6`; grades e lacunas de 4 a 8 unidades; carrosséis com 8 a 16 px; alvos de 44 px.
+- Breakpoints Tailwind `sm` 640 px, `md` 768 px, `lg` 1024 px, `xl` 1280 px e `2xl` 1536 px. Ações de consentimento empilham abaixo de 600 px.
+- Raios `rounded-lg`, `rounded-xl`, `rounded-2xl`, `rounded-3xl` e `rounded-full`. Sombras `soft` (0 10px 30px -10px, Musgo 8%), `card` (0 4px 20px -2px, Musgo 7%), `float` (0 12px 28px, WhatsApp 34%) e sombras Tailwind padrão.
+- Componentes: seção delimitada, rótulo/H2/subtítulo, cartão branco e bordado, CTA primário e secundário, controles de carrossel com encaixe, acordeão de abertura única e ícones Lucide locais.
+
+### Dados e promoção
+
+- O endpoint `GET /api/depoimentos` e a migration `0015_clients_depoimento.sql` já pertencem à 4.12.0.
+- A migration incremental `0016_blog.sql` cria tabelas de artigos, categorias, imagens e registros de órfãos. A aplicação anterior continua compatível com as adições. Os objetos em `blog/` ficam no bucket configurado por ambiente, com registro de órfãos para remoção manual. A promoção e a aplicação em D1 remoto dependem de autorização própria.
+
 - Mede a navegação horizontal estabilizada em depoimentos e nas filas de imóveis. Os eventos enviam direção validada e dispensam texto livre ou dados pessoais.
 
 - Recolhe os campos de depoimento ao abrir a edição do cliente e concentra a limpeza na edição do cliente. O botão de edição alterna entre Incluir, Mostrar e Recolher depoimento. A tag Depoimento no site vem após a tag de atividade no cartão.
