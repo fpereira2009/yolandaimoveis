@@ -110,7 +110,7 @@
                 ctx.fillRect(0, 0, W, headerH);
 
                 if (logoImg) {
-                    const maxLogoH = 60;
+                    const maxLogoH = 68;
                     const scale = maxLogoH / logoImg.height;
                     const logoW = Math.min(96, logoImg.width * scale);
                     const logoH = logoImg.height * (logoW / logoImg.width);
