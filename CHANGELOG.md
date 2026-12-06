@@ -7,6 +7,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ### Ajustes de layout 4.14.0 · 2026-12-06
 
+- A Seção 5 identifica a revisão dos assets do CRM, exibe o código YTI quando o título público está ausente e formata a razão Leads/Views com duas casas decimais.
 - Portfólio e Operação Comercial reúne Top 10, alertas R2, estoque e fluxo de leads, últimos registros sem PII e indicadores de SLA em horas corridas.
 
 - Inteligência de Mercado e Oferta separa fotografia do estoque, cinco dimensões de busca e demanda reprimida. Mantém o alerta independente do D1 e explicita R2, amostra e fórmula do score.

@@ -129,7 +129,11 @@ export function webEfficiency(views, contacts, inventory, {clicks=null,closedCod
     row.rate>median ? 'Alta' : row.rate<median ? 'Baixa' : 'Média'});
   const tracked=rows.filter(row=>row.unmatched===false && ['Disponível','Reservado'].includes(row.status))
     .sort((a,b)=>(b.rate??-1)-(a.rate??-1)||b.views-a.views||a.code.localeCompare(b.code));
-  return {median,top:tracked.slice(0,10).map(classify),review:tracked.filter(row=>row.review),
+  const top=tracked.slice(0,10).map(row=>({
+    ...classify(row),titulo_publico:row.title,views_ga4:row.views,
+    cliques_whatsapp:row.clicks,leads_d1:row.leads,razao:row.rate
+  }));
+  return {median,top,review:tracked.filter(row=>row.review),
     closed:rows.filter(row=>row.unmatched===false && !['Disponível','Reservado'].includes(row.status)
       && (row.views>0 || row.clicks>0 || row.leads>0 || closedInPeriod.has(row.code))),
     unmatched:catalog ? rows.filter(row=>row.unmatched) : null};
@@ -460,7 +464,7 @@ async function cachedAnalytics(env, host, environment, dates, refresh, inventory
   const id=credentials.GA4_PROPERTY_ID.replace(/^properties\//,'').trim();
   if (!/^\d{1,20}$/.test(id)||!credentials.GA4_CLIENT_EMAIL||!credentials.GA4_PRIVATE_KEY) return unavailable;
   credentials.GA4_PROPERTY_ID=id;
-  const period=JSON.stringify({environment,host,query:'overview',version:webAnalyticsVersion,contract:5,dates,filters:{}});
+  const period=JSON.stringify({environment,host,query:'overview',version:webAnalyticsVersion,contract:6,dates,filters:{}});
   const key=id+'/'+period;
   if(pending.has(key)) return pending.get(key);
   const task=(async ()=>{

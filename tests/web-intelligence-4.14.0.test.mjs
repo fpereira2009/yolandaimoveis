@@ -113,6 +113,13 @@ test('Consulta SQLite sintética fica restrita a agregados e resiste a falhas pa
   assert.equal(result.ga4.events.property_filter,22);
   assert.doesNotMatch(JSON.stringify(result),/55000000000|Contato Sintético|Cliente Sintético/);
   assert.equal(result.d1.stock.Disponível,2);
+  assert.ok(result.performance.top.length);
+  for(const item of result.performance.top) {
+    assert.deepEqual([item.titulo_publico,item.status,item.views_ga4,item.cliques_whatsapp,item.leads_d1,item.razao],
+      [item.title,item.status,item.views,item.clicks,item.leads,item.rate]);
+    assert.ok(['Disponível','Reservado'].includes(item.status));
+    assert.ok(Number.isInteger(item.views_ga4));
+  }
   assert.ok(result.ga4.fetchedAt&&result.d1.fetchedAt);
   assert.equal((await get({...env,EXP_GA4_DEMO:'0'})).status,'parcial');
   assert.equal((await get({...env,DB:undefined})).status,'parcial');

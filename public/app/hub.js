@@ -374,6 +374,14 @@
             '<div'+(alert?' class="web-commercial-metric-alert"':'')+'><dt>'+escape(label)+'</dt>'+
             '<dd class="web-executive-value">'+escape(value)+'</dd>'+(caption?'<dd class="crm-note">'+escape(caption)+'</dd>':'')+'</div>').join('')+'</dl>';
     }
+    const propertyRatioFormat = new Intl.NumberFormat('pt-BR',{
+        style:'percent',minimumFractionDigits:2,maximumFractionDigits:2
+    });
+    const publicPropertyTitle = (title,code) => title?.trim() || code;
+    function commercialHeader(title,subtitle,badge) {
+        return '<div class="web-commercial-card-header"><div><h3>'+escape(title)+'</h3>'+note(subtitle)+
+            '</div><span class="web-commercial-pill">'+escape(badge)+'</span></div>';
+    }
     function efficiency({performance},brief) {
         const labels={Alta:'Alta (> mediana)',Média:'Média (= mediana)',Baixa:'Baixa (< mediana)'};
         const columns=['Código YTI','Imóvel (Título Público)','Status','Views (GA4)','Cliques WhatsApp','Leads D1 (Vínculo Atual)',
@@ -383,22 +391,24 @@
             if(row.small) flags.push(commercialPill('Amostra pequena (<20 views)','warning'));
             if(row.level) flags.push(commercialPill(labels[row.level],row.level==='Alta'?'high':'neutral'));
             if(row.review) flags.push(commercialPill('Revisar (≥10v / ≤1L)','review'));
-            return [row.code,text(row.title),[commercialPill(row.status,row.status==='Reservado'?'warning':'neutral')],
-                num(row.views),num(row.clicks),num(row.leads),percent(row.rate),flags.length?flags:'N/D'];
+            return [row.code,publicPropertyTitle(row.titulo_publico,row.code),
+                [commercialPill(row.status,row.status==='Reservado'?'warning':'neutral')],
+                num(row.views_ga4),num(row.cliques_whatsapp),num(row.leads_d1),
+                Number.isFinite(row.razao)?propertyRatioFormat.format(row.razao):'N/D',flags.length?flags:'N/D'];
         });
         const reviews=performance?.review.slice(0,brief?1:undefined)??[];
         const banner=reviews.length?'<div class="web-commercial-alert">'+
             '<p><span class="web-commercial-pill web-commercial-pill-review">REVISAR ANÚNCIO (REGRA R2: ≥ 10 VIEWS E ≤ 1 LEAD)</span></p>'+
-            '<ul>'+reviews.map(row=>'<li><strong>'+escape(row.code+' — '+text(row.title))+' ('+
+            '<ul>'+reviews.map(row=>'<li><strong>'+escape(row.code+' — '+publicPropertyTitle(row.title,row.code))+' ('+
                 num(row.views)+' views · '+num(row.leads)+' leads D1)</strong></li>').join('')+'</ul>'+
             '<p>Possíveis causas para análise humana: verificar foto de capa, clareza de descrição/condomínio, aderência ao público buscado ou posicionamento comercial (sem inferir preço como fato).</p></div>':'';
         const excluded=performance?.unmatched && [...performance.unmatched,...performance.closed];
         const excludedLabel=excluded ? num(excluded.length)+(excluded.length===1?' imóvel':' imóveis')+
             (excluded.length?' ('+excluded.map(row=>row.code+' — '+(row.status??'Sem correspondência')).join(', ')+')':'') : 'N/D';
-        return '<div class="web-panel web-commercial-card"><div class="web-behavior-tagline"><h3>'+
-            'Eficiência por Imóvel (Top 10) e Anúncios a Revisar (RF-15 &amp; RF-16)</h3>'+
-            '<span class="web-commercial-pill">Classificação Alta/Média/Baixa (vs. mediana) restrita a imóveis com ≥ 20 views.</span></div>'+
-            note('Cruzamento por código estável YTI-####. Razão = Leads D1 vinculados atuais ÷ Views GA4 × 100.')+
+        return '<div class="web-panel web-commercial-card">'+commercialHeader(
+            'Eficiência por Imóvel (Top 10) e Anúncios a Revisar (RF-15 & RF-16)',
+            'Cruzamento por código estável YTI-####. Razão = Leads D1 vinculados atuais ÷ Views GA4 × 100.',
+            'Classificação Alta/Média/Baixa (vs. mediana) restrita a imóveis com ≥ 20 views.')+
             banner+commercialTable(columns,rows,'Eficiência por Imóvel','web-commercial-efficiency')+
             '<div class="web-commercial-footer">'+note('*A razão agregada pode superar 100% (ex.: leads vindos direto via WhatsApp/indicação sem abertura de ficha no período) e não representa probabilidade individual. Vínculo refletido é o vínculo atual no D1.')+
             '<div><p><strong>Sem correspondência / Encerrados no período: '+escape(excludedLabel)+'.</strong></p>'+
@@ -414,9 +424,9 @@
             return [row.code??row.source??'Sem vínculo',text(row.type),[commercialPill(stage,tone)],date(row.day)];
         });
         return '<div class="web-panel web-commercial-card">'+(printing?'':'<span id="web-crm" tabindex="-1" class="web-section-anchor"></span>')+
-            '<div class="web-behavior-tagline"><h3>Operação CRM Agregada (RF-17)</h3>'+
-            '<span class="web-commercial-pill">Sem ranking de corretor (sem responsável persistido)</span></div>'+
-            note('Contagem distinta por ID (deleted_at IS NULL). Separa fluxo do período de estoque atual.')+
+            commercialHeader('Operação CRM Agregada (RF-17)',
+                'Contagem distinta por ID (deleted_at IS NULL). Separa fluxo do período de estoque atual.',
+                'Sem ranking de corretor (sem responsável persistido)')+
             commercialCards([
                 ['Recebidos (Fluxo)',num(m?.leadsAll),'Fluxo no período'],
                 ['Abertos (Estoque)',num(stock?.open),'Estoque atual'],

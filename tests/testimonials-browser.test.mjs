@@ -142,7 +142,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         Object.assign(model.ga4.previousAudience,{users:100,sessions:100});
         Object.assign(model.ga4.previous,{property_search:model.ga4.events.property_search,property_share:0});
         delete model.ga4.previous.property_view;
-        Object.assign(model.performance.top.find(row=>row.code==='YTI-9001'),{views:2,leads:3,rate:1.5});
+        Object.assign(model.performance.top.find(row=>row.code==='YTI-9001'),{titulo_publico:null,views_ga4:2,leads_d1:3,razao:1.5,small:true,review:false,level:null});
         model.d1.metrics.pendingFirstContact={over24:0,over48:0};
         res.setHeader('Content-Type','application/json');
         res.end(JSON.stringify(model));
@@ -321,10 +321,21 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.equal(commercial.columns,width>=1024?2:1);
     assert.equal(commercial.overflow,'auto');
     if(width<768) assert.equal(commercial.localScroll,true);
+    assert.doesNotMatch(commercial.text,/Imóveis encerrados ou inativos|Códigos sem correspondência no estoque/);
     assert.match(commercial.text,/REGRA R2: ≥ 10 VIEWS E ≤ 1 LEAD/);
+    const prototype=await evaluate("(() => { const s=document.querySelector('.web-commercial'); const list=selector=>[...s.querySelectorAll(selector)].map(el=>el.textContent); const row=[...s.querySelectorAll('.web-commercial-efficiency tbody tr')].find(el=>el.cells[0].textContent==='YTI-9001'); return {assets:['link[href*=hub]','script[src*=hub]'].map(sel=>{ const el=document.querySelector(sel);return el.href??el.src; }),eyebrow:s.querySelector('.web-executive-eyebrow').textContent,labels:list('.web-commercial-operation-metrics dt'),sla:list('.web-commercial-response-metrics dt'),pills:list('.web-commercial-efficiency .web-commercial-pill'),reviews:list('.web-commercial-alert li strong'),leadHeaders:list('.web-commercial-leads th'),row:row?[...row.cells].map(el=>el.textContent):[]}; })()");
+    assert.ok(prototype.assets.every(url=>new URL(url).searchParams.get('rev')==='9'));
+    assert.equal(prototype.eyebrow,'5. PORTFÓLIO & OPERAÇÃO COMERCIAL');
+    assert.deepEqual(prototype.labels,['Recebidos (Fluxo)','Abertos (Estoque)','Sem 1º Contato','Pendentes Follow-up','Ganhos / Perdidos','Captações (Fluxo)']);
+    assert.deepEqual(prototype.sla,['Média','Mediana','Cobertura']);
+    assert.deepEqual(prototype.leadHeaders,['Imóvel / Origem','Tipo','Etapa Atual','Data de Criação']);
+    assert.ok(prototype.pills.includes('Revisar (≥10v / ≤1L)'));
+    assert.ok(prototype.reviews.length>0);
+    for(const review of prototype.reviews) assert.match(review,/^YTI-\d+ — .+ \(\d+ views · [01] leads D1\)$/);
     assert.match(commercial.text,/Amostra pequena \(<20 views\)/);
     if(process.env.YTI_CHECK_EXP_WEB!=='1') {
-      assert.match(commercial.text,/150%/);
+      assert.equal(prototype.row[1],'YTI-9001');
+      assert.equal(prototype.row[6],'150,00%');
       assert.equal(commercial.pending[0],'0');
       assert.match(commercial.pending[1],/^0 \/ /);
     }
