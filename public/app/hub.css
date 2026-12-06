@@ -510,8 +510,6 @@ body[data-crm-tab='blog'] #header-primary-cta {display:none}
   .crm-print-paper .web-table { table-layout:auto; }
   .crm-print-paper .web-table :is(th,td) { overflow-wrap:anywhere; }
   .crm-print-paper .web-panel :is(h3,.web-pending) { break-after:avoid; }
-  .web-print-page { break-before:page; }
-  .crm-print-paper .web-print-page + section { margin-top:0; }
 }
 
 .web-executive-heading {
@@ -674,4 +672,57 @@ body[data-crm-tab='blog'] #header-primary-cta {display:none}
   .web-retention-card > * + * { margin-top:.35em; }
   .web-retention-metrics > div { padding:.35em .5em; break-inside:avoid; }
   .crm-print-paper .web-retention-table :is(th,td) { word-break:normal; overflow-wrap:normal; }
+}
+
+.web-market { min-width:0; }
+.web-market-heading { margin-bottom:.75rem; }
+.web-market-heading h2 { color:var(--color-moss); font:800 var(--text-crm-title)/1.3 var(--font-heading); }
+.web-market-heading > p:last-child { margin-top:.3rem; }
+#view-analytics .web-market-card { overflow-wrap:normal; }
+.web-market-card h3 { margin-top:0; }
+.web-market-card + .web-market-card { margin-top:.75rem; }
+.web-market-stock,.web-market-profile,.web-market-indicators { display:grid; min-width:0; gap:.65rem; }
+.web-market-stock { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.web-market-stock > div,.web-market-profile > div,.web-market-indicators > div {
+  min-width:0; padding:.65rem; border:1px solid var(--color-sand-border);
+  border-radius:var(--radius-control); background:var(--color-sand);
+}
+.web-market-stock dt,.web-market-profile h4,.web-market-indicators dt {
+  color:var(--color-moss); font-weight:700;
+}
+.web-market-stock dd,.web-market-profile dl,.web-market-indicators dd { margin-top:.25rem; }
+.web-market-profile dl > div + div { margin-top:.25rem; padding-top:.25rem; border-top:1px solid var(--color-sand-border); }
+.web-market-profile dd { color:var(--color-ink-muted); font:700 var(--text-crm-meta)/1.3 var(--font-body); }
+.web-market-indicators dt + dd { font:800 var(--text-crm-kpi)/1.2 var(--font-heading); color:var(--color-moss); }
+.web-market-indicators > div:last-child dt + dd { font-size:var(--text-crm-field); }
+.web-market-capture { display:grid; gap:.25rem; }
+.web-market-capture strong,.web-market-availability { color:var(--color-moss); }
+.web-market-table { table-layout:auto; }
+.web-market-table :is(th,td) { overflow-wrap:normal; word-break:normal; }
+.crm-print-paper .web-market { border:none; padding:0; }
+.crm-print-paper .web-market-heading { color:var(--color-charcoal); background:none; padding:0; }
+.crm-print-paper .web-market-card {
+  min-width:0; border:1px solid var(--color-sand-border); border-radius:var(--radius-control); padding:.55em;
+}
+@media screen and (min-width:768px) {
+  .web-market-profile { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media screen and (min-width:1024px), print {
+  .web-market-stock,.web-market-profile { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .web-market-indicators { grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.25fr); }
+}
+@media screen and (max-width:1023px) {
+  .web-market-table,.web-market-table tbody,.web-market-table tr { display:block; }
+  .web-market-table thead { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+  .web-market-table tr { border-bottom:1px solid var(--color-border-divider); padding:.3rem .45rem; }
+  .web-market-table td {
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.5rem; padding:.22rem 0; border:none;
+  }
+  .web-market-table td::before { content:attr(data-column); color:var(--color-moss); font-weight:700; }
+}
+@media print {
+  .web-market-stock,.web-market-profile,.web-market-indicators { gap:.35em; }
+  .web-market-card > * + * { margin-top:.35em; }
+  .web-market-stock > div,.web-market-profile > div,.web-market-indicators > div { padding:.35em .5em; break-inside:avoid; }
+  .crm-print-paper .web-market-table :is(th,td) { overflow-wrap:normal; word-break:normal; }
 }

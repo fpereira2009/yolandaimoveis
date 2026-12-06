@@ -7,6 +7,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ### Ajustes de layout 4.14.0 · 2026-12-06
 
+- Inteligência de Mercado e Oferta separa fotografia do estoque, cinco dimensões de busca e demanda reprimida. Mantém o alerta independente do D1 e explicita R2, amostra e fórmula do score.
+
 - Retenção e Engajamento Editorial reúne recorrência, coortes maturadas, volumes por artigo com ID sanitizado, CTAs por origem e depoimentos identificados como sintéticos quando aplicável.
 
 - Comportamento e Origem reúne a jornada de volumes, a eficiência agregada e os indicadores laterais, com aquisição por canal, origem/mídia principal e classificação sem atribuição fictícia no D1.

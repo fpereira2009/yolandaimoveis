@@ -283,23 +283,83 @@
     }
     const profile = row => [text(row.purpose),text(row.type),text(row.location),
         row.bedrooms===null?'Quartos não informados':row.bedrooms===0?'Todos os quartos':row.bedrooms+'+ quartos'].join(' · ');
+    function portfolio({stock,stockFetchedAt}) {
+        const available=stock?.Disponível;
+        const low=Number.isFinite(available)&&available<=2;
+        const availability=!Number.isFinite(available)?'Disponibilidade do estoque não verificada.':
+            low?'Estoque baixo. '+num(available)+' disponíveis (≤ 2).':
+            'Estoque disponível adequado ('+num(available)+' ativos > 2).';
+        const statuses=['Disponível','Reservado','Vendido','Alugado','Inativo'];
+        return '<div class="web-panel web-market-card"><div class="web-behavior-tagline">'+
+            '<h3>Fotografia Atual do Portfólio (RF-14)</h3><span class="web-executive-source">D1 independente</span></div>'+
+            '<p class="'+(low?'crm-error-box':'web-market-availability')+'"><strong>'+escape(availability)+'</strong></p>'+
+            note('Estoque é fotografia atual no momento da consulta (não fluxo acumulado do período). Mantido ativo mesmo em indisponibilidade do GA4.')+
+            note('Snapshot do estoque · '+datetime(stockFetchedAt))+
+            '<dl class="web-market-stock">'+statuses.map(label=>'<div><dt>'+label+'</dt>'+
+                '<dd class="web-executive-value">'+num(stock?.[label])+'</dd></div>').join('')+'</dl></div>';
+    }
+    function demandProfile(ga4,rows,brief) {
+        const searches=rows?.reduce((total,row)=>total+row.searches,0);
+        const purposes={Comprar:'Comprar / Venda',Alugar:'Alugar / Locação',Todos:'Todos'};
+        const dimensions=[
+            ['Cidade / Bairro',row=>row.location],
+            ['Tipo de Imóvel',row=>row.type],
+            ['Finalidade (Normalizada)',row=>purposes[row.purpose]],
+            ['Dormitórios',row=>row.bedrooms===0?'Todos os quartos':row.bedrooms===null?null:row.bedrooms+'+ quartos'],
+            ['Faixa de Preço',()=>null]
+        ];
+        const breakdown=dimensions.map(([heading,field])=>{
+            const counts=new Map();
+            for(const row of rows??[]) {
+                const key=text(field(row));
+                counts.set(key,(counts.get(key)??0)+row.searches);
+            }
+            const categories=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'pt-BR'));
+            const shown=brief?categories.slice(0,3):categories;
+            return '<div><h4>'+heading+'</h4>'+(shown.length?
+                '<dl>'+shown.map(([label,count])=>'<div><dt>'+escape(label)+'</dt><dd>'+num(count)+
+                    ' · '+percent(ratio(count,searches))+'</dd></div>').join('')+'</dl>':
+                note(rows?'Sem buscas no período.':'Dados indisponíveis.'))+
+                (shown.length<categories.length?note('Mais categorias no relatório completo.'):'')+'</div>';
+        }).join('');
+        return '<div class="web-panel web-market-card"><h3>Perfil da Demanda Buscada (RF-11)</h3>'+
+            note('Base de property_search: '+num(ga4.events?.property_search)+' buscas no período. Penedo é distrito de Itatiaia e aparece em separado das buscas genéricas pela cidade. Comprar equivale a Venda, e Alugar a Locação.')+
+            '<p><span class="web-executive-source">Diagnóstico property_filter: '+num(ga4.events?.property_filter)+
+            ' interações (não somadas)</span></p>'+
+            '<div class="web-market-profile">'+breakdown+'</div>'+
+            note('Os percentuais usam '+num(searches)+' buscas do relatório por perfil. Cada busca aparece uma vez em cada dimensão, por isso os percentuais de dimensões diferentes não são aditivos. Faixa de preço não é coletada no evento canônico.')+'</div>';
+    }
+    function suppressedDemand(rows,metrics,brief) {
+        const known=rows?.reduce((total,row)=>total+row.known,0);
+        const zero=Number.isFinite(known)&&known>0 ? rows.reduce((total,row)=>total+row.noResults,0) : null;
+        const indicators=[
+            ['Buscas sem resultado (result_count = 0)',num(zero),'Eventos canônicos · GA4'],
+            ['Taxa sem resultado (base contagem conhecida)',percent(ratio(zero,known)),
+                num(known)+' buscas com contagem conhecida'],
+            ['Fórmula Score Demanda Reprimida (0–100)','50×min(sem_res/10,1) + 30×taxa + 20×zero_oferta',
+                'Taxa em proporção. Zero_oferta vale 1 quando nenhuma oferta elegível está disponível.']
+        ];
+        const tableRows=rows?.slice(0,brief?4:undefined).map(row=>[profile(row),num(row.searches),num(row.known),
+            num(row.known>0?row.noResults:null),percent(row.rate),num(row.active),num(row.score),
+            [row.review?'Gatilho R2 (≥3/sem & 0 disp.)':'Monitorar',row.small?'Amostra pequena (<10)':null,
+                row.known===0?'0 buscas com contagem conhecida':row.noResults<3?'Menos de 3 buscas sem resultado':null].filter(Boolean).join(' · ')]);
+        return '<div class="web-panel web-market-card"><h3>Buscas sem Resultado e Demanda Reprimida (RF-12 &amp; RF-13)</h3>'+
+            note('Cruzamento de perfil GA4 com result_count = 0 (no_results) contra oferta elegível atual no D1.')+
+            '<p class="web-behavior-note web-market-capture"><strong>CAPTAÇÃO DIRETA (D1) · '+num(metrics?.captureAll)+
+            '</strong><span>Leads registrados na categoria Captação. Oportunidades inferidas aparecem na tabela de demanda reprimida.</span></p>'+
+            '<dl class="web-market-indicators">'+indicators.map(([label,value,hint])=>'<div><dt>'+escape(label)+
+                '</dt><dd>'+escape(value)+'</dd><dd class="crm-note">'+escape(hint)+'</dd></div>').join('')+'</dl>'+
+            (known===0?note('0 buscas com contagem conhecida. Taxa e score indisponíveis.'):'')+
+            table(['Perfil','Buscas','Contagem conhecida','Sem resultado','Taxa','Disponíveis','Score','Sinalização'],
+                tableRows,'Demanda reprimida','web-market-table')+
+            '<p class="web-behavior-note"><strong>Regras RF-13:</strong> R2 sinaliza perfis com pelo menos 3 buscas sem resultado no período e 0 imóveis disponíveis elegíveis. Menos de 10 buscas indica amostra pequena. Score fica N/D quando faltam dados do perfil, da contagem de resultados ou da oferta.</p></div>';
+    }
     function demand({ga4,demand,d1},brief=false) {
-        const known=demand?.reduce((total,row)=>total+row.known,0);
-        const zero=demand?.reduce((total,row)=>total+row.noResults,0);
-        const stock=d1.stock;
-        return panel('Demanda, estoque e captação',
-            cards([['Buscas',ga4.events?.property_search,'GA4'],['Aplicações de filtro',ga4.events?.property_filter,'GA4 · diagnóstico'],
-                ['Buscas sem resultado',zero,'GA4'],['Captações registradas',d1.metrics?.captureAll,'D1 · todas as origens']])+
-            '<p>Buscas sem resultado sobre buscas com contagem conhecida <strong>'+percent(ratio(zero,known))+'</strong> ('+
-            num(known)+' buscas com resultado conhecido)</p>'+
-            (known===0?note('0 buscas com contagem conhecida. Demanda reprimida indisponível.'):'')+
-            '<h3>Estoque atual</h3>'+note('Snapshot do estoque · '+datetime(d1.stockFetchedAt))+table(['Status','Imóveis'],stock&&Object.entries(stock).map(([key,value])=>[key,num(value)]),'Estoque atual')+
-            (stock?.Disponível<=2?'<p class="crm-error-box"><strong>Estoque baixo.</strong> Há '+num(stock.Disponível)+' imóveis disponíveis.</p>':'')+
-            '<h3>Demanda reprimida por perfil</h3>'+table(['Perfil','Buscas','Sem resultado','Taxa','Disponíveis','Score','Sinalização'],
-                demand?.slice(0,brief?4:undefined).map(row=>[profile(row),num(row.searches),num(row.noResults),percent(row.rate),
-                    num(row.active),num(row.score),[row.small?'Amostra pequena':null,row.known===0?'0 buscas com contagem conhecida':
-                    row.noResults<3?'Menos de 3 buscas sem resultado':null,row.review?'R2 · captar':null].filter(Boolean).join(' · ')||'Acompanhar']),
-                'Demanda reprimida'));
+        return '<section class="web-market" aria-label="Inteligência de mercado e oferta"><header class="web-market-heading">'+
+            '<p class="web-executive-eyebrow">4. INTELIGÊNCIA DE MERCADO &amp; OFERTA</p>'+
+            '<h2>Perfil de Demanda, Demanda Reprimida e Estoque Atual</h2>'+
+            note('Unidade canônica: property_search (property_filter separado como diagnóstico)')+'</header>'+
+            portfolio(d1)+demandProfile(ga4,demand,brief)+suppressedDemand(demand,d1.metrics,brief)+'</section>';
     }
     function efficiency({performance,d1},brief=false) {
         const cols=['Código','Aberturas','Leads com vínculo atual','Eficiência','Sinalização'];
@@ -418,7 +478,7 @@
             '<header><span class="crm-print-brand">Yolanda Imóveis</span><h1 id="crm-print-title">Inteligência Web · '+
             (brief?'Resumo':'Relatório completo')+'</h1>'+metadata(report,report.state)+'</header>'+
             summary(report,true)+indicators(report)+journey(report,brief?'summary':'full')+
-            (brief?'<div class="web-print-page"></div>':engagement(report))+
+            (brief?'':engagement(report))+
             demand(report,brief)+efficiency(report,brief)+(brief?'':operations(report,false,true))+
             '<section class="web-print-glossary"><h2>Glossário dos indicadores</h2><dl class="crm-glossary">'+
             element('crm-glossary').innerHTML+'</dl></section>'+

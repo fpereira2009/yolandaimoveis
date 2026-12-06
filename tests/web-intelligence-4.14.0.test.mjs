@@ -35,6 +35,13 @@ test('Demanda com contagem conhecida, distrito, limite R2 e score',()=>{
   const [offered]=webDemand(rows.slice(0,1),[{city:'Itatiaia - RJ',neighborhood:'Penedo',purpose:'Comprar',type:'Casa',bedrooms:4,status:'Disponível'}]);
   assert.equal(offered.active,1);
   assert.equal(offered.review,false);
+  const reserved={city:'Itatiaia',neighborhood:'Penedo',purpose:'Comprar',type:'Casa',bedrooms:4,status:'Reservado'};
+  const [maximum]=webDemand([{...profile,count:10,known:true,zero:true}],[reserved]);
+  assert.deepEqual([maximum.noResults,maximum.active,maximum.score,maximum.small,maximum.review],[10,0,100,false,true]);
+  const [noStock]=webDemand(rows.slice(0,1),null);
+  assert.deepEqual([noStock.active,noStock.score,noStock.review],[null,null,false]);
+  const [unknownCount]=webDemand([{...profile,count:10,known:false,zero:false}],[]);
+  assert.deepEqual([unknownCount.known,unknownCount.rate,unknownCount.score,unknownCount.review],[0,null,null,false]);
   assert.equal(webDemand([{...profile,location:'Texto não cadastrado',count:3,known:true,zero:true}],[])[0].score,null);
 });
 

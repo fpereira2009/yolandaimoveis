@@ -305,6 +305,16 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.equal(editorial.title,'Recorrência, Coortes e Performance de Conteúdo');
     assert.deepEqual(editorial.cards,['Recorrência e Frequência (RF-07)','Coorte de Retenção Semanal (RF-08)','Engajamento por Artigo do Blog (RF-09)','FAQ, Como Funciona e CTAs por Origem (RF-09)','Seção Depoimentos (RF-10)']);
     assert.equal(editorial.widths,width>=1024?2:1);
+    const market=await evaluate("(() => { const s=document.querySelector('.web-market'); return {title:s.querySelector('h2').textContent,cards:[...s.querySelectorAll('h3')].map(h=>h.textContent),statuses:[...s.querySelectorAll('.web-market-stock dt')].map(dt=>dt.textContent),columns:[...s.querySelectorAll('.web-market-profile h4')].map(h=>h.textContent),profileTracks:getComputedStyle(s.querySelector('.web-market-profile')).gridTemplateColumns.split(' ').length,tableWrap:getComputedStyle(s.querySelector('.web-market-table td')).overflowWrap,text:s.textContent}; })()");
+    assert.equal(market.title,'Perfil de Demanda, Demanda Reprimida e Estoque Atual');
+    assert.deepEqual(market.cards,['Fotografia Atual do Portfólio (RF-14)','Perfil da Demanda Buscada (RF-11)','Buscas sem Resultado e Demanda Reprimida (RF-12 & RF-13)']);
+    assert.deepEqual(market.statuses,['Disponível','Reservado','Vendido','Alugado','Inativo']);
+    assert.deepEqual(market.columns,['Cidade / Bairro','Tipo de Imóvel','Finalidade (Normalizada)','Dormitórios','Faixa de Preço']);
+    assert.equal(market.profileTracks,width>=1024?5:width>=768?3:1);
+    assert.equal(market.tableWrap,'normal');
+    assert.match(market.text,/Faixa de PreçoNão informado28 · 100%/);
+    assert.match(market.text,/50×min\(sem_res\/10,1\) \+ 30×taxa \+ 20×zero_oferta/);
+    assert.match(market.text,/Gatilho R2 \(≥3\/sem & 0 disp\.\).*Monitorar/s);
     assert.ok(editorial.labels.includes('Returning / 3+ Sessões'));
     assert.match(editorial.text,/ART-9001/);
     assert.match(editorial.text,/Final da página.*Blog.*FAQ.*Como Funciona/s);
@@ -336,10 +346,12 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   assert.ok(await evaluate("Array.from(document.querySelectorAll('.web-retention td'), td=>td.textContent).includes('Pendente')"));
   await evaluate("document.getElementById('crm-report-refresh').click()");
   await until(()=>evaluate("document.querySelector('#crm-report-status').dataset.state==='valid' && document.getElementById('crm-report-refresh').disabled"));
-  await evaluate("(async () => { const original=api; try { api=async path=>{ const model=await original(path); return {...model,version:null,state:'ga4_error',ga4:{...model.ga4,timeZone:'UTC',testimonials:null,cohorts:null,articles:null,ctaOrigins:null,status:'indisponível',events:null}}; }; await window.loadCrmReport(); } finally { api=original; } })()");
+  await evaluate("(async () => { const original=api; try { api=async path=>{ const model=await original(path); return {...model,demand:null,version:null,state:'ga4_error',ga4:{...model.ga4,timeZone:'UTC',testimonials:null,cohorts:null,articles:null,ctaOrigins:null,status:'indisponível',events:null}}; }; await window.loadCrmReport(); } finally { api=original; } })()");
   assert.equal(await evaluate("document.querySelector('#crm-report-status').dataset.state"),'ga4_error');
   assert.match(await evaluate("document.getElementById('crm-environment').textContent"),/App não verificada.*Fuso da propriedade GA4 UTC diverge/s);
   assert.match(await evaluate("document.querySelector('.crm-week-summary').textContent"),/VERMELHO.*GA4 indisponíveis/s);
+  assert.match(await evaluate("document.querySelector('.web-market').textContent"),/D1 independente.*Estoque baixo.*Snapshot do estoque.*Dados indisponíveis/s);
+  assert.equal(await evaluate("document.querySelectorAll('.web-market-stock dd').length"),5);
   assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Consulta de coorte indisponível.*Consulta por artigo indisponível.*Distribuição por origem indisponível.*Depoimentos indisponíveis/s);
   await evaluate("(async () => { const original=api; try { api=async ()=>{ throw new Error('offline sintético'); }; await window.loadCrmReport(); } finally { api=original; } })()");
   assert.equal(await evaluate("document.querySelector('#crm-report-status').dataset.state"),'expired');
@@ -358,6 +370,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.equal(await evaluate("document.querySelectorAll('#crm-print .web-executive-kpi').length"),10);
     assert.equal(await evaluate("!!document.querySelector('#crm-print .web-acquisition-table')"),mode==='full');
     assert.equal(await evaluate("!!document.querySelector('#crm-print .web-retention')"),mode==='full');
+    assert.equal(await evaluate("document.querySelectorAll('#crm-print .web-market-card').length"),3);
     if (process.env.YTI_CHECK_EXP_WEB!=='1') {
       await command('Emulation.setEmulatedMedia',{media:'print'});
       assert.deepEqual(await evaluate("(() => { const delta=document.querySelector('#crm-print .web-executive-delta-negative'); const css=getComputedStyle(delta); return [delta.textContent,css.color,css.printColorAdjust]; })()"),
