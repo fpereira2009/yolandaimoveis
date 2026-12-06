@@ -118,7 +118,7 @@
             '<div class="web-executive-signal web-executive-signal-'+tone+'"><p class="web-executive-signal-title">'+
             '<span class="web-executive-dot" aria-hidden="true"></span><strong>SEMÁFORO GERAL: '+label+'</strong></p>'+
             '<p>'+escape(reason)+'</p></div>'+
-            '<div class="web-executive-scope"><p><strong>Escopo analítico (RF-03):</strong> Leitura executiva para decisão diária. Não substitui a fila operacional do Meu Dia nem edita registros.</p>'+
+            '<div class="web-executive-scope"><p><strong>Escopo analítico:</strong> Leitura executiva para decisão diária. Não substitui a fila operacional do Meu Dia nem edita registros.</p>'+
             (printing?'':'<a class="web-read-link" href="#web-crm">Ver indicadores do CRM e SLA</a>')+'</div></div>'+
             '<div class="web-executive-reading"><h3>LEITURA EXECUTIVA EM 10 SEGUNDOS (3 FRASES)</h3><ol>'+
             '<li><strong>Mudança relevante:</strong> '+escape(movement)+'</li>'+
@@ -167,11 +167,11 @@
             ['5. Leads Confirmados (D1)',leads,'Razão agregada: '+percent(aggregate)+' vs. sessões']
         ];
         const failureBadge=errors>0?'Erros detectados':errors===0?'Normal (0)':'Indisponível';
-        const notes='<div class="web-behavior-note"><strong>Nota metodológica obrigatória (RF-04 / RF-05):</strong><ul>'+
+        const notes='<div class="web-behavior-note"><strong>Nota metodológica:</strong><ul>'+
             '<li>Os volumes são independentes. O gráfico não é um Sankey nem indica “% de abandono”.</li>'+
             '<li>Um envio bem-sucedido pode registrar um clique (whatsapp_click) e um lead no D1. Cada evento conta na sua própria métrica.</li>'+
             '</ul></div>';
-        const left='<div class="web-panel web-behavior-card"><h3>Jornada de Volumes e Razões de Intensidade (RF-04)</h3>'+
+        const left='<div class="web-panel web-behavior-card"><h3>Jornada de Volumes e Razões de Intensidade</h3>'+
             note('Volumes GA4 representam interações/eventos (não pessoas únicas). Acesso direto à ficha e contato sem busca são caminhos válidos.')+
             '<p><span class="web-executive-source">Razões não sequenciais</span></p>'+
             '<dl class="web-behavior-context"><div><dt><span>CONTEXTO DE ALCANCE (GA4)</span>Usuários Únicos no Período</dt>'+
@@ -179,7 +179,7 @@
             '<div><dt><span>RAMO INDEPENDENTE (PROPRIETÁRIOS)</span>Captações (owner_lead / D1)</dt>'+
             '<dd class="web-executive-value">'+num(capture)+'</dd></div></dl>'+chart(journeyRows)+notes+'</div>';
         const right='<div class="web-behavior-side">'+
-            '<div class="web-panel web-behavior-card"><p class="web-behavior-label">RF-05 • EFICIÊNCIA AGREGADA</p>'+
+            '<div class="web-panel web-behavior-card"><p class="web-behavior-label">EFICIÊNCIA AGREGADA</p>'+
             '<h3>Razão Agregada Leads / Sessões</h3><p class="web-behavior-value"><strong class="web-executive-value">'+
             percent(aggregate)+'</strong>'+kpiVariation(aggregate,prior,percent)+'</p>'+
             note(num(leads)+' leads D1 ÷ '+num(sessions)+' sessões GA4 × 100')+
@@ -212,7 +212,7 @@
             num(row.sessions),num(row.users),num(row.leads),percent(row.rate),num(row.wins),percent(row.winRate)]);
         tableRows.push(['Não atribuído (D1)','origem não persistida no D1','—','—',num(d1.metrics?.unattributed),'N/D','N/D','N/D']);
         const coverage=channels ? note('Sessões sem classificação: '+num(rows.reduce((sum,row)=>sum+(row.unclassified?row.sessions:0),0))) : '';
-        return '<div class="web-panel web-behavior-card web-acquisition"><h3>Origem e Qualidade de Aquisição por Canal (RF-06)</h3>'+
+        return '<div class="web-panel web-behavior-card web-acquisition"><h3>Origem e Qualidade de Aquisição por Canal</h3>'+
             note('Dimensão de canal de sessão (sessionDefaultChannelGroup). Atenção: usuários por canal podem se repetir entre canais e não são somados como únicos.')+
             orderControl+(rows.length?chart(rows.map(row=>[row.name,row.sessions,null,num(row.sessions)+' sess. / '+num(row.users)+' usr.'])):
                 note(channels?'Sem sessões no período.':'Canais GA4 indisponíveis.'))+coverage+
@@ -230,18 +230,18 @@
     }
     function engagement({ga4,dates}) {
         const people=ga4.audience;
-        const recurrence=editorialCard('Recorrência e Frequência (RF-07)',
+        const recurrence=editorialCard('Recorrência e Frequência',
             note('Métricas verificadas na GA4 Data API v1. Categorias não são presumidas mutuamente exclusivas no período.')+
             editorialMetrics([
                 ['Novos Usuários (newUsers)',num(people?.newUsers),'Primeira visita no período'],
                 ['% Novos (Denominador: totalUsers)',percent(ratio(people?.newUsers,people?.users)),'newUsers ÷ totalUsers'],
                 ['Sessões por Usuário',num(ratio(people?.sessions,people?.users)),'sessions ÷ totalUsers'],
                 ['Returning / 3+ Sessões','N/D','Distribuição não estimada pela média']
-            ])+'<p class="web-behavior-note"><strong>Regra RF-07:</strong> Returning Users e a faixa 3+ sessões ficam N/D quando a consulta GA4 não fornece a distribuição exata. A média sessions/totalUsers não estima essa distribuição.</p>');
+            ])+'<p class="web-behavior-note"><strong>Limite dos dados:</strong> Returning Users e a faixa 3+ sessões ficam N/D quando a consulta GA4 não fornece a distribuição exata. A média sessions/totalUsers não estima essa distribuição.</p>');
         const cohorts=ga4.cohorts;
         const cohortRows=cohorts?.map(row=>[date(row.start)+' a '+date(row.end),num(row.size),
             ...row.retention.map(value=>value==='Pendente'?value:percent(value))]);
-        const cohort=editorialCard('Coorte de Retenção Semanal (RF-08)',
+        const cohort=editorialCard('Coorte de Retenção Semanal',
             note('Retenção = membros ativos da coorte na janela ÷ tamanho inicial × 100. Janelas semanais rotuladas W1 / W2 / W4 (não chamadas D7/D14/D30 sem dado diário exato).')+
             (cohorts==null?note('Consulta de coorte indisponível.'):cohorts.length===0?
                 note('O período não contém uma semana de aquisição completa.'):
@@ -250,7 +250,7 @@
             note('Período consultado de '+date(dates.start)+' a '+date(dates.end)+
                 '. Pendente indica que a semana de acompanhamento ainda não terminou. N/D indica ausência de dados verificáveis.'));
         const articles=ga4.articles;
-        const blog=editorialCard('Engajamento por Artigo do Blog (RF-09)',
+        const blog=editorialCard('Engajamento por Artigo do Blog',
             note('Agrupado exclusivamente por slug/ID sanitizado (allowlist sem PII ou URL com parâmetros livres).')+
             (articles==null?note('Consulta por artigo indisponível.'):
                 table(['Identificador do Artigo','blog_view','card_click','cta_click','blog_share'],articles.map(article=>
@@ -260,7 +260,7 @@
         const originLabels={cta_final:'Final da página',blog:'Blog',faq:'FAQ',como_funciona:'Como Funciona',hero:'Destaque inicial'};
         const originRows=ga4.ctaOrigins?.filter(row=>Object.hasOwn(originLabels,row.origin)).map(row=>
             [originLabels[row.origin],num(row.count)]);
-        const interactions=editorialCard('FAQ, Como Funciona e CTAs por Origem (RF-09)',
+        const interactions=editorialCard('FAQ, Como Funciona e CTAs por Origem',
             '<h4>Cliques em CTA (cta_click por origem):</h4>'+
             (ga4.ctaOrigins==null?note('Distribuição por origem indisponível.'):
                 table(['Origem','Cliques'],originRows,'Cliques em CTA por origem','web-retention-table'))+
@@ -270,7 +270,7 @@
             ])+note('Esses eventos registram interações. Exposição e abandono não são inferidos.'));
         const testimonials=ga4.testimonials;
         const directions=testimonials?.directions;
-        const testimonial=editorialCard('Seção Depoimentos (RF-10)',
+        const testimonial=editorialCard('Seção Depoimentos',
             note(testimonials?.synthetic?'Dados sintéticos do EXP.':
                 'Depoimentos indisponíveis. Homologação no ambiente alvo não verificada.')+
             editorialMetrics([
@@ -293,7 +293,7 @@
             'Estoque disponível adequado ('+num(available)+' ativos > 2).';
         const statuses=['Disponível','Reservado','Vendido','Alugado','Inativo'];
         return '<div class="web-panel web-market-card"><div class="web-behavior-tagline">'+
-            '<h3>Fotografia Atual do Portfólio (RF-14)</h3><span class="web-executive-source">D1 independente</span></div>'+
+            '<h3>Fotografia Atual do Portfólio</h3><span class="web-executive-source">D1 independente</span></div>'+
             '<p class="'+(low?'crm-error-box':'web-market-availability')+'"><strong>'+escape(availability)+'</strong></p>'+
             note('Estoque é fotografia atual no momento da consulta (não fluxo acumulado do período). Mantido ativo mesmo em indisponibilidade do GA4.')+
             note('Snapshot do estoque · '+datetime(stockFetchedAt))+
@@ -324,7 +324,7 @@
                 note(rows?'Sem buscas no período.':'Dados indisponíveis.'))+
                 (shown.length<categories.length?note('Mais categorias no relatório completo.'):'')+'</div>';
         }).join('');
-        return '<div class="web-panel web-market-card"><h3>Perfil da Demanda Buscada (RF-11)</h3>'+
+        return '<div class="web-panel web-market-card"><h3>Perfil da Demanda Buscada</h3>'+
             note('Base de property_search: '+num(ga4.events?.property_search)+' buscas no período. Penedo é distrito de Itatiaia e aparece em separado das buscas genéricas pela cidade. Comprar equivale a Venda, e Alugar a Locação.')+
             '<p><span class="web-executive-source">Diagnóstico property_filter: '+num(ga4.events?.property_filter)+
             ' interações (não somadas)</span></p>'+
@@ -345,7 +345,7 @@
             num(row.known>0?row.noResults:null),percent(row.rate),num(row.active),num(row.score),
             [row.review?'Gatilho R2 (≥3/sem & 0 disp.)':'Monitorar',row.small?'Amostra pequena (<10)':null,
                 row.known===0?'0 buscas com contagem conhecida':row.noResults<3?'Menos de 3 buscas sem resultado':null].filter(Boolean).join(' · ')]);
-        return '<div class="web-panel web-market-card"><h3>Buscas sem Resultado e Demanda Reprimida (RF-12 &amp; RF-13)</h3>'+
+        return '<div class="web-panel web-market-card"><h3>Buscas sem Resultado e Demanda Reprimida</h3>'+
             note('Cruzamento de perfil GA4 com result_count = 0 (no_results) contra oferta elegível atual no D1.')+
             '<p class="web-behavior-note web-market-capture"><strong>CAPTAÇÃO DIRETA (D1) · '+num(metrics?.captureAll)+
             '</strong><span>Leads registrados na categoria Captação. Oportunidades inferidas aparecem na tabela de demanda reprimida.</span></p>'+
@@ -354,7 +354,7 @@
             (known===0?note('0 buscas com contagem conhecida. Taxa e score indisponíveis.'):'')+
             table(['Perfil','Buscas','Contagem conhecida','Sem resultado','Taxa','Disponíveis','Score','Sinalização'],
                 tableRows,'Demanda reprimida','web-market-table')+
-            '<p class="web-behavior-note"><strong>Regras RF-13:</strong> R2 sinaliza perfis com pelo menos 3 buscas sem resultado no período e 0 imóveis disponíveis elegíveis. Menos de 10 buscas indica amostra pequena. Score fica N/D quando faltam dados do perfil, da contagem de resultados ou da oferta.</p></div>';
+            '<p class="web-behavior-note"><strong>Critérios da demanda reprimida:</strong> R2 sinaliza perfis com pelo menos 3 buscas sem resultado no período e 0 imóveis disponíveis elegíveis. Menos de 10 buscas indica amostra pequena. Score fica N/D quando faltam dados do perfil, da contagem de resultados ou da oferta.</p></div>';
     }
     function demand({ga4,demand,d1},brief=false) {
         return '<section class="web-market" aria-label="Inteligência de mercado e oferta"><header class="web-market-heading">'+
@@ -408,7 +408,7 @@
         const excludedLabel=excluded ? num(excluded.length)+(excluded.length===1?' imóvel':' imóveis')+
             (excluded.length?' ('+excluded.map(row=>row.code+' — '+(row.status??'Sem correspondência')).join(', ')+')':'') : 'N/D';
         return '<div class="web-panel web-commercial-card">'+commercialHeader(
-            'Eficiência por Imóvel (Top 10) e Anúncios a Revisar (RF-15 & RF-16)',
+            'Eficiência por Imóvel (Top 10) e Anúncios a Revisar',
             'Cruzamento por código estável YTI-####. Razão = Leads D1 vinculados atuais ÷ Views GA4 × 100.',
             'Classificação Alta/Média/Baixa (vs. mediana) restrita a imóveis com ≥ 20 views.')+
             banner+commercialTable(columns,rows,'Eficiência por Imóvel','web-commercial-efficiency')+
@@ -426,7 +426,7 @@
             return [row.code??row.source??'Sem vínculo',text(row.type),[commercialPill(stage,tone)],date(row.day)];
         });
         return '<div class="web-panel web-commercial-card">'+(printing?'':'<span id="web-crm" tabindex="-1" class="web-section-anchor"></span>')+
-            commercialHeader('Operação CRM Agregada (RF-17)',
+            commercialHeader('Operação CRM Agregada',
                 'Contagem distinta por ID (deleted_at IS NULL). Separa fluxo do período de estoque atual.',
                 'Sem ranking de corretor (sem responsável persistido)')+
             commercialCards([
@@ -452,7 +452,7 @@
             return '<li><div><span>'+escape(label)+'</span><strong>'+num(count)+' ('+percent(share)+')</strong></div>'+
                 '<div class="crm-print-track web-sla-'+tone+'" aria-hidden="true"><span style="width:'+((share??0)*100)+'%"></span></div></li>';
         }).join('')+'</ul>';
-        return '<div class="web-panel web-commercial-card"><h3>Tempo de Resposta e SLA (RF-18)</h3>'+
+        return '<div class="web-panel web-commercial-card"><h3>Tempo de Resposta e SLA</h3>'+
             note('Coorte de leads criados no período. Tempo = first_contact_at - created_at em horas corridas (não usa clique WhatsApp).')+
             commercialCards([['Média',formatHours(response?.mean)],['Mediana',formatHours(response?.median)],
                 ['Cobertura',response ? percent(ratio(response.attended,response.total))+' ('+num(response.attended)+'/'+num(response.total)+')':'N/D']],
@@ -462,7 +462,7 @@
             commercialCards([['Pendentes > 24h',num(m?.pendingFirstContact.over24),'',true],
                 ['Pendentes > 48h / Desc.',num(m?.pendingFirstContact.over48)+' / '+num(m?m.sla.pending+m.sla.unknown:null)]],
                 'web-commercial-pending-metrics')+
-            '<p class="web-behavior-note">Regra RF-18: Limites 24h e 48h exatos entram na faixa intermediária 24–48h. Registros sem first_contact_at válido ou negativos ficam marcados como Desconhecidos.</p></div>';
+            '<p class="web-behavior-note">Regra de cálculo: Limites 24h e 48h exatos entram na faixa intermediária 24–48h. Registros sem first_contact_at válido ou negativos ficam marcados como Desconhecidos.</p></div>';
     }
     function commercial(model,mode='screen') {
         const brief=mode==='summary';

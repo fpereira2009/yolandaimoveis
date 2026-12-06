@@ -7,6 +7,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ### Ajustes de layout 4.14.0 · 2026-12-06
 
+- A Inteligência Web omite identificadores internos de requisitos na tela, no glossário e nas exportações A4.
 - O glossário de RF-19 e RF-20 apresenta quatro definições em acordeão acessível e mantém o conteúdo integral nas impressões A4 Resumo e Completo.
 - A Seção 5 identifica a revisão dos assets do CRM, exibe o código YTI quando o título público está ausente e formata a razão Leads/Views com duas casas decimais.
 - Portfólio e Operação Comercial reúne Top 10, alertas R2, estoque e fluxo de leads, últimos registros sem PII e indicadores de SLA em horas corridas.
