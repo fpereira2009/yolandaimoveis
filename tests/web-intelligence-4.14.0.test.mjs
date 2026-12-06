@@ -85,6 +85,7 @@ test('Consulta SQLite sintética fica restrita a agregados e resiste a falhas pa
   assert.equal(result.state,'valid');
   assert.ok(result.d1.stockFetchedAt);
   assert.equal(result.ga4.testimonials.synthetic,true);
+  assert.deepEqual(result.ga4.testimonials.directions,{prev:3,next:5});
   assert.equal(result.ga4.mock,true);
   assert.equal(d1.current.leads,2);
   assert.equal(d1.current.capture,1);
@@ -121,6 +122,9 @@ test('GA4 oficial simulado, concorrência, cache expirado, cooldown e estado des
   t.after(()=>db.close());
   const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs8',format:'pem'}});
   const vars={...env,GA4_PROPERTY_ID:'123',GA4_CLIENT_EMAIL:'fixture@example.invalid',GA4_PRIVATE_KEY:privateKey};
+  db.exec("INSERT INTO blog_posts(id,slug,titulo,categoria_id,status,publicado_em) VALUES "+
+    "(9510,'guia-sintetico','Guia sintético para o teste',(SELECT min(id) FROM blog_categories),'publicado','2026-11-01'),"+
+    "(9511,'rascunho-sintetico','Rascunho sintético para teste',(SELECT min(id) FROM blog_categories),'rascunho',NULL)");
   let failed=false, tokens=0, noTraffic=false;
   const row=(dims,numbers)=>({dimensionValues:dims.map(value=>({value})),metricValues:numbers.map(value=>({value:String(value)}))});
   t.mock.method(globalThis,'fetch',async (url,options)=>{
@@ -143,6 +147,14 @@ test('GA4 oficial simulado, concorrência, cache expirado, cooldown e estado des
         row(['Referral','fixture@example.invalid','referral'],[12]),row(['Direct','(direct)','(none)'],[9])
       ];
     }
+    if(!noTraffic&&names[0]==='customEvent:slug') {
+      rows=[row(['guia-sintetico','blog_view'],[7]),row(['guia-sintetico','blog_cta_click'],[2]),
+        row(['rascunho-sintetico','blog_view'],[50]),row(['guia-sintetico?contato=dado-sintetico','blog_view'],[100]),
+        row(['fora-da-allowlist','blog_view'],[40])];
+    }
+    if(!noTraffic&&names[0]==='customEvent:origin') {
+      rows=[row(['blog'],[6]),row(['cta_final'],[2]),row(['origem-livre-sintetica'],[9])];
+    }
     if(!noTraffic&&names[0]==='sessionSource') rows=[row(['fixture@example.invalid','organic'],[3,2])];
     return Response.json({rows,metadata:{timeZone:'America/Los_Angeles'}});
   });
@@ -159,6 +171,11 @@ test('GA4 oficial simulado, concorrência, cache expirado, cooldown e estado des
     ['Organic Search','google / organic',null,null],['Referral',null,null,null],['Direct','(direct) / (none)',null,null]
   ]);
   assert.equal(first.ga4.testimonials,null);
+  assert.deepEqual(first.ga4.articles,[{id:9510,blog_view:7,blog_card_click:0,blog_cta_click:2,blog_share:0}]);
+  assert.deepEqual(first.ga4.ctaOrigins,[{origin:'cta_final',count:2},{origin:'blog',count:6},
+    {origin:'faq',count:0},{origin:'como_funciona',count:0},{origin:'hero',count:0}]);
+  assert.doesNotMatch(db.prepare('SELECT payload FROM analytics_cache').get().payload,
+    /guia-sintetico|rascunho-sintetico|fora-da-allowlist|origem-livre-sintetica|dado-sintetico/);
   assert.doesNotMatch(db.prepare('SELECT payload FROM analytics_cache').get().payload,/fixture@example\.invalid/);
   await get(vars,forced);
   assert.equal(tokens,1);

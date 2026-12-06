@@ -217,29 +217,69 @@
             table(columns,tableRows,'Origem e Qualidade de Aquisição por Canal','web-acquisition-table')+
             note('*Usuários por canal não são aditivos. Taxas e ganhos por canal ficam N/D sem atribuição persistida no D1.')+'</div>';
     }
+    function editorialCard(title,body,source='') {
+        return '<div class="web-panel web-retention-card"><div class="web-behavior-tagline"><h3>'+title+'</h3>'+
+            (source?'<span class="web-executive-source">'+source+'</span>':'')+'</div>'+body+'</div>';
+    }
+    function editorialMetrics(items) {
+        return '<dl class="web-retention-metrics">'+items.map(([label,value,hint])=>
+            '<div><dt>'+escape(label)+'</dt><dd class="web-executive-value">'+escape(value)+'</dd>'+
+            '<dd class="crm-note">'+escape(hint)+'</dd></div>').join('')+'</dl>';
+    }
     function engagement({ga4,dates}) {
         const people=ga4.audience;
-        const contents=[
-            ['Blog · cartões', 'blog_card_click'],['Blog · aberturas','blog_view'],['Blog · ações','blog_cta_click'],
-            ['Blog · compartilhamentos','blog_share'],['FAQ · expansões','faq_toggle'],['Como Funciona · etapas','how_it_works_step'],
-            ['CTAs · cliques','cta_click']
-        ];
+        const recurrence=editorialCard('Recorrência e Frequência (RF-07)',
+            note('Métricas verificadas na GA4 Data API v1. Categorias não são presumidas mutuamente exclusivas no período.')+
+            editorialMetrics([
+                ['Novos Usuários (newUsers)',num(people?.newUsers),'Primeira visita no período'],
+                ['% Novos (Denominador: totalUsers)',percent(ratio(people?.newUsers,people?.users)),'newUsers ÷ totalUsers'],
+                ['Sessões por Usuário',num(ratio(people?.sessions,people?.users)),'sessions ÷ totalUsers'],
+                ['Returning / 3+ Sessões','N/D','Distribuição não estimada pela média']
+            ])+'<p class="web-behavior-note"><strong>Regra RF-07:</strong> Returning Users e a faixa 3+ sessões ficam N/D quando a consulta GA4 não fornece a distribuição exata. A média sessions/totalUsers não estima essa distribuição.</p>');
         const cohorts=ga4.cohorts;
-        const window=cohorts===null?'Consulta de coortes indisponível.':cohorts.length===0?
-            'O período não contém uma semana de origem completa.': 'Período consultado de '+date(dates.start)+' a '+date(dates.end)+
-            '. Pendente indica que a semana de acompanhamento ainda não terminou.';
+        const cohortRows=cohorts?.map(row=>[date(row.start)+' a '+date(row.end),num(row.size),
+            ...row.retention.map(value=>value==='Pendente'?value:percent(value))]);
+        const cohort=editorialCard('Coorte de Retenção Semanal (RF-08)',
+            note('Retenção = membros ativos da coorte na janela ÷ tamanho inicial × 100. Janelas semanais rotuladas W1 / W2 / W4 (não chamadas D7/D14/D30 sem dado diário exato).')+
+            (cohorts==null?note('Consulta de coorte indisponível.'):cohorts.length===0?
+                note('O período não contém uma semana de aquisição completa.'):
+                table(['Semana de Aquisição','Coorte Inicial','W1 (Sem. 1)','W2 (Sem. 2)','W4 (Sem. 4)'],
+                    cohortRows,'Coorte de Retenção Semanal','web-retention-table'))+
+            note('Período consultado de '+date(dates.start)+' a '+date(dates.end)+
+                '. Pendente indica que a semana de acompanhamento ainda não terminou. N/D indica ausência de dados verificáveis.'));
+        const articles=ga4.articles;
+        const blog=editorialCard('Engajamento por Artigo do Blog (RF-09)',
+            note('Agrupado exclusivamente por slug/ID sanitizado (allowlist sem PII ou URL com parâmetros livres).')+
+            (articles==null?note('Consulta por artigo indisponível.'):
+                table(['Identificador do Artigo','blog_view','card_click','cta_click','blog_share'],articles.map(article=>
+                    ['ART-'+article.id,num(article.blog_view),num(article.blog_card_click),
+                        num(article.blog_cta_click),num(article.blog_share)]),'Engajamento por Artigo do Blog','web-retention-table'))+
+            note('Cliques em CTA representam volume absoluto por artigo. Uma conversão só pode ser atribuída ao artigo quando o vínculo for demonstrável.'),'GA4');
+        const originLabels={cta_final:'Final da página',blog:'Blog',faq:'FAQ',como_funciona:'Como Funciona',hero:'Destaque inicial'};
+        const originRows=ga4.ctaOrigins?.filter(row=>Object.hasOwn(originLabels,row.origin)).map(row=>
+            [originLabels[row.origin],num(row.count)]);
+        const interactions=editorialCard('FAQ, Como Funciona e CTAs por Origem (RF-09)',
+            '<h4>Cliques em CTA (cta_click por origem):</h4>'+
+            (ga4.ctaOrigins==null?note('Distribuição por origem indisponível.'):
+                table(['Origem','Cliques'],originRows,'Cliques em CTA por origem','web-retention-table'))+
+            editorialMetrics([
+                ['FAQ (faq_toggle)',num(ga4.events?.faq_toggle),'Expansões de perguntas'],
+                ['Como Funciona (how_it_works_step)',num(ga4.events?.how_it_works_step),'Interações com etapas']
+            ])+note('Esses eventos registram interações. Exposição e abandono não são inferidos.'));
         const testimonials=ga4.testimonials;
-        return panel('Recorrência e conteúdo',
-            cards([['Novos usuários',people?.newUsers,'GA4'],['Sessões por usuário',ratio(people?.sessions,people?.users),'Sessões ÷ usuários totais']])+
-            '<p>Novos entre usuários totais <strong>'+percent(ratio(people?.newUsers,people?.users))+
-            '</strong> · Usuários recorrentes N/D · Usuários com 3+ sessões N/D</p>'+
-            '<h3>Coortes semanais de primeira sessão</h3>'+note(window)+table(['Semana de origem','Amostra','W1','W2','W4'],
-                cohorts?.map(row=>[date(row.start)+' a '+date(row.end),num(row.size),...row.retention.map(value=>typeof value==='string'?value:percent(value))]),
-                'Coortes semanais')+
-            '<h3>Interações com conteúdo</h3>'+table(['Interação','Eventos GA4'],
-                ga4.events&&contents.map(([name,key])=>[name,num(ga4.events[key])]),'Eventos de conteúdo')+
-            '<h3>Depoimentos</h3>'+(testimonials?note('Dados sintéticos do EXP · '+num(testimonials.views)+' visualizações · '+
-                num(testimonials.navigation)+' navegações'):note('Depoimentos indisponíveis. Homologação no ambiente alvo não verificada.')));
+        const directions=testimonials?.directions;
+        const testimonial=editorialCard('Seção Depoimentos (RF-10)',
+            note(testimonials?.synthetic?'Dados sintéticos do EXP.':
+                'Depoimentos indisponíveis. Homologação no ambiente alvo não verificada.')+
+            editorialMetrics([
+                ['Exposições (testimonial_view)',num(testimonials?.views),'Visualizações da seção'],
+                ['Navegação (prev / next)',directions?num(directions.prev)+' / '+num(directions.next):'N/D',
+                    'Interações para voltar ou avançar']
+            ])+note('A leitura se limita a exposições e navegação, sem avaliações, nomes ou textos de autores.'));
+        return '<section class="web-retention" aria-label="Retenção e engajamento editorial">'+
+            '<header class="web-retention-heading"><p class="web-executive-eyebrow">3. RETENÇÃO &amp; ENGAJAMENTO EDITORIAL</p>'+
+            '<h2>Recorrência, Coortes e Performance de Conteúdo</h2></header>'+
+            '<div class="web-retention-grid">'+recurrence+cohort+blog+interactions+'</div>'+testimonial+'</section>';
     }
     const profile = row => [text(row.purpose),text(row.type),text(row.location),
         row.bedrooms===null?'Quartos não informados':row.bedrooms===0?'Todos os quartos':row.bedrooms+'+ quartos'].join(' · ');

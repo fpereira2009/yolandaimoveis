@@ -301,6 +301,14 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.equal(behavior.columns,width>=1024?2:1);
     assert.equal(behavior.cellWrap,'normal');
     assert.equal(behavior.steps.length,5);
+    const editorial=await evaluate("(() => { const s=document.querySelector('.web-retention'); return {title:s.querySelector('h2').textContent,cards:[...s.querySelectorAll('h3')].map(h=>h.textContent),widths:getComputedStyle(s.querySelector('.web-retention-grid')).gridTemplateColumns.split(' ').length,labels:[...s.querySelectorAll('.web-retention-metrics dt')].map(dt=>dt.textContent),text:s.textContent}; })()");
+    assert.equal(editorial.title,'Recorrência, Coortes e Performance de Conteúdo');
+    assert.deepEqual(editorial.cards,['Recorrência e Frequência (RF-07)','Coorte de Retenção Semanal (RF-08)','Engajamento por Artigo do Blog (RF-09)','FAQ, Como Funciona e CTAs por Origem (RF-09)','Seção Depoimentos (RF-10)']);
+    assert.equal(editorial.widths,width>=1024?2:1);
+    assert.ok(editorial.labels.includes('Returning / 3+ Sessões'));
+    assert.match(editorial.text,/ART-9001/);
+    assert.match(editorial.text,/Final da página.*Blog.*FAQ.*Como Funciona/s);
+    assert.match(editorial.text,/Dados sintéticos do EXP.*Navegação \(prev \/ next\)3 \/ 5/s);
     assert.match(behavior.steps[2],/property_view.*aberturas\/sessão/);
     assert.match(behavior.steps[4],/Leads Confirmados.*Razão agregada: .* vs\. sessões/);
     assert.deepEqual(behavior.order,['Leads Atribuídos','Taxa (%)','Sessões']);
@@ -323,13 +331,16 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   }
   await evaluate("document.getElementById('crm-report-period').value='30';document.getElementById('crm-report-period').dispatchEvent(new Event('change'))");
   await until(()=>evaluate("document.querySelector('#crm-report-status').dataset.state==='valid'"));
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.web-retention-grid > div:nth-child(2) th'), th=>th.textContent)"),
+    ['Semana de Aquisição','Coorte Inicial','W1 (Sem. 1)','W2 (Sem. 2)','W4 (Sem. 4)']);
+  assert.ok(await evaluate("Array.from(document.querySelectorAll('.web-retention td'), td=>td.textContent).includes('Pendente')"));
   await evaluate("document.getElementById('crm-report-refresh').click()");
   await until(()=>evaluate("document.querySelector('#crm-report-status').dataset.state==='valid' && document.getElementById('crm-report-refresh').disabled"));
-  await evaluate("(async () => { const original=api; try { api=async path=>{ const model=await original(path); return {...model,version:null,state:'ga4_error',ga4:{...model.ga4,timeZone:'UTC',testimonials:null,status:'indisponível',events:null}}; }; await window.loadCrmReport(); } finally { api=original; } })()");
+  await evaluate("(async () => { const original=api; try { api=async path=>{ const model=await original(path); return {...model,version:null,state:'ga4_error',ga4:{...model.ga4,timeZone:'UTC',testimonials:null,cohorts:null,articles:null,ctaOrigins:null,status:'indisponível',events:null}}; }; await window.loadCrmReport(); } finally { api=original; } })()");
   assert.equal(await evaluate("document.querySelector('#crm-report-status').dataset.state"),'ga4_error');
   assert.match(await evaluate("document.getElementById('crm-environment').textContent"),/App não verificada.*Fuso da propriedade GA4 UTC diverge/s);
   assert.match(await evaluate("document.querySelector('.crm-week-summary').textContent"),/VERMELHO.*GA4 indisponíveis/s);
-  assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Depoimentos indisponíveis/);
+  assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Consulta de coorte indisponível.*Consulta por artigo indisponível.*Distribuição por origem indisponível.*Depoimentos indisponíveis/s);
   await evaluate("(async () => { const original=api; try { api=async ()=>{ throw new Error('offline sintético'); }; await window.loadCrmReport(); } finally { api=original; } })()");
   assert.equal(await evaluate("document.querySelector('#crm-report-status').dataset.state"),'expired');
   await evaluate("window.loadCrmReport()");
@@ -346,6 +357,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.ok(await evaluate("document.getElementById('crm-print').scrollWidth <= innerWidth"));
     assert.equal(await evaluate("document.querySelectorAll('#crm-print .web-executive-kpi').length"),10);
     assert.equal(await evaluate("!!document.querySelector('#crm-print .web-acquisition-table')"),mode==='full');
+    assert.equal(await evaluate("!!document.querySelector('#crm-print .web-retention')"),mode==='full');
     if (process.env.YTI_CHECK_EXP_WEB!=='1') {
       await command('Emulation.setEmulatedMedia',{media:'print'});
       assert.deepEqual(await evaluate("(() => { const delta=document.querySelector('#crm-print .web-executive-delta-negative'); const css=getComputedStyle(delta); return [delta.textContent,css.color,css.printColorAdjust]; })()"),

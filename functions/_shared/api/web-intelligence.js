@@ -20,6 +20,8 @@ const events = ['property_search','property_filter','property_view','whatsapp_cl
   'owner_lead','blog_card_click','blog_view','blog_cta_click','blog_share','faq_toggle','cta_click','how_it_works_step',
   'testimonial_view','testimonial_nav'];
 const ranges = [1,2,4];
+const blogEvents=['blog_view','blog_card_click','blog_cta_click','blog_share'];
+const knownCtaOrigins=['cta_final','blog','faq','como_funciona','hero'];
 const pending = new Map();
 const recent = new Map();
 const pendingCrm = new WeakMap();
@@ -261,17 +263,17 @@ function weeklyCohorts(start,end) {
   return weeks;
 }
 
-async function readReports(credentials, dates, inventory) {
+async function readReports(credentials, dates, inventory, db) {
   const connector=await openGa4Report(credentials);
   const {start,end,previousStart,previousEnd}=dates;
   const reports=new Set();
   const report=async (...args)=>{
     const result=await connector(...args);
-    reports.add(result.metadata);
     if(result.metadata?.subjectToThresholding || result.metadata?.dataLossFromOtherRow || result.metadata?.samplingMetadatas?.some(
       item=>Number(item.samplesReadCount)<Number(item.samplingSpaceSize))) {
       throw new Error('GA4_REPORT_LIMITED');
     }
+    reports.add(result.metadata);
     return result;
   };
   const params=['filter_purpose','filter_type','filter_location','filter_bedrooms'].map(name=>'customEvent:'+name);
@@ -341,6 +343,34 @@ async function readReports(credentials, dates, inventory) {
     return weeks.map(week=>({start:week.start,end:week.end,size:sizes.get(week.name)??null,retention:ranges.map(offset=>
       shift(week.end,7*offset)>end ? 'Pendente' : filled.get(week.name+'/'+offset)??null)}));
   };
+  const articles=async ()=>{
+    const {results}=await db.prepare('SELECT id,slug FROM blog_posts WHERE status=? AND publicado_em IS NOT NULL')
+      .bind('publicado').all();
+    const allowed=new Map(results.filter(row=>Number.isSafeInteger(row.id) && row.id>0 &&
+      typeof row.slug==='string' && row.slug.length<=100 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug)).map(row=>[row.slug,row.id]));
+    if (!allowed.size) return [];
+    const {rows}=await report(['customEvent:slug','eventName'],['eventCount'],eventFilter(blogEvents),start,end);
+    const grouped=new Map();
+    for (const row of rows) {
+      const id=allowed.get(dim(row,0));
+      const event=dim(row,1);
+      if (!id || !blogEvents.includes(event)) continue;
+      const article=grouped.get(id)??{id,blog_view:0,blog_card_click:0,blog_cta_click:0,blog_share:0};
+      article[event]+=metric(row);
+      grouped.set(id,article);
+    }
+    return [...grouped.values()].sort((a,b)=>b.blog_view-a.blog_view||a.id-b.id);
+  };
+  const ctaOrigins=async ()=>{
+    const {rows}=await report(['customEvent:origin'],['eventCount'],eventFilter(['cta_click']),start,end);
+    const counts=new Map();
+    for (const row of rows) {
+      const origin=dim(row,0);
+      if (knownCtaOrigins.includes(origin)) counts.set(origin,(counts.get(origin)??0)+metric(row));
+    }
+    if (rows.length && !counts.size) return null;
+    return knownCtaOrigins.map(origin=>({origin,count:counts.get(origin)??0}));
+  };
   const eventNames=[...events,'view_item'];
   const both=(from,to)=>report(['eventName'],['eventCount'],eventFilter(eventNames),from,to).then(eventMap);
   const people=(from,to)=>report([],['totalUsers','sessions','newUsers'],null,from,to).then(audience);
@@ -352,7 +382,8 @@ async function readReports(credentials, dates, inventory) {
     channelSources:report(['sessionDefaultChannelGroup','sessionSource','sessionMedium'],['sessions'],null,start,end)
       .then(result=>primarySourcesByChannel(result.rows)),
     sources:traffic(['sessionSource','sessionMedium'],[allowedSources,allowedMedia]),
-    searches:search(),views:canonicalPropertyViews(),cohorts:cohorts()
+    searches:search(),views:canonicalPropertyViews(),cohorts:cohorts(),
+    articles:articles(),ctaOrigins:ctaOrigins()
   });
   const results=await Promise.allSettled(entries.map(([,promise])=>promise));
   const {channelSources,...data}=Object.fromEntries(results.map((result,index)=>
@@ -361,7 +392,7 @@ async function readReports(credentials, dates, inventory) {
     data.channels=data.channels.map(row=>({...row,primarySource:channelSources?.get(row.name)?.name??null}));
   }
   const timeZone=[...reports].map(metadata=>metadata?.timeZone).find(value=>typeof value==='string' && /^[A-Za-z0-9_+/-]{1,64}$/.test(value));
-  if(data.audience===null&&data.events===null&&results.every(result=>result.status==='rejected')) return {data:null,timeZone};
+  if(!reports.size) return {data:null,timeZone};
   return {data,timeZone,partial:results.some(result=>result.status==='rejected')};
 }
 
@@ -376,6 +407,10 @@ function synthetic(dates) {
     events:sample, previous:{...sample,property_search:21,property_view:48,whatsapp_click:17,lead_error:0},
     channels:[{name:'Organic Search',sessions:66,users:50,leads:null,rate:null,primarySource:'google / organic'},{name:'Direct',sessions:38,users:33,leads:null,rate:null,primarySource:'(direct) / (none)'}],
     sources:[{name:'google / organic',sessions:66,users:50,leads:null,rate:null},{name:'(direct) / (none)',sessions:38,users:33,leads:null,rate:null}],
+    articles:[{id:9001,blog_view:12,blog_card_click:7,blog_cta_click:3,blog_share:2},
+      {id:9002,blog_view:6,blog_card_click:4,blog_cta_click:1,blog_share:1}],
+    ctaOrigins:knownCtaOrigins.map((origin,index)=>({origin,count:[4,2,2,1,1][index]})),
+    testimonialDirections:{prev:3,next:5},
     views:[{code:'YTI-9001',count:30},{code:'YTI-9002',count:20},{code:'YTI-9003',count:10}],
     searches:[
       {purpose:'Comprar',type:'Casa',location:'penedo',bedrooms:'3',count:7,known:true,zero:true},
@@ -396,7 +431,7 @@ async function cachedAnalytics(env, host, environment, dates, refresh, inventory
   const id=credentials.GA4_PROPERTY_ID.replace(/^properties\//,'').trim();
   if (!/^\d{1,20}$/.test(id)||!credentials.GA4_CLIENT_EMAIL||!credentials.GA4_PRIVATE_KEY) return unavailable;
   credentials.GA4_PROPERTY_ID=id;
-  const period=JSON.stringify({environment,host,query:'overview',version:webAnalyticsVersion,contract:3,dates,filters:{}});
+  const period=JSON.stringify({environment,host,query:'overview',version:webAnalyticsVersion,contract:4,dates,filters:{}});
   const key=id+'/'+period;
   if(pending.has(key)) return pending.get(key);
   const task=(async ()=>{
@@ -419,7 +454,7 @@ async function cachedAnalytics(env, host, environment, dates, refresh, inventory
     for(const [entry,time] of recent) if(now-time>=cooldown) recent.delete(entry);
     recent.set(key,now);
     let fetched;
-    try { fetched=await readReports(credentials,dates,inventory); }
+    try { fetched=await readReports(credentials,dates,inventory,env.DB); }
     catch { fetched=null; }
     if(!fetched?.data || (fetched.partial && cached?.status==='válido')) {
       return cached ? {status:'desatualizado',data:cached.data,timeZone:cached.timeZone,fetchedAt:cached.fetchedAt} : unavailable;
@@ -462,8 +497,9 @@ export async function crmWebIntelligence(env, request) {
   return json({version:webAnalyticsVersion,environment,period:Number(period),dates,zone,status,state,
     ga4:{...gaStatus,audience:data?.audience??null,previousAudience:data?.previousAudience??null,
       events:data?.events??null,previous:data?.previous??null,channels:data?.channels??null,sources:data?.sources??null,
-      cohorts:data?.cohorts??null,testimonials:ga4.mock && environment==='EXP' && data?.events ? {
-        views:data.events.testimonial_view,navigation:data.events.testimonial_nav,synthetic:true
+      cohorts:data?.cohorts??null,articles:data?.articles??null,ctaOrigins:data?.ctaOrigins??null,
+      testimonials:ga4.mock && environment==='EXP' && data?.events ? {
+        views:data.events.testimonial_view,navigation:data.events.testimonial_nav,directions:data.testimonialDirections??null,synthetic:true
       } : null},
     d1:{status:d1Status,fetchedAt:d1FetchedAt,stockFetchedAt:stockFetchedAt??null,stock,metrics},demand,performance
   },200,{'Cache-Control':'no-store'});
