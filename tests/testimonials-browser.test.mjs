@@ -18,6 +18,12 @@ const chrome = [
   '/usr/bin/google-chrome', '/usr/bin/chromium'
 ].find(path => path && existsSync(path));
 const publicRoot = new URL('../public/', import.meta.url);
+const socialPhotos = [
+  [960,480,[66,123,169]], [240,480,[188,89,86]], [480,240,[92,138,87]],
+  [360,360,[125,101,163]], [320,240,[175,123,55]],
+].map(([width,height,rgb],index)=>({
+  width,height,rgb,url:'/api/media/file/properties/9104/12345678-1234-4234-a234-12345678900'+index+'.webp'
+}));
 const markup = readFileSync(new URL('index.html', publicRoot), 'utf8');
 const quote = 'Experiência sintética da negociação. '.repeat(12).trim();
 const types = {html: 'text/html; charset=utf-8', js: 'application/javascript', css: 'text/css',
@@ -76,6 +82,12 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         const [w,h] = url.pathname.endsWith('retrato.webp') ? [120,240] : [240,120];
         res.setHeader('Content-Type','image/svg+xml');
         return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><rect width="100%" height="100%" fill="green"/></svg>');
+      }
+      const socialPhoto=socialPhotos.find(photo=>photo.url===url.pathname);
+      if (socialPhoto) {
+        const {width,height,rgb}=socialPhoto;
+        res.setHeader('Content-Type','image/svg+xml');
+        return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'"><rect width="100%" height="100%" fill="rgb('+rgb.join(',')+')"/></svg>');
       }
       if (url.pathname.startsWith('/api/media/file/')) {
         res.setHeader('Content-Type','image/webp');
@@ -468,97 +480,116 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   }
 
   });
-  if (process.env.YTI_CHECK_EXP_SOCIAL_CARD === '1') {
+  if (!auditExp) await t.test('Card Instagram: mosaico e download JPEG', async cardTest => {
     await viewport(1280);
-    await command('Page.navigate',{url:exp+'/app/'});
-    await until(() => evaluate("typeof downloadPropertySocialCard === 'function'"));
+    await command('Page.setDownloadBehavior',{behavior:'allow',downloadPath:profile});
+    await command('Page.navigate',{url:origin+'/app/?card=instagram'});
+    await until(()=>evaluate("typeof downloadPropertySocialCard === 'function'"));
     await evaluate("document.querySelector('[data-crm-module=imoveis]').click()");
-    await until(() => evaluate("!!document.querySelector('.crm-property-save-card')"));
-    const cards = await evaluate('(' + (async function auditSocialCard() {
-      const first = crmProps.find(property => property.code === 'YTI-9001');
-      const button = [...document.querySelectorAll('.crm-property-save-card')].find(button => button.getAttribute('onclick').includes(first.code));
-      const text = [], pictures = [];
-      let download;
-      const drawText = CanvasRenderingContext2D.prototype.fillText;
-      const drawImage = CanvasRenderingContext2D.prototype.drawImage;
-      const click = HTMLAnchorElement.prototype.click;
-      CanvasRenderingContext2D.prototype.fillText = function(value,x,y,...rest) {
-        if (this.canvas.width === 1080) text.push({value,x,y,font:this.font,color:this.fillStyle});
+    await until(()=>evaluate("!!document.querySelector('.crm-property-save-card')"));
+    const scenarios = [{id:9104, count:5, visible:4},{id:9103, count:3, visible:3},
+      {id:9102, count:2, visible:2},{id:9101, count:1, visible:1}];
+    const properties = scenarios.map(({id,count})=>({
+      code:'YTI-'+id, title:'Casa sintética de demonstração', purpose:id===9102?'Alugar':'Comprar',
+      type:'Casa', neighborhood:'Centro', city:'Resende - RJ', price:350000,
+      area_m2:160, bedrooms:3, bathrooms:2, parking:1, status:'Disponível',
+      description:'**Descrição sintética longa.** '.repeat(70), photo_url:socialPhotos[0].url,
+      images:socialPhotos.slice(0,count).map(({url})=>({url})),
+    }));
+    await evaluate('('+(function installCardFixture(properties) {
+      crmProps=properties;
+      renderProps();
+      window.cardFrames=[];
+      window.cardDrawingText=[];
+      const draw=drawSocialCoverImage;
+      drawSocialCoverImage=(ctx,image,...frame)=>{
+        cardFrames.push({path:new URL(image.src).pathname,cors:image.crossOrigin,
+          source:[image.naturalWidth,image.naturalHeight],frame});
+        return draw(ctx,image,...frame);
+      };
+      const drawImage=CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage=function(image,...box) {
+        if (this.canvas.width===1080 && image.crossOrigin==='anonymous') cardFrames.at(-1).box=box;
+        return drawImage.call(this,image,...box);
+      };
+      const drawText=CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText=function(value,x,y,...rest) {
+        if (this.canvas.width===1080) cardDrawingText.push({value,x,y,font:this.font,color:this.fillStyle});
         return drawText.call(this,value,x,y,...rest);
       };
-      CanvasRenderingContext2D.prototype.drawImage = function(img,...args) {
-        if (this.canvas.width === 1080 && img.src) pictures.push({path:new URL(img.src).pathname,source:[img.naturalWidth,img.naturalHeight],box:args});
-        return drawImage.call(this,img,...args);
-      };
-      HTMLAnchorElement.prototype.click = function() {
-        if (this.download.startsWith('card-')) {download = {name:this.download,url:this.href};return;}
-        return click.call(this);
-      };
-      const decode = async () => {
-        const img = new Image();
-        img.src = download.url;
-        await img.decode();
-        const sample = document.createElement('canvas');
-        sample.width = img.naturalWidth;
-        sample.height = img.naturalHeight;
-        const reader = sample.getContext('2d');
-        reader.drawImage(img,0,0);
-        const colorAt = (x,y) => [...reader.getImageData(x,y,1,1).data].slice(0,3);
-        const near = (color,target) => color.every((channel,index) => Math.abs(channel-target[index]) <= 8);
-        const rows = Array.from({length:75},(_,index)=>1620+index);
-        const panelLastWhite = rows.findLast(y=>near(colorAt(540,y),[255,255,255]));
-        const stickerFirstTerracotta = rows.find(y=>near(colorAt(540,y),[200,109,81]));
-        const lastIndicatorSand = Array.from({length:38},(_,index)=>1588+index)
-          .findLast(y=>near(colorAt(150,y),[245,242,235]));
-        const palette = [[40,75],[40,90],[40,1820],[40,1900],[402,1692],[72,1080]].map(([x,y]) => colorAt(x,y));
-        return {name:download.name,mime:download.url.split(';',1)[0],size:[img.naturalWidth,img.naturalHeight],text:text.splice(0),pictures:pictures.splice(0),palette,gap:stickerFirstTerracotta-panelLastWhite-1,inset:panelLastWhite-lastIndicatorSand};
-      };
-      button.click();
-      for(let attempt=0; !download && attempt<100; attempt++) await new Promise(resolve=>setTimeout(resolve,100));
-      const withPhoto = await decode();
-      first.description = '**Descrição longa.** '.repeat(60);
-      first.title = 'Imóvel de teste para o limite de título e descrição '.repeat(5);
-      await downloadPropertySocialCard(first.code);
-      const longDescription = await decode();
-      first.photo_url = '';
-      first.description = '';
-      await downloadPropertySocialCard(first.code);
-      return [withPhoto,longDescription,await decode()];
-    }).toString() + ')()');
-    for (const card of cards) {
-      assert.equal(card.name,'card-YTI-9001.jpg');
-      assert.equal(card.mime,'data:image/jpeg');
+    }).toString()+')('+JSON.stringify(properties)+')');
+
+    for(const {id,count,visible} of scenarios) {
+      const code='YTI-'+id;
+      const path=join(profile,'card-'+code+'.jpg');
+      await evaluate("cardFrames.length=0;cardDrawingText.length=0;[...document.querySelectorAll('.crm-property-save-card')].find(button=>button.getAttribute('onclick').includes("+JSON.stringify(code)+")).click()");
+      const file=await until(()=>{
+        if(!existsSync(path)) return false;
+        const bytes=readFileSync(path);
+        return bytes.length>4 && bytes[0]===0xff && bytes[1]===0xd8 && bytes.at(-2)===0xff && bytes.at(-1)===0xd9 && bytes;
+      });
+      const src='data:image/jpeg;base64,'+file.toString('base64');
+      const card=await evaluate('('+(async function inspectExport(src) {
+        const image=new Image();
+        image.src=src;
+        await image.decode();
+        const canvas=document.createElement('canvas');
+        canvas.width=image.naturalWidth;
+        canvas.height=image.naturalHeight;
+        const ctx=canvas.getContext('2d');
+        ctx.drawImage(image,0,0);
+        const pixel=(x,y)=>[...ctx.getImageData(Math.floor(x),Math.floor(y),1,1).data].slice(0,3);
+        const centers=cardFrames.map(({frame:[x,y,w,h]})=>pixel(x+w/2,y+h/2));
+        const corners=cardFrames.map(({frame:[x,y]})=>pixel(x+3,y+3));
+        const palette=[[40,75],[40,90],[540,1820],[40,1900],[402,1692],[72,1080]].map(([x,y])=>pixel(x,y));
+        return {size:[image.naturalWidth,image.naturalHeight],frames:cardFrames,text:cardDrawingText,centers,corners,palette};
+      }).toString()+')('+JSON.stringify(src)+')');
+
       assert.deepEqual(card.size,[1080,1920]);
-      assert.ok(Math.abs(card.gap-32)<=3, 'Faixa entre cartão e selo: '+card.gap);
-      assert.ok(Math.abs(card.inset-36)<=3, 'Respiro abaixo dos indicadores: '+card.inset);
-      const find = fragment => card.text.find(item => item.value.includes(fragment));
-      assert.ok(find('Yolanda Transações Imobiliárias').y < 82);
-      assert.ok(find('Área Total').y < find('Mais detalhes').y && find('Mais detalhes').y < find('WhatsApp:').y);
-      assert.equal(find('Mais detalhes').x,540);
-      assert.ok(find('WhatsApp:').y >= 1848 && card.text.at(-1).y < 1920);
-      const expected = [[44,74,62],[245,242,235],[245,242,235],[44,74,62],[200,109,81],[255,255,255]];
-      assert.ok(card.palette.every((color,index) => color.every((channel,c) => Math.abs(channel-expected[index][c]) <= 5)),JSON.stringify(card.palette));
+      assert.deepEqual(card.frames.map(frame=>frame.path),socialPhotos.slice(0,visible).map(photo=>photo.url));
+      assert.ok(card.frames.every(frame=>frame.cors==='anonymous'));
+      const [[heroX,heroY,heroW,heroH],...thumbnails]=card.frames.map(image=>image.frame);
+      assert.deepEqual([heroX,heroY,heroW],[50,108,980]);
+      assert.equal(heroH,visible===1?780:446);
+      assert.equal(thumbnails.length,visible-1);
+      if(thumbnails.length) {
+        const first=thumbnails[0], last=thumbnails.at(-1);
+        assert.equal((first[0]+last[0]+last[2])/2,540);
+        for(const [index,[x,y,w,h,radius]] of thumbnails.entries()) {
+          assert.deepEqual([y,w,h,radius],[572,316,316,24]);
+          assert.equal(x,first[0]+index*(w+16));
+        }
+      }
+      for(const {frame:[x,y,w,h],source:[sw,sh],box:[dx,dy,dw,dh]} of card.frames) {
+        assert.ok(Math.abs(dw/dh-sw/sh)<0.001);
+        assert.ok(dw>=w && dh>=h);
+        assert.ok(Math.abs(dx+dw/2-x-w/2)<0.001 && Math.abs(dy+dh/2-y-h/2)<0.001);
+      }
+      const near=(actual,expected)=>actual.every((channel,index)=>Math.abs(channel-expected[index])<=8);
+      assert.ok(card.centers.every((pixel,index)=>near(pixel,socialPhotos[index].rgb)),JSON.stringify(card.centers));
+      assert.ok(card.corners.every(pixel=>near(pixel,[245,242,235])),JSON.stringify(card.corners));
+      const palette=[[41,67,53],[245,242,235],[245,242,235],[41,67,53],[180,98,69],[255,255,255]];
+      assert.ok(card.palette.every((pixel,index)=>near(pixel,palette[index])),JSON.stringify(card.palette));
+      const find=value=>card.text.find(entry=>entry.value===value);
+      assert.ok(find('YI').y<82);
+      assert.ok(find('Yolanda Transações Imobiliárias').y<82);
+      assert.ok(find('Iêda Holanda • CRECI-RJ 112406 • Resende e Região').y<82);
+      assert.ok(find(id===9102?'ALUGUEL':'VENDA').y<190);
+      assert.ok(find(code).y<190);
+      assert.match(find('Casa • Centro, Resende - RJ').font,/italic .*Georgia/);
+      assert.ok(card.text.some(entry=>entry.value.startsWith('R$') && entry.color==='#294335'));
+      assert.equal(find('Mais detalhes ↗').x,540);
+      assert.ok(find('Área Total').y<find('Mais detalhes ↗').y && find('Mais detalhes ↗').y<find('WhatsApp: (24) 99904-0775 • yolandaimoveis.com.br').y);
+      assert.ok(find('CRECI-RJ 112406').y<1920);
+      const description=card.text.filter(entry=>entry.font.includes('27px')&&entry.font.includes('Inter'));
+      assert.equal(description.length,6);
+      assert.match(description.at(-1).value,/…$/);
+      assert.ok(description.at(-1).y<find('Área Total').y-92);
+      assert.deepEqual(await evaluate('window.crmConsoleErrors'),[]);
+      cardTest.diagnostic('Álbum de '+count+' foto(s): '+visible+' quadro(s), JPEG 1080×1920 baixado pelo Chromium');
     }
-    const description = card => card.text.filter(entry => entry.font.includes('27px') && entry.font.includes('Inter'));
-    assert.ok(description(cards[0]).length > 0);
-    assert.equal(description(cards[1]).length,6);
-    assert.match(description(cards[1]).at(-1).value,/…$/);
-    assert.ok(description(cards[1]).every(entry => !entry.value.includes('*') && entry.color === '#232825'));
-    assert.equal(description(cards[2]).length,0);
-    const specsY = card => card.text.find(entry => entry.value === 'Área Total').y;
-    assert.ok(cards.every(card => specsY(card) === specsY(cards[0])));
-    assert.ok(description(cards[1]).at(-1).y < specsY(cards[1])-92);
-    const photo = cards[0].pictures.find(image => image.path.startsWith('/api/media/file/properties/'));
-    assert.ok(photo);
-    assert.equal(cards[2].pictures.some(image => image.path.startsWith('/api/media/file/properties/')),false);
-    const logo = cards[0].pictures.find(image => image.path === '/img/logo.png');
-    assert.deepEqual(logo.box,[56,7,68,68]);
-    const [x,y,w,h] = photo.box;
-    assert.ok(Math.abs(w / h - photo.source[0] / photo.source[1]) < 0.001);
-    assert.ok(Math.abs(x + w/2 - 540) < 0.001 && Math.abs(y+h/2-498) < 0.001);
-    assert.ok(w >= 980 && h >= 780);
-    t.diagnostic('localhost: card-YTI-9001.jpg, 1080 × 1920, faixa medida de '+cards[0].gap+' px e respiro inferior medido de '+cards[0].inset+' px');
-  }
+    await command('Page.setDownloadBehavior',{behavior:'default'});
+  });
   const articleButtonStyle = selector => evaluate('(() => {const el=document.querySelector('+JSON.stringify(selector)+'); const css=getComputedStyle(el); return [el.offsetHeight,getComputedStyle(el.querySelector("svg")).stroke,...["borderRadius","padding","fontSize","fontWeight","fontFamily","lineHeight","backgroundColor","color","boxShadow","borderWidth","columnGap"].map(key=>css[key])]})()');
   const ownerSubmit = '#anunciar button[type=submit]';
   const brokerContact = '#sobre [data-contact-origin=broker]';

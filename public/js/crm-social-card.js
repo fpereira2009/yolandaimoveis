@@ -1,8 +1,8 @@
         // ===== GERADOR DE CARD PARA REDES SOCIAIS (1080 × 1920) =====
         function loadCanvasImageSafe(src) {
             return new Promise(resolve => {
-                if (!src) { resolve(null); return; }
                 const img = new Image();
+                img.crossOrigin = 'anonymous';
                 const timer = setTimeout(() => resolve(null), 9000);
                 img.onload = () => { clearTimeout(timer); resolve(img); };
                 img.onerror = () => { clearTimeout(timer); resolve(null); };
@@ -10,10 +10,13 @@
             });
         }
 
-        async function loadCleanSocialImage(rawUrl) {
-            const clean = String(rawUrl || '').trim();
-            const path = clean.match(/^\/api\/media\/file\/properties\/\d+\/[0-9a-f-]{36}\.(?:webp|jpg)$/i);
-            return path ? loadCanvasImageSafe(path[0]) : null;
+        async function loadSocialPhotos(property) {
+            const album = Array.isArray(property.images) ? property.images : [];
+            const urls = [property.photo_url, ...album.map(image => image.url)]
+                .map(url => String(url ?? '').trim())
+                .filter(url => /^\/api\/media\/file\/properties\/\d+\/[0-9a-f-]{36}\.(?:webp|jpg)$/i.test(url));
+            const photos = await Promise.all([...new Set(urls)].slice(0, 4).map(loadCanvasImageSafe));
+            return photos.filter(Boolean);
         }
 
         function drawSocialRoundedRect(ctx, x, y, w, h, r) {
@@ -27,8 +30,8 @@
             ctx.closePath();
         }
 
-        function drawSocialCoverImage(ctx, img, x, y, w, h) {
-            const imgRatio = img.width / img.height;
+        function drawSocialCoverImage(ctx, img, x, y, w, h, radius) {
+            const imgRatio = img.naturalWidth / img.naturalHeight;
             const boxRatio = w / h;
             let drawW = w, drawH = h, offsetX = x, offsetY = y;
             if (imgRatio > boxRatio) {
@@ -38,7 +41,11 @@
                 drawH = w / imgRatio;
                 offsetY = y - (drawH - h) / 2;
             }
+            ctx.save();
+            drawSocialRoundedRect(ctx, x, y, w, h, radius);
+            ctx.clip();
             ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+            ctx.restore();
         }
 
         function wrapSocialText(ctx, text, maxWidth, maxLines) {
@@ -92,32 +99,37 @@
                 const color = name => token('color-' + name);
                 const headingFont = token('font-heading');
                 const bodyFont = token('font-body');
-                const [photoImg, logoImg] = await Promise.all([
-                    loadCleanSocialImage(p.photo_url),
-                    loadCanvasImageSafe('/img/logo.png'),
+                const [photos] = await Promise.all([
+                    loadSocialPhotos(p),
                     document.fonts.load('800 44px ' + headingFont).catch(() => []),
                     document.fonts.load('600 24px ' + bodyFont).catch(() => []),
                     document.fonts.load('400 27px ' + bodyFont).catch(() => [])
                 ]);
-                const place = [p.neighborhood, p.city && [p.city, p.state || 'RJ'].join(' - ')].filter(Boolean).join(', ');
+                const [photoImg, ...thumbnails] = photos;
+                const city = String(p.city ?? '').trim();
+                const location = city && (/\s*[-–]\s*[A-Z]{2}$/i.test(city) ? city : city + ' - ' + (p.state || 'RJ'));
+                const place = [p.neighborhood, location].filter(Boolean).join(', ');
                 const eyebrow = [p.type || 'Imóvel', place].filter(Boolean).join(' • ');
+                const brand = color('social-card-green');
                 const headerH = 82;
 
                 ctx.fillStyle = color('sand');
                 ctx.fillRect(0, 0, W, H);
 
-                ctx.fillStyle = color('moss');
+                ctx.fillStyle = brand;
                 ctx.fillRect(0, 0, W, headerH);
 
-                if (logoImg) {
-                    const maxLogoH = 68;
-                    const scale = maxLogoH / logoImg.height;
-                    const logoW = Math.min(96, logoImg.width * scale);
-                    const logoH = logoImg.height * (logoW / logoImg.width);
-                    ctx.drawImage(logoImg, 56, (headerH - logoH) / 2, logoW, logoH);
-                }
+                ctx.strokeStyle = color('sand-border');
+                ctx.lineWidth = 1.5;
+                drawSocialRoundedRect(ctx, 50, 13, 62, 56, 14);
+                ctx.stroke();
+                ctx.fillStyle = color('white');
+                ctx.textAlign = 'center';
+                ctx.font = 'italic 700 32px Georgia, serif';
+                ctx.fillText('YI', 81, 53);
+                ctx.textAlign = 'left';
 
-                const textStartX = logoImg ? 168 : 56;
+                const textStartX = 132;
                 ctx.fillStyle = color('white');
                 ctx.font = `800 28px ${headingFont}`;
                 ctx.fillText('Yolanda Transações Imobiliárias', textStartX, 35);
@@ -126,16 +138,20 @@
                 ctx.font = `600 20px ${bodyFont}`;
                 ctx.fillText('Iêda Holanda • CRECI-RJ 112406 • Resende e Região', textStartX, 62);
 
-                const imgX = 50, imgY = 108, imgW = W - 2 * imgX, imgH = 780;
-                ctx.save();
-                drawSocialRoundedRect(ctx, imgX, imgY, imgW, imgH, 32);
-                ctx.clip();
+                const imgX = 50, imgY = 108, imgW = W - 2 * imgX;
+                const mediaHeight = 780;
+                const tileGap = 16, rowGap = 18;
+                const tileSide = (imgW - 2 * tileGap) / 3;
+                const imgH = mediaHeight - (thumbnails.length ? tileSide + rowGap : 0);
 
                 if (photoImg) {
-                    drawSocialCoverImage(ctx, photoImg, imgX, imgY, imgW, imgH);
+                    drawSocialCoverImage(ctx, photoImg, imgX, imgY, imgW, imgH, 32);
                 } else {
+                    ctx.save();
+                    drawSocialRoundedRect(ctx, imgX, imgY, imgW, imgH, 32);
+                    ctx.clip();
                     const grad = ctx.createLinearGradient(imgX, imgY, imgX + imgW, imgY + imgH);
-                    grad.addColorStop(0, color('moss'));
+                    grad.addColorStop(0, brand);
                     grad.addColorStop(1, color('moss-dark'));
                     ctx.fillStyle = grad;
                     ctx.fillRect(imgX, imgY, imgW, imgH);
@@ -147,9 +163,8 @@
                     ctx.fillStyle = color('sand-border');
                     ctx.font = '600 22px ' + bodyFont;
                     ctx.fillText(eyebrow, W / 2, imgY + imgH / 2 + 28, imgW - 80);
-                    ctx.textAlign = 'left';
+                    ctx.restore();
                 }
-                ctx.restore();
 
                 ctx.strokeStyle = color('sand-border');
                 ctx.lineWidth = 3;
@@ -157,11 +172,11 @@
                 ctx.stroke();
 
                 const isRental = p.purpose === 'Alugar';
-                const finLabel = isRental ? 'LOCAÇÃO' : 'VENDA';
+                const finLabel = isRental ? 'ALUGUEL' : 'VENDA';
                 ctx.font = `800 ${fs(22)}px ${headingFont}`;
                 const finW = ctx.measureText(finLabel).width + 48;
 
-                ctx.fillStyle = color('moss');
+                ctx.fillStyle = brand;
                 drawSocialRoundedRect(ctx, imgX + 26, imgY + 26, finW, 50, 25);
                 ctx.fill();
                 ctx.fillStyle = color('white');
@@ -171,37 +186,21 @@
                 ctx.font = `700 ${fs(22)}px ${headingFont}`;
                 const codeW = ctx.measureText(codeLabel).width + 44;
                 ctx.fillStyle = color('charcoal');
-                drawSocialRoundedRect(ctx, imgX + imgW - codeW - 26, imgY + 26, codeW, 50, 16);
+                drawSocialRoundedRect(ctx, imgX + imgW - codeW - 26, imgY + 26, codeW, 50, 25);
                 ctx.fill();
                 ctx.fillStyle = color('white');
                 ctx.fillText(codeLabel, imgX + imgW - codeW - 4, imgY + 60);
 
-                const badgeText = String(p.badge || '').trim();
-                if (badgeText) {
-                    ctx.font = `800 ${fs(21)}px ${headingFont}`;
-                    const badgeStartX = imgX + 26 + finW + 14;
-                    const maxBadgeW = (imgX + imgW - codeW - 40) - badgeStartX;
-
-                    if (maxBadgeW > 80) {
-                        let displayBadge = badgeText;
-                        while (ctx.measureText(displayBadge).width + 44 > maxBadgeW && displayBadge.length > 3) {
-                            displayBadge = displayBadge.slice(0, -1);
-                        }
-                        if (displayBadge !== badgeText) {
-                            displayBadge = displayBadge.trim() + '…';
-                        }
-
-                        const badgeW = ctx.measureText(displayBadge).width + 44;
-                        ctx.fillStyle = color('white');
-                        drawSocialRoundedRect(ctx, badgeStartX, imgY + 26, badgeW, 50, 25);
-                        ctx.fill();
-
-                        ctx.fillStyle = color('moss');
-                        ctx.fillText(displayBadge, badgeStartX + 22, imgY + 60);
-                    }
+                if (thumbnails.length) {
+                    const rowWidth = thumbnails.length * tileSide + (thumbnails.length - 1) * tileGap;
+                    const rowX = (W - rowWidth) / 2;
+                    const rowY = imgY + imgH + rowGap;
+                    thumbnails.forEach((image, index) => {
+                        drawSocialCoverImage(ctx, image, rowX + index * (tileSide + tileGap), rowY, tileSide, tileSide, 24);
+                    });
                 }
 
-                const cardX = imgX, cardY = imgY + imgH + 24, cardW = imgW;
+                const cardX = imgX, cardY = imgY + mediaHeight + 24, cardW = imgW;
                 const contentWidth = cardW - 80;
                 const titleFont = '800 ' + fs(38) + 'px ' + headingFont;
                 const titleLineH = fs(46);
@@ -230,19 +229,20 @@
                 ctx.stroke();
 
                 ctx.fillStyle = color('terracotta-text');
-                ctx.font = `700 ${fs(24)}px ${headingFont}`;
+                ctx.font = `italic 700 ${fs(24)}px Georgia, serif`;
                 ctx.fillText(eyebrow, cardX + 40, cardY + 48, cardW - 80);
 
-                ctx.fillStyle = color('moss');
+                ctx.fillStyle = color('charcoal');
                 ctx.font = titleFont;
                 titleLines.forEach((line, idx) => {
                     ctx.fillText(line, cardX + 40, cardY + 100 + idx * titleLineH, cardW - 80);
                 });
 
-                ctx.fillStyle = color('charcoal');
+                ctx.fillStyle = brand;
                 ctx.font = `800 ${fs(50)}px ${headingFont}`;
                 ctx.fillText(formatBRL(p.price) + (isRental ? '/mês' : ''), cardX + 40, priceY, cardW - 80);
 
+                ctx.fillStyle = color('charcoal');
                 ctx.font = descriptionFont;
                 descriptionLines.forEach((line, index) => {
                     ctx.fillText(line, cardX + 40, descriptionY + index * descriptionLineH);
@@ -261,6 +261,8 @@
                     ctx.fillStyle = color('sand');
                     drawSocialRoundedRect(ctx, bx, specsY, boxW, boxH, 20);
                     ctx.fill();
+                    ctx.strokeStyle = color('sand-border');
+                    ctx.stroke();
 
                     ctx.textAlign = 'center';
                     ctx.fillStyle = color('moss');
@@ -274,18 +276,23 @@
                 ctx.textAlign = 'left';
 
                 const stickerW = 360, stickerH = 72;
-                ctx.fillStyle = color('terracotta');
+                ctx.save();
+                ctx.shadowColor = color('moss-ambient');
+                ctx.shadowBlur = 20;
+                ctx.shadowOffsetY = 8;
+                ctx.fillStyle = color('social-card-terracotta');
                 drawSocialRoundedRect(ctx, (W - stickerW) / 2, stickerY, stickerW, stickerH, stickerH / 2);
                 ctx.fill();
+                ctx.restore();
                 ctx.fillStyle = color('white');
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 ctx.font = '800 36px ' + headingFont;
-                ctx.fillText('Mais detalhes  ↗', W / 2, stickerY + stickerH / 2);
+                ctx.fillText('Mais detalhes ↗', W / 2, stickerY + stickerH / 2);
                 ctx.textBaseline = 'alphabetic';
 
                 const footerY = H - 72;
-                ctx.fillStyle = color('moss');
+                ctx.fillStyle = brand;
                 ctx.fillRect(0, footerY, W, H - footerY);
                 ctx.fillStyle = color('white');
                 ctx.font = '700 23px ' + headingFont;
