@@ -5,6 +5,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+### Ajustes de layout 4.14.0 · 2026-12-06
+
+- Painel com estados por fonte e prazo do cache, semáforo textual e versões exibidas somente com evidência. A razão agregada fica separada da atribuição por sessão.
+- Aquisição explicita cobertura, coortes mostram janela e amostra e depoimentos sintéticos ficam identificados no EXP. Estoque tem carimbo próprio e o CRM destaca pendências de primeiro contato acima de 24 e 48 horas.
+- Revisão das tabelas responsivas e da impressão A4. Recuperação por reversão local do commit, sem nova migration.
+
 ## [4.14.0] - 2026-12-04
 
 - Módulo de Inteligência Web em rolagem única. Compara períodos completos de 7, 30 ou 90 dias, separa conversões D1 de interações GA4 e apresenta aquisição, recorrência, demanda, eficiência, operação e SLA.

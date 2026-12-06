@@ -82,6 +82,9 @@ test('Consulta SQLite sintética fica restrita a agregados e resiste a falhas pa
   assert.equal(batches.mock.callCount(),1);
   const d1=result.d1.metrics;
   assert.equal(result.status,'válido');
+  assert.equal(result.state,'valid');
+  assert.ok(result.d1.stockFetchedAt);
+  assert.equal(result.ga4.testimonials.synthetic,true);
   assert.equal(result.ga4.mock,true);
   assert.equal(d1.current.leads,2);
   assert.equal(d1.current.capture,1);
@@ -98,8 +101,13 @@ test('Consulta SQLite sintética fica restrita a agregados e resiste a falhas pa
   assert.equal((await get({...env,EXP_GA4_DEMO:'0'})).status,'parcial');
   assert.equal((await get({...env,DB:undefined})).status,'parcial');
   assert.equal((await get({})).status,'indisponível');
+  assert.equal((await get({...env,EXP_GA4_DEMO:'0'})).state,'ga4_error');
+  assert.equal((await get({...env,DB:undefined})).state,'d1_error');
+  assert.equal((await get({})).state,'d1_error');
   const stockOnly=await get({...env,DB:{...env.DB,batch(){throw Error('Falha de leads');}}});
   assert.equal(stockOnly.status,'parcial');
+  assert.equal(stockOnly.state,'partial');
+  assert.ok(stockOnly.d1.stockFetchedAt);
   assert.equal(stockOnly.d1.stock.Disponível,2);
   assert.equal(fetch.mock.callCount(),0);
   // The initial SSR open emits an independent property_view before any search interaction.
@@ -138,6 +146,8 @@ test('GA4 oficial simulado, concorrência, cache expirado, cooldown e estado des
   assert.equal(first.demand[0].noResults,3);
   assert.equal(first.demand[0].known,3);
   assert.equal(first.ga4.sources[0].name,'Outros / organic');
+  assert.equal(first.ga4.sources[0].unclassified,true);
+  assert.equal(first.ga4.testimonials,null);
   assert.doesNotMatch(db.prepare('SELECT payload FROM analytics_cache').get().payload,/fixture@example\.invalid/);
   await get(vars,forced);
   assert.equal(tokens,1);
@@ -146,6 +156,7 @@ test('GA4 oficial simulado, concorrência, cache expirado, cooldown e estado des
   const expired=await get(vars,remote);
   assert.equal(tokens,2);
   assert.equal(expired.status,'desatualizado');
+  assert.equal(expired.state,'expired');
   assert.equal(expired.ga4.fetchedAt,first.ga4.fetchedAt);
   assert.equal((await get(vars,forced)).ga4.data,undefined);
   assert.equal(tokens,2);
@@ -154,5 +165,20 @@ test('GA4 oficial simulado, concorrência, cache expirado, cooldown e estado des
   db.exec('UPDATE leads SET deleted_at=created_at');
   const empty=await get(vars,request('teste.yolanda-site.pages.dev'));
   assert.equal(empty.status,'vazio');
+  assert.equal(empty.state,'empty');
   assert.equal(tokens,3);
+});
+
+test('Pendências de primeiro contato usam prazos estritos e somente leads abertos',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-06T15:00:00Z')});
+  const {db,env}=webFixture();
+  t.after(()=>db.close());
+  const update=db.prepare('UPDATE leads SET created_at=?,first_contact_at=NULL,stage=? WHERE id=?');
+  update.run('2026-12-05T15:00:00Z','Novo Lead',9001);
+  update.run('2026-12-04T15:00:00Z','Novo Lead',9002);
+  update.run('2026-12-04T14:59:59Z','Novo Lead',9003);
+  update.run('2026-12-03T15:00:00Z','Fechado',9004);
+  const {d1}=await get(env);
+  assert.deepEqual(d1.metrics.pendingFirstContact,{over24:2,over48:1});
+  assert.equal(d1.stockFetchedAt,'2026-12-06T15:00:00.000Z');
 });

@@ -140,7 +140,10 @@ async function loadCrm(db, dates) {
   const created=SQLDay('l.created_at');
   const closed=SQLDay('closed_at');
   const firstContactMs="ROUND((julianday(l.first_contact_at)-julianday(l.created_at))*86400000)";
-  const inventoryPromise=Promise.resolve().then(()=>db.prepare("SELECT code,purpose,type,neighborhood,city,bedrooms,status FROM properties WHERE deleted_at IS NULL").all());
+  const inventoryPromise=Promise.resolve().then(async ()=>{
+    const {results}=await db.prepare("SELECT code,purpose,type,neighborhood,city,bedrooms,status FROM properties WHERE deleted_at IS NULL").all();
+    return {results,fetchedAt:new Date().toISOString()};
+  });
   const leadPromise=Promise.resolve().then(()=>db.batch([
     db.prepare("SELECT l.id,l.created_at,l.first_contact_at,l.stage,l.category,l.source,p.code AS code,"+
       firstContactMs+" AS contactMs FROM leads l LEFT JOIN properties p ON p.id=l.property_id AND p.deleted_at IS NULL "+
@@ -151,8 +154,10 @@ async function loadCrm(db, dates) {
   ]));
   const [stock,leads]=await Promise.allSettled([inventoryPromise,leadPromise]);
   const inventory=stock.status==='fulfilled' ? stock.value.results : null;
-  const fetchedAt=new Date().toISOString();
-  if (leads.status!=='fulfilled') return {inventory,metrics:null,fetchedAt};
+  const now=Date.now();
+  const fetchedAt=new Date(now).toISOString();
+  const stockFetchedAt=stock.status==='fulfilled' ? stock.value.fetchedAt : null;
+  if (leads.status!=='fulfilled') return {inventory,metrics:null,fetchedAt,stockFetchedAt};
   const [flow,stages,closures]=leads.value.map(result=>result.results);
   const current=flow.filter(row=>dayOf(new Date(row.created_at))>=start);
   const previous=flow.filter(row=>dayOf(new Date(row.created_at))<=previousEnd);
@@ -163,12 +168,21 @@ async function loadCrm(db, dates) {
   const byProperty=new Map();
   for(const row of current) if(code(row.code)) byProperty.set(row.code,(byProperty.get(row.code)??0)+1);
   const sla={under24:0,from24To48:0,over48:0,pending:0,unknown:0};
-  for(const row of current) sla[webSla(row.contactMs,row.created_at,row.first_contact_at)]++;
-  return {inventory,fetchedAt,metrics:{
+  const pendingFirstContact={over24:0,over48:0};
+  for(const row of current) {
+    const bucket=webSla(row.contactMs,row.created_at,row.first_contact_at);
+    sla[bucket]++;
+    if (bucket==='pending' && row.stage!=='Fechado') {
+      const age=now-Date.parse(row.created_at);
+      if (age>24*3600_000) pendingFirstContact.over24++;
+      if (age>48*3600_000) pendingFirstContact.over48++;
+    }
+  }
+  return {inventory,fetchedAt,stockFetchedAt,metrics:{
     current:totals(current),previous:totals(previous),leadsAll:current.length,captureAll:current.filter(row=>row.category==='Captação').length,
     origins:tally(current,['Site','Painel','CRC']),unattributed:site.length,
     noProperty:site.filter(row=>!code(row.code)&&row.category!=='Captação').length,
-    contacts:[...byProperty].map(([code,count])=>({code,count})),sla,
+    contacts:[...byProperty].map(([code,count])=>({code,count})),sla,pendingFirstContact,
     stages:stages.filter(row=>phases.has(row.stage)),closures:{
       won:sum(closures.filter(row=>row.close_result==='Ganho'),row=>row.count),
       lost:sum(closures.filter(row=>row.close_result==='Perdido'),row=>row.count),
@@ -208,12 +222,13 @@ function acquisition(rows, dimensions) {
   for (const row of rows) {
     const names=dimensions.map((allow,index)=>safeValue(allow,dim(row,index))??'Outros');
     const key=names.join(' / ');
+    const unclassified=names.some(name=>['Unassigned','(not set)','Outros'].includes(name));
     const entry=groups.get(key);
     if(entry) {
       entry.sessions+=metric(row);
       entry.users=null;
     } else {
-      groups.set(key,{name:key,sessions:metric(row),users:metric(row,1),leads:null,rate:null});
+      groups.set(key,{name:key,sessions:metric(row),users:metric(row,1),leads:null,rate:null,unclassified});
     }
   }
   return [...groups.values()].sort((a,b)=>b.sessions-a.sessions||a.name.localeCompare(b.name,'pt-BR'));
@@ -282,6 +297,7 @@ async function readReports(credentials, dates, inventory) {
     const weeks=weeklyCohorts(start,end);
     const mature=weeks.filter(week=>shift(week.end,7)<=end);
     const filled=new Map();
+    const sizes=new Map();
     if(mature.length) {
       // A uniform offset would read today for younger cohorts. Query only the groups with the same mature range.
       const groups=new Map();
@@ -296,10 +312,15 @@ async function readReports(credentials, dates, inventory) {
           cohortSpec:{cohorts:group.map(week=>({name:week.name,dimension:'firstSessionDate',dateRange:{
             startDate:week.start,endDate:week.end}})),cohortsRange:{granularity:'WEEKLY',startOffset:1,endOffset:offset}}
         });
-        for(const row of rows) filled.set(dim(row,0)+'/'+Number(dim(row,1)),fraction(metric(row),metric(row,1)));
+        for(const row of rows) {
+          const cohort=dim(row,0);
+          const size=metric(row,1);
+          sizes.set(cohort,size);
+          filled.set(cohort+'/'+Number(dim(row,1)),fraction(metric(row),size));
+        }
       }
     }
-    return weeks.map(week=>({start:week.start,end:week.end,retention:ranges.map(offset=>
+    return weeks.map(week=>({start:week.start,end:week.end,size:sizes.get(week.name)??null,retention:ranges.map(offset=>
       shift(week.end,7*offset)>end ? 'Pendente' : filled.get(week.name+'/'+offset)??null)}));
   };
   const eventNames=[...events,'view_item'];
@@ -338,7 +359,7 @@ function synthetic(dates) {
       {purpose:'Alugar',type:'Apartamento',location:'todos',bedrooms:'2',count:10,known:true,zero:false}
     ],
     cohorts:weeklyCohorts(dates.start,dates.end).map(week=>({start:week.start,end:week.end,
-      retention:ranges.map(offset=>shift(week.end,offset*7)>dates.end?'Pendente':.4/offset)}))
+      size:20,retention:ranges.map(offset=>shift(week.end,offset*7)>dates.end?'Pendente':.4/offset)}))
   }};
 }
 
@@ -351,7 +372,7 @@ async function cachedAnalytics(env, host, environment, dates, refresh, inventory
   const id=credentials.GA4_PROPERTY_ID.replace(/^properties\//,'').trim();
   if (!/^\d{1,20}$/.test(id)||!credentials.GA4_CLIENT_EMAIL||!credentials.GA4_PRIVATE_KEY) return unavailable;
   credentials.GA4_PROPERTY_ID=id;
-  const period=JSON.stringify({environment,host,query:'overview',version:webAnalyticsVersion,dates,filters:{}});
+  const period=JSON.stringify({environment,host,query:'overview',version:webAnalyticsVersion,contract:2,dates,filters:{}});
   const key=id+'/'+period;
   if(pending.has(key)) return pending.get(key);
   const task=(async ()=>{
@@ -398,7 +419,7 @@ export async function crmWebIntelligence(env, request) {
   if(!['7','30','90'].includes(period)) throw new HttpError(400,'Período inválido.');
   const dates=webWindows(Number(period));
   const environment=webEnvironment(url.hostname);
-  const {inventory,metrics,fetchedAt}=await crmSnapshot(env.DB,dates);
+  const {inventory,metrics,fetchedAt,stockFetchedAt}=await crmSnapshot(env.DB,dates);
   const stock=inventory && Object.fromEntries(propertyStatuses.map(status=>[status,inventory.filter(row=>row.status===status).length]));
   const d1Status=metrics&&inventory?'válido':metrics||inventory?'parcial':'indisponível';
   const d1FetchedAt=d1Status==='indisponível'?null:fetchedAt;
@@ -411,10 +432,15 @@ export async function crmWebIntelligence(env, request) {
     Object.values(data.events).every(value=>value===0) && metrics?.leadsAll===0;
   const status=ga4.status==='desatualizado'?'desatualizado':!data&&!hasD1?'indisponível':
     ga4.status!=='válido'||d1Status!=='válido'?'parcial':empty?'vazio':'válido';
-  return json({version:webAnalyticsVersion,environment,period:Number(period),dates,zone,status,
+  // Keep existing API status labels and expose the precise dashboard state separately.
+  const state=d1Status==='indisponível'?'d1_error':!data?'ga4_error':
+    ga4.status==='desatualizado'?'expired':status==='parcial'?'partial':empty?'empty':'valid';
+  return json({version:webAnalyticsVersion,environment,period:Number(period),dates,zone,status,state,
     ga4:{...gaStatus,audience:data?.audience??null,previousAudience:data?.previousAudience??null,
       events:data?.events??null,previous:data?.previous??null,channels:data?.channels??null,sources:data?.sources??null,
-      cohorts:data?.cohorts??null},
-    d1:{status:d1Status,fetchedAt:d1FetchedAt,stock,metrics},demand,performance
+      cohorts:data?.cohorts??null,testimonials:ga4.mock && environment==='EXP' && data?.events ? {
+        views:data.events.testimonial_view,navigation:data.events.testimonial_nav,synthetic:true
+      } : null},
+    d1:{status:d1Status,fetchedAt:d1FetchedAt,stockFetchedAt:stockFetchedAt??null,stock,metrics},demand,performance
   },200,{'Cache-Control':'no-store'});
 }

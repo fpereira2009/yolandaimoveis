@@ -11,13 +11,15 @@
     const percentFormat = new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1});
     const timeFormat = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'});
     const requests = new Map();
+    const environmentInfo = element('crm-environment');
+    const unverifiedVersions = environmentInfo.textContent.trim();
     let report, order='leads', returnFocus, nextRefresh=0, timer;
 
     const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
     const num = value => Number.isFinite(value) ? format.format(value) : 'N/D';
     const ratio = (part,whole) => Number.isFinite(part) && whole>0 ? part/whole : null;
     const percent = value => Number.isFinite(value) ? percentFormat.format(value) : 'N/D';
-    const datetime = value => value ? timeFormat.format(new Date(value))+' (SP)' : 'N/D';
+    const datetime = value => Number.isFinite(Date.parse(value)) ? timeFormat.format(new Date(value))+' (SP)' : 'N/D';
     const date = value => value?.split('-').reverse().join('/') ?? 'N/D';
     const text = value => value??'Não informado';
     const note = value => '<p class="crm-note">'+escape(value)+'</p>';
@@ -29,12 +31,13 @@
         return (difference>0?'↑ +':'↓ ')+percent(difference);
     }
     const captions={
-        'carregando':'Carregando indicadores.',
-        'válido':'Indicadores atualizados.',
-        'vazio':'Nenhuma atividade registrada neste período.',
-        'parcial':'Parte dos indicadores está indisponível.',
-        'desatualizado':'Exibindo os últimos dados disponíveis.',
-        'indisponível':'Indicadores indisponíveis.'
+        loading:'Carregando indicadores.',
+        valid:'Indicadores atualizados.',
+        empty:'Nenhuma atividade registrada neste período.',
+        partial:'Parte dos indicadores está indisponível.',
+        expired:'Exibindo os últimos dados disponíveis.',
+        ga4_error:'Indicadores do GA4 indisponíveis.',
+        d1_error:'Indicadores do D1 indisponíveis.'
     };
     function describe(state,message) {
         status.dataset.state=state;
@@ -70,24 +73,24 @@
         const shortage=d1.stock?.Disponível<=2;
         const opportunity=demand?.find(row=>row.review);
         const property=performance?.top.find(row=>row.review);
-        const reason=error>0 ? ['Vermelho','Há erros registrados no envio de formulários.','urgent'] :
-            shortage ? ['Amarelo','Estoque com até dois imóveis disponíveis.','warning'] :
-            opportunity ? ['Amarelo','Buscas recorrentes sem resultado e sem oferta ativa.','warning'] :
-            property ? ['Amarelo','Há imóvel com visualizações e poucos contatos.','warning'] :
-            model.status!=='válido' ? ['Amarelo',captions[model.status],'warning'] :
-            ['Verde','Sem alerta nos indicadores acompanhados.','healthy'];
-        const limitation=ga4.status==='desatualizado'?'O GA4 usa a última consulta válida.'
-            : ga4.status!=='válido'?'A leitura do GA4 está incompleta.'
-            : d1.status!=='válido'?'A leitura do D1 está incompleta.'
-            : 'Os leads do site não têm canal GA4 persistido.';
-        return '<section class="crm-week-summary"><header><h2>Resumo executivo</h2><p class="crm-signal crm-signal-'+reason[2]+'">'+
-            reason[0]+'</p></header><p>'+escape(reason[1])+'</p><ul><li>'+
-            escape(latest===null?'Volume de leads do site indisponível.':num(latest)+' leads do site no período · '+change(latest,prior)+'.')+
-            '</li><li>'+escape(opportunity?'Priorizar captação em '+text(opportunity.location)+'.':
-                property?'Revisar o anúncio '+property.code+'.':'Nenhuma oportunidade prioritária identificada.')+
-            '</li><li>'+escape(limitation)+'</li></ul></section>';
+        const failure=d1.status==='indisponível'&&ga4.status==='indisponível'
+            ? 'GA4 e D1 indisponíveis.' : captions[model.state];
+        const [label, reason, tone]=['ga4_error','d1_error'].includes(model.state) ? ['VERMELHO',failure,'urgent'] :
+            error>0 ? ['VERMELHO','Há erros registrados no envio de formulários.','urgent'] :
+            model.state!=='valid' ? ['AMARELO',captions[model.state],'warning'] :
+            shortage ? ['AMARELO','Estoque com até dois imóveis disponíveis.','warning'] :
+            opportunity ? ['AMARELO','Buscas recorrentes sem resultado e sem oferta ativa.','warning'] :
+            property ? ['AMARELO','Há imóvel com visualizações e poucos contatos.','warning'] :
+            ['VERDE','Sem alerta nos indicadores acompanhados.','healthy'];
+        const leads=latest===null?'Volume de leads do site indisponível.':
+            num(latest)+' leads do site no período · '+change(latest,prior)+'.';
+        const action=opportunity?'Priorizar captação em '+text(opportunity.location)+'.':
+            property?'Revisar o anúncio '+property.code+'.':null;
+        return '<section class="crm-week-summary"><header><h2>Resumo executivo</h2><p class="crm-signal crm-signal-'+tone+'">'+
+            label+'</p></header><ul><li>'+escape(reason)+'</li><li>'+escape(leads)+'</li>'+
+            (action?'<li>'+escape(action)+'</li>':'')+'</ul></section>';
     }
-    function indicators({ga4,d1}) {
+    function indicators({ga4,d1},printing=false) {
         const {audience,previousAudience,events,previous}=ga4;
         const {current,previous:prior}=d1.metrics??{};
         const item=(label,key,unit)=>[label,events?.[key],'GA4',previous?.[key],unit];
@@ -100,7 +103,7 @@
             ['Captações do site',current?.capture,'D1 · inclui-se em leads',prior?.capture,'registros'],
             item('Compartilhamentos','property_share','eventos'),item('Aberturas do Blog','blog_view','eventos'),
             item('Expansões de FAQ','faq_toggle','eventos')
-        ]));
+        ])+(printing?'':'<a class="web-read-link" href="#web-crm">Ver indicadores do CRM e SLA</a>'));
     }
     function journey({ga4,d1}) {
         const sessions=ga4.audience?.sessions??null;
@@ -114,8 +117,8 @@
             '<div class="web-journey-grid"><div>'+note(num(ga4.audience?.users)+' usuários no período · GA4')+
             chart([['Sessões',sessions],['Buscas',searches,sessions],['Visualizações de imóveis',views,searches],
                 ['Cliques no WhatsApp',clicks,views],['Leads do site',leads,clicks]])+
-            '<p><strong>Razão agregada de leads D1 por sessões GA4 '+percent(ratio(leads,sessions))+
-            '</strong></p>'+note('Os eventos são independentes. Aberturas diretas de imóveis e contatos sem busca integram a jornada.')+
+            '<p><strong>Razão agregada (Leads D1 ÷ Sessões GA4) · '+percent(ratio(leads,sessions))+
+            '</strong></p>'+note('A razão compara volumes do período. A conversão por sessão elegível fica N/D sem vínculo entre lead e sessão.')+
             '</div><aside>'+cards([['Captações do site',capture,'D1 · ramo independente'],['Formulários de proprietários',ga4.events?.owner_lead,'GA4'],
                 ['Compartilhamentos de imóveis',ga4.events?.property_share,'GA4']])+
             '<p'+(errors>0?' class="crm-error-box"':'')+'><strong>Erros de formulário · GA4</strong> '+num(errors)+'</p></aside></div>');
@@ -123,8 +126,14 @@
     function trafficEntries(rows) {
         if(!rows) return null;
         const key=order==='rate'?'rate':'leads';
-        return [...rows].sort((a,b)=>(b[key]??-1)-(a[key]??-1)||b.sessions-a.sessions||a.name.localeCompare(b.name,'pt-BR'))
-            .map(row=>[row.name,num(row.sessions),num(row.users),num(row.leads),percent(row.rate)]);
+        return [...rows].sort((a,b)=>(b[key]??-1)-(a[key]??-1)||(b.leads??-1)-(a.leads??-1)||b.sessions-a.sessions||a.name.localeCompare(b.name,'pt-BR'))
+            .map(row=>[row.name+(row.unclassified?' · sem classificação':''),num(row.sessions),num(row.users),num(row.leads),percent(row.rate)]);
+    }
+    function trafficCoverage(rows) {
+        if(!rows) return note('Cobertura de classificação indisponível.');
+        const total=rows.reduce((sum,row)=>sum+row.sessions,0);
+        const unknown=rows.reduce((sum,row)=>sum+(row.unclassified?row.sessions:0),0);
+        return note('Sessões classificadas '+num(total-unknown)+' de '+num(total)+' · Sem classificação '+num(unknown));
     }
     function acquisition({ga4,d1},printing=false) {
         const cols=['Canal','Sessões','Usuários','Leads atribuídos','Razão'];
@@ -134,29 +143,36 @@
             '<select title="Ordenar aquisição por leads ou razão" class="crm-action" id="web-sort"><option value="leads"'+
             (order==='leads'?' selected':'')+'>Leads atribuídos</option><option value="rate"'+(order==='rate'?' selected':'')+
             '>Razão de leads por sessão</option></select></div>')+
-            '<h3>Canais de sessão</h3>'+table(cols,trafficEntries(ga4.channels),'Canais de sessão')+
-            '<h3>Origem e mídia da sessão</h3>'+table(['Origem / mídia',...cols.slice(1)],trafficEntries(ga4.sources),'Origem e mídia da sessão')+
+            '<h3>Canais de sessão</h3>'+table(cols,trafficEntries(ga4.channels),'Canais de sessão')+trafficCoverage(ga4.channels)+
+            '<h3>Origem e mídia da sessão</h3>'+table(['Origem / mídia',...cols.slice(1)],trafficEntries(ga4.sources),'Origem e mídia da sessão')+trafficCoverage(ga4.sources)+
             note('Usuários podem aparecer em canais diferentes. Os totais únicos do período vêm do GA4.')+
             '<h3>Origem persistida no D1</h3>'+
             table(['Origem do CRM','Leads no período'],metrics&&Object.entries(metrics.origins).map(([key,count])=>[key,num(count)]),'Origem CRM')+
-            note('Leads do site sem canal GA4 atribuído · '+num(metrics?.unattributed)));
+            note('Sem canal GA4 atribuído · '+num(metrics?.unattributed)+' de '+num(metrics?.current.leads)+' leads do site. A razão por sessão elegível fica N/D.'));
     }
-    function engagement({ga4}) {
+    function engagement({ga4,dates}) {
         const people=ga4.audience;
         const contents=[
             ['Blog · cartões', 'blog_card_click'],['Blog · aberturas','blog_view'],['Blog · ações','blog_cta_click'],
             ['Blog · compartilhamentos','blog_share'],['FAQ · expansões','faq_toggle'],['Como Funciona · etapas','how_it_works_step'],
-            ['CTAs · cliques','cta_click'],['Depoimentos · visualizações','testimonial_view'],['Depoimentos · navegações','testimonial_nav']
+            ['CTAs · cliques','cta_click']
         ];
+        const cohorts=ga4.cohorts;
+        const window=cohorts===null?'Consulta de coortes indisponível.':cohorts.length===0?
+            'O período não contém uma semana de origem completa.': 'Período consultado de '+date(dates.start)+' a '+date(dates.end)+
+            '. Pendente indica que a semana de acompanhamento ainda não terminou.';
+        const testimonials=ga4.testimonials;
         return panel('Recorrência e conteúdo',
             cards([['Novos usuários',people?.newUsers,'GA4'],['Sessões por usuário',ratio(people?.sessions,people?.users),'Sessões ÷ usuários totais']])+
             '<p>Novos entre usuários totais <strong>'+percent(ratio(people?.newUsers,people?.users))+
             '</strong> · Usuários recorrentes N/D · Usuários com 3+ sessões N/D</p>'+
-            '<h3>Coortes semanais de primeira sessão</h3>'+table(['Semana de origem','W1','W2','W4'],
-                ga4.cohorts?.map(row=>[date(row.start)+' a '+date(row.end),...row.retention.map(value=>typeof value==='string'?value:percent(value))]),
-                'Coortes semanais')+note('W1, W2 e W4 indicam semanas após a primeira sessão. Apenas janelas maduras entram no cálculo.')+
+            '<h3>Coortes semanais de primeira sessão</h3>'+note(window)+table(['Semana de origem','Amostra','W1','W2','W4'],
+                cohorts?.map(row=>[date(row.start)+' a '+date(row.end),num(row.size),...row.retention.map(value=>typeof value==='string'?value:percent(value))]),
+                'Coortes semanais')+
             '<h3>Interações com conteúdo</h3>'+table(['Interação','Eventos GA4'],
-                ga4.events&&contents.map(([name,key])=>[name,num(ga4.events[key])]),'Eventos de conteúdo'));
+                ga4.events&&contents.map(([name,key])=>[name,num(ga4.events[key])]),'Eventos de conteúdo')+
+            '<h3>Depoimentos</h3>'+(testimonials?note('Dados sintéticos do EXP · '+num(testimonials.views)+' visualizações · '+
+                num(testimonials.navigation)+' navegações'):note('Depoimentos indisponíveis. Homologação no ambiente alvo não verificada.')));
     }
     const profile = row => [text(row.purpose),text(row.type),text(row.location),
         row.bedrooms===null?'Quartos não informados':row.bedrooms===0?'Todos os quartos':row.bedrooms+'+ quartos'].join(' · ');
@@ -169,15 +185,17 @@
                 ['Buscas sem resultado',zero,'GA4'],['Captações registradas',d1.metrics?.captureAll,'D1 · todas as origens']])+
             '<p>Buscas sem resultado sobre buscas com contagem conhecida <strong>'+percent(ratio(zero,known))+'</strong> ('+
             num(known)+' buscas com resultado conhecido)</p>'+
-            '<h3>Estoque atual</h3>'+table(['Status','Imóveis'],stock&&Object.entries(stock).map(([key,value])=>[key,num(value)]),'Estoque atual')+
+            (known===0?note('0 buscas com contagem conhecida. Demanda reprimida indisponível.'):'')+
+            '<h3>Estoque atual</h3>'+note('Snapshot do estoque · '+datetime(d1.stockFetchedAt))+table(['Status','Imóveis'],stock&&Object.entries(stock).map(([key,value])=>[key,num(value)]),'Estoque atual')+
             (stock?.Disponível<=2?'<p class="crm-error-box"><strong>Estoque baixo.</strong> Há '+num(stock.Disponível)+' imóveis disponíveis.</p>':'')+
             '<h3>Demanda reprimida por perfil</h3>'+table(['Perfil','Buscas','Sem resultado','Taxa','Disponíveis','Score','Sinalização'],
                 demand?.slice(0,brief?4:undefined).map(row=>[profile(row),num(row.searches),num(row.noResults),percent(row.rate),
-                    num(row.active),num(row.score),[row.small?'Amostra pequena':null,row.review?'R2 · captar':null].filter(Boolean).join(' · ')||'Acompanhar']),
+                    num(row.active),num(row.score),[row.small?'Amostra pequena':null,row.known===0?'0 buscas com contagem conhecida':
+                    row.noResults<3?'Menos de 3 buscas sem resultado':null,row.review?'R2 · captar':null].filter(Boolean).join(' · ')||'Acompanhar']),
                 'Demanda reprimida'));
     }
     function efficiency({performance,d1},brief=false) {
-        const cols=['Código','Aberturas','Leads','Eficiência','Sinalização'];
+        const cols=['Código','Aberturas','Leads com vínculo atual','Eficiência','Sinalização'];
         const cells=row=>[row.code,num(row.views),num(row.leads),percent(row.rate),
             [row.level,row.small?'Amostra pequena':null,row.review?'R2 · revisar':null].filter(Boolean).join(' · ')||'N/D'];
         return panel('Eficiência dos imóveis',
@@ -187,9 +205,10 @@
             (brief?'':'<h3>Imóveis encerrados ou inativos</h3>'+table(cols,performance?.closed.map(cells),'Imóveis encerrados')+
             '<h3>Códigos sem correspondência no estoque</h3>'+table(cols,performance?.unmatched.map(cells),'Códigos sem correspondência')));
     }
-    function operations({d1},brief=false) {
+    function operations({d1},brief=false,printing=false) {
         const m=d1.metrics;
         return panel('Operação CRM e SLA',
+            (printing?'':'<span id="web-crm" tabindex="-1" class="web-section-anchor"></span>')+
             cards([['Leads recebidos',m?.leadsAll,'Fluxo · D1'],['Ganhos',m?.closures.won,'Data de fechamento · D1'],
                 ['Perdidos',m?.closures.lost,'Data de fechamento · D1'],['Encerramentos sem desfecho',m?.closures.unknown,'Data de fechamento · D1']])+
             '<h3>Estoque de leads por etapa</h3>'+table(['Etapa','Leads'],m?.stages.map(row=>[row.stage,num(row.count)]),'Estoque de leads')+
@@ -197,21 +216,29 @@
                 ['Menos de 24 h',num(m.sla.under24)],['24–48 h (inclusive)',num(m.sla.from24To48)],['Mais de 48 h',num(m.sla.over48)],
                 ['Pendentes',num(m.sla.pending)],['Desconhecidos',num(m.sla.unknown)]
             ],'SLA de primeiro contato')+
+            '<h3>Pendentes de primeiro contato</h3>'+
+            '<p class="web-pending"><strong>Mais de 24 h · '+num(m?.pendingFirstContact?.over24)+
+            '</strong><strong>Mais de 48 h · '+num(m?.pendingFirstContact?.over48)+'</strong></p>'+
+            note('Leads abertos que entraram no período selecionado. A faixa de mais de 48 h também conta na de mais de 24 h.')+
             (brief?'':'<h3>Últimos leads recebidos</h3>'+table(['Código','Entrada','Imóvel','Etapa'],
                 m?.latest.map(row=>[row.id,date(row.day),row.code??'Sem vínculo',text(row.stage)]),'Últimos leads')));
     }
-    function metadata({version,environment,dates,ga4,d1,zone}) {
+    function metadata({version,environment,dates,ga4,d1,zone},state) {
         const display=environment??'Ambiente não identificado';
-        const difference=ga4.timeZone&&ga4.timeZone!==zone?' · Fuso da propriedade GA4 '+ga4.timeZone+' diverge de '+zone+'.':'';
-        return '<p><strong>'+escape(display)+'</strong> · App '+escape(version)+(ga4.mock?' · GA4 sintético':'')+'</p>'+
+        const difference=ga4.timeZone&&ga4.timeZone!==zone?'<p class="web-notice">'+
+            escape('Fuso da propriedade GA4 '+ga4.timeZone+' diverge de '+zone+'.')+'</p>':'';
+        const versionOrUnknown=value=>escape(typeof value==='string'&&value.trim()?value:'não verificada');
+        return '<p><strong>'+escape(display)+'</strong> · App '+versionOrUnknown(version)+(ga4.mock?' · GA4 sintético':'')+
+            ' · GTM/Analytics '+versionOrUnknown(ga4.verifiedVersion)+'</p>'+
             '<p>'+date(dates.start)+' a '+date(dates.end)+' · Anterior '+date(dates.previousStart)+' a '+date(dates.previousEnd)+'</p>'+
-            '<p>GA4 '+escape(datetime(ga4.fetchedAt))+' · D1 '+escape(datetime(d1.fetchedAt))+escape(difference)+'</p>';
+            '<p>GA4 '+escape(datetime(ga4.fetchedAt))+' · D1 '+escape(datetime(d1.fetchedAt))+'</p>'+difference+
+            (state?'<p>'+escape(captions[state])+'</p>':'');
     }
     function render(model) {
-        element('crm-environment').innerHTML=metadata(model);
+        environmentInfo.innerHTML=metadata(model);
         target.innerHTML=summary(model)+indicators(model)+journey(model)+acquisition(model)+engagement(model)+
             demand(model)+efficiency(model)+operations(model);
-        describe(model.status);
+        describe(model.state);
         pdf.disabled=model.status==='indisponível';
     }
     function updateRefresh() {
@@ -230,10 +257,10 @@
         if(report?.period!==Number(selection)) {
             report=null;
             target.innerHTML='';
-            element('crm-environment').innerHTML='';
+            environmentInfo.textContent=unverifiedVersions;
             pdf.disabled=true;
         }
-        describe('carregando');
+        describe('loading');
         target.setAttribute('aria-busy','true');
         const load=(async ()=>{
             try {
@@ -241,8 +268,11 @@
                 if(period.value===selection) { report=result; render(result); }
             } catch {
                 if(period.value===selection) {
-                    if(report) describe('desatualizado','Sem conexão com o servidor. Exibindo a última consulta desta aba.');
-                    else describe('indisponível');
+                    if(report) {
+                        report={...report,state:'expired'};
+                        render(report);
+                        describe('expired','Sem conexão com o servidor. Exibindo a última consulta desta aba.');
+                    } else describe('d1_error','Conexão indisponível. Não foi possível consultar o GA4 e o D1.');
                 }
             } finally {
                 requests.delete(selection);
@@ -279,10 +309,10 @@
         print.setAttribute('aria-labelledby','crm-print-title');
         print.innerHTML='<article class="crm-print-paper'+(brief?' web-print-brief':'')+'">'+
             '<header><span class="crm-print-brand">Yolanda Imóveis</span><h1 id="crm-print-title">Inteligência Web · '+
-            (brief?'Resumo':'Relatório completo')+'</h1>'+metadata(report)+'</header>'+
-            summary(report)+indicators(report)+journey(report)+
+            (brief?'Resumo':'Relatório completo')+'</h1>'+metadata(report,report.state)+'</header>'+
+            summary(report)+indicators(report,true)+journey(report)+
             (brief?'<div class="web-print-page"></div>':acquisition(report,true)+engagement(report))+
-            demand(report,brief)+efficiency(report,brief)+(brief?'':operations(report))+
+            demand(report,brief)+efficiency(report,brief)+(brief?'':operations(report,false,true))+
             '<section class="web-print-glossary"><h2>Glossário dos indicadores</h2><dl class="crm-glossary">'+
             element('crm-glossary').innerHTML+'</dl></section>'+
             '<div class="crm-print-actions no-print"><button type="button" class="crm-action" id="crm-print-confirm" title="Imprimir ou salvar relatório em PDF">Imprimir / Salvar PDF</button>'+

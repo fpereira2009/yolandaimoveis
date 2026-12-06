@@ -264,27 +264,43 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     await command('Page.navigate',{url:webUrl});
     await until(()=>evaluate("location.href === "+JSON.stringify(webUrl)+" && typeof window.loadCrmReport === 'function'"));
     await evaluate("document.querySelector('[data-crm-module=inteligencia]').click()");
-    await until(()=>evaluate("document.getElementById('crm-report-status').dataset.state === 'válido'"));
+    await until(()=>evaluate("document.getElementById('crm-report-status').dataset.state === 'valid'"));
     assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth && document.querySelector('#view-analytics').scrollWidth <= innerWidth"),width+'px Inteligência Web');
     assert.ok(await evaluate("[...document.querySelectorAll('#view-analytics button, #view-analytics select')].every(control=>control.getBoundingClientRect().height >= 44)"));
     assert.match(await evaluate("document.getElementById('crm-environment').textContent"),/EXP.*4\.14\.0.*GA4 sintético/);
     assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Estoque baixo/);
+    assert.equal(await evaluate("document.querySelectorAll('#crm-report-data > section:nth-child(2) .web-kpis > div').length"),10);
+    assert.match(await evaluate("document.getElementById('crm-environment').textContent"),/GTM\/Analytics não verificada/);
+    assert.match(await evaluate("document.querySelector('.crm-week-summary').textContent"),/VERMELHO.*erros registrados/s);
+    assert.ok(await evaluate("document.querySelectorAll('.crm-week-summary li').length <= 3"));
+    assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Leads D1 ÷ Sessões GA4.*N\/D.*Snapshot do estoque.*Mais de 24 h.*Mais de 48 h/s);
+    assert.ok(await evaluate("document.querySelector('.web-read-link').getBoundingClientRect().height >= 44 && !!document.getElementById('web-crm')"));
     assert.doesNotMatch(await evaluate("document.getElementById('crm-report-data').textContent"),/5500000000|Cliente Sintético|Fila de retorno/);
   }
   await evaluate("document.getElementById('crm-report-period').value='30';document.getElementById('crm-report-period').dispatchEvent(new Event('change'))");
-  await until(()=>evaluate("document.querySelector('#crm-report-status').dataset.state==='válido'"));
+  await until(()=>evaluate("document.querySelector('#crm-report-status').dataset.state==='valid'"));
   await evaluate("document.getElementById('crm-report-refresh').click()");
-  await until(()=>evaluate("document.querySelector('#crm-report-status').dataset.state==='válido' && document.getElementById('crm-report-refresh').disabled"));
-  for(const mode of ['summary','full']) {
+  await until(()=>evaluate("document.querySelector('#crm-report-status').dataset.state==='valid' && document.getElementById('crm-report-refresh').disabled"));
+  await evaluate("(async () => { const original=api; try { api=async path=>{ const model=await original(path); return {...model,version:null,state:'ga4_error',ga4:{...model.ga4,timeZone:'UTC',testimonials:null,status:'indisponível',events:null}}; }; await window.loadCrmReport(); } finally { api=original; } })()");
+  assert.equal(await evaluate("document.querySelector('#crm-report-status').dataset.state"),'ga4_error');
+  assert.match(await evaluate("document.getElementById('crm-environment').textContent"),/App não verificada.*Fuso da propriedade GA4 UTC diverge/s);
+  assert.match(await evaluate("document.querySelector('.crm-week-summary').textContent"),/VERMELHO.*GA4 indisponíveis/s);
+  assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Depoimentos indisponíveis/);
+  await evaluate("(async () => { const original=api; try { api=async ()=>{ throw new Error('offline sintético'); }; await window.loadCrmReport(); } finally { api=original; } })()");
+  assert.equal(await evaluate("document.querySelector('#crm-report-status').dataset.state"),'expired');
+  await evaluate("window.loadCrmReport()");
+  for(const width of [360,390,768,1280]) for(const mode of ['summary','full']) {
+    await viewport(width);
     await evaluate("document.getElementById('crm-print-mode').value="+JSON.stringify(mode)+";document.getElementById('crm-report-pdf').click()");
     assert.ok(await evaluate("document.getElementById('app-shell').inert && !document.getElementById('crm-print').hidden"));
     assert.match(await evaluate("document.getElementById('crm-print').textContent"),/Glossário dos indicadores/);
+    assert.ok(await evaluate("document.getElementById('crm-print').scrollWidth <= innerWidth"));
     const printed=await command('Page.printToPDF',{printBackground:true,preferCSSPageSize:true});
     const pdf=Buffer.from(printed.data,'base64').toString('latin1');
     const pages=[...pdf.matchAll(/\/Type\s*\/Page\b/g)].length;
     assert.match(pdf,/\/MediaBox\s*\[0 0 59[45][.\d]* 84[12][.\d]*\]/);
     assert.ok(mode==='summary'?pages>=2&&pages<=3:pages>=3,mode+' A4 · '+pages+' páginas');
-    t.diagnostic('Inteligência Web · '+mode+' A4 '+pages+' páginas');
+    t.diagnostic('Inteligência Web · '+width+'px · '+mode+' A4 '+pages+' páginas');
     await evaluate("document.getElementById('crm-print-close').click()");
   }
 
