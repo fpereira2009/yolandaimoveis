@@ -23,12 +23,27 @@
     const date = value => value?.split('-').reverse().join('/') ?? 'N/D';
     const text = value => value??'Não informado';
     const note = value => '<p class="crm-note">'+escape(value)+'</p>';
+    function difference(value,previous) {
+        if(!Number.isFinite(value)||!Number.isFinite(previous)) return null;
+        if(value===previous) return 0;
+        return ratio(value-previous,previous);
+    }
     function change(value,previous) {
-        if(!Number.isFinite(value)||!Number.isFinite(previous)) return 'N/D';
-        if(value===previous) return '0%';
-        if(previous===0) return 'N/D';
-        const difference=(value-previous)/previous;
-        return (difference>0?'+':'')+percent(difference);
+        const delta=difference(value,previous);
+        return (delta>0?'+':'')+percent(delta);
+    }
+    const kpiPercent = new Intl.NumberFormat('pt-BR',{
+        style:'percent',minimumFractionDigits:1,maximumFractionDigits:1,signDisplay:'always'
+    });
+    function kpiVariation(value,previous) {
+        const delta=difference(value,previous);
+        const trend=delta<0?'negative':delta>0?'positive':'';
+        const arrow=trend?'<span aria-hidden="true">'+(delta<0?'▼':'▲')+'</span> ':'';
+        const label=delta===null?'N/D':delta===0?'0,0%':kpiPercent.format(delta);
+        const base=Number.isFinite(previous)?' ('+num(previous)+')':'';
+        return '<span class="web-executive-delta'+(trend?' web-executive-delta-'+trend:'')+
+            '" title="Variação em relação ao período anterior. A contagem anterior aparece entre parênteses.">'+
+            arrow+label+base+'</span>';
     }
     const captions={
         loading:'Carregando indicadores.',
@@ -124,10 +139,9 @@
         ];
         return '<section class="web-executive-indicators" aria-label="Indicadores do período"><dl class="web-executive-kpis">'+
             items.map(([label,value,prior,source,contact])=>{
-                const variation=change(value,prior);
                 return '<div class="web-executive-kpi'+(contact?' web-executive-kpi-contact':'')+'"><dt>'+label+'</dt>'+
                     '<dd class="web-executive-value">'+num(value)+'</dd><dd class="web-executive-kpi-meta">'+
-                    '<span class="web-executive-delta" title="Variação em relação ao período anterior">Δ '+escape(variation)+'</span>'+
+                    kpiVariation(value,prior)+
                     '<span class="web-executive-source">'+source+'</span></dd></div>';
             }).join('')+'</dl></section>';
     }

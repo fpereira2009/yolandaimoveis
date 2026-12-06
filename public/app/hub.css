@@ -568,6 +568,8 @@ body[data-crm-tab='blog'] #header-primary-cta {display:none}
 .web-executive-value { font:800 var(--text-crm-kpi)/1.2 var(--font-heading); color:var(--color-moss); }
 .web-executive-kpi-meta { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.25rem .4rem; }
 .web-executive-delta,.web-executive-source { font:700 var(--text-crm-meta)/1.25 var(--font-body); }
+.web-executive-delta-negative { color:var(--color-danger); }
+.web-executive-delta-positive { color:var(--color-success-ink); }
 .web-executive-source {
   padding:.12rem .4rem; border-radius:var(--radius-pill); color:var(--color-moss); background:var(--color-moss-soft);
 }

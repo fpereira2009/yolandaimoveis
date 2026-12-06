@@ -137,8 +137,13 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         res.end(crmBaseline('public/app/hub.css'));
       } else if (!auditExp && url.pathname === '/api/crm/analytics/overview') {
         const response=await crmWebIntelligence(web.env,new Request(url));
+        const model=await response.json();
+        Object.assign(model.ga4.audience,{users:88,sessions:120});
+        Object.assign(model.ga4.previousAudience,{users:100,sessions:100});
+        Object.assign(model.ga4.previous,{property_search:model.ga4.events.property_search,property_share:0});
+        delete model.ga4.previous.property_view;
         res.setHeader('Content-Type','application/json');
-        res.end(await response.text());
+        res.end(JSON.stringify(model));
       } else if (auditExp && ['/api/crm/meu-dia','/api/crm/analytics/overview'].includes(url.pathname)) {
         const result = await fetch(exp + url.pathname + url.search);
         res.statusCode = result.status;
@@ -257,7 +262,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   const viewport = (width, mobile = false) => command('Emulation.setDeviceMetricsOverride', {
     width, height: 850, deviceScaleFactor: 1, mobile,
   });
-  if (!auditExp) {
+  if (!auditExp) await t.test('Inteligência Web: tendências responsivas na tela e no A4', async webTest => {
   const webUrl=(process.env.YTI_CHECK_EXP_WEB==='1'?exp:origin)+'/app/?web=414';
   for (const width of [360,390,768,1280]) {
     await viewport(width);
@@ -278,6 +283,16 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.deepEqual(executive.labels,['Usuários','Sessões','Buscas','Imóveis vistos','Leads confirmados','Captações','Compartilhamentos','Leituras no Blog','Interações FAQ','Cliques WhatsApp']);
     assert.deepEqual(executive.sources,['GA4','GA4','GA4','GA4','D1','D1','GA4','GA4','GA4','GA4']);
     assert.equal(executive.deltas,10);
+    if (process.env.YTI_CHECK_EXP_WEB!=='1') {
+      const variations=await evaluate("Array.from(document.querySelectorAll('#crm-report-data .web-executive-delta')).slice(0,4).map(el=>[el.textContent,getComputedStyle(el).color,el.querySelector('span')?.textContent??null])");
+      assert.deepEqual(variations,[
+        ['▼ -12,0% (100)','rgb(220, 38, 38)','▼'],
+        ['▲ +20,0% (100)','rgb(37, 80, 57)','▲'],
+        ['0,0% (28)','rgb(35, 40, 37)',null],
+        ['N/D','rgb(35, 40, 37)',null]
+      ]);
+      assert.equal(await evaluate("document.querySelectorAll('#crm-report-data .web-executive-delta')[6].textContent"),'N/D (0)');
+    }
     assert.equal(executive.cols,width>=1024?5:width>=768?3:2);
     assert.equal(executive.boxes,width>=1024?2:1);
     assert.equal(executive.contact,'Cliques WhatsApp');
@@ -313,16 +328,22 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.match(await evaluate("document.getElementById('crm-print').textContent"),/Glossário dos indicadores/);
     assert.ok(await evaluate("document.getElementById('crm-print').scrollWidth <= innerWidth"));
     assert.equal(await evaluate("document.querySelectorAll('#crm-print .web-executive-kpi').length"),10);
+    if (process.env.YTI_CHECK_EXP_WEB!=='1') {
+      await command('Emulation.setEmulatedMedia',{media:'print'});
+      assert.deepEqual(await evaluate("(() => { const delta=document.querySelector('#crm-print .web-executive-delta-negative'); const css=getComputedStyle(delta); return [delta.textContent,css.color,css.printColorAdjust]; })()"),
+        ['▼ -12,0% (100)','rgb(220, 38, 38)','exact']);
+      await command('Emulation.setEmulatedMedia',{media:'',features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+    }
     const printed=await command('Page.printToPDF',{printBackground:true,preferCSSPageSize:true});
     const pdf=Buffer.from(printed.data,'base64').toString('latin1');
     const pages=[...pdf.matchAll(/\/Type\s*\/Page\b/g)].length;
     assert.match(pdf,/\/MediaBox\s*\[0 0 59[45][.\d]* 84[12][.\d]*\]/);
     assert.ok(mode==='summary'?pages>=2&&pages<=3:pages>=3,mode+' A4 · '+pages+' páginas');
-    t.diagnostic('Inteligência Web · '+width+'px · '+mode+' A4 '+pages+' páginas');
+    webTest.diagnostic('Inteligência Web · '+width+'px · '+mode+' A4 '+pages+' páginas');
     await evaluate("document.getElementById('crm-print-close').click()");
   }
 
-  }
+  });
   if (process.env.YTI_CHECK_EXP_SOCIAL_CARD === '1') {
     await viewport(1280);
     await command('Page.navigate',{url:exp+'/app/'});
