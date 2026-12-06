@@ -5,6 +5,38 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+### Ajustes de layout 4.14.0 · 2026-12-06
+
+- O card de Instagram volta a usar o logo oficial e amplia as faixas de cabeçalho e rodapé para melhorar a leitura.
+- O card 1080 × 1920 para Instagram exibe a capa e até três fotos quadradas da galeria, com recorte proporcional e uma capa ampliada quando o imóvel tem apenas uma foto.
+- A Inteligência Web omite identificadores internos de requisitos na tela, no glossário e nas exportações A4.
+- O glossário de RF-19 e RF-20 apresenta quatro definições em acordeão acessível e mantém o conteúdo integral nas impressões A4 Resumo e Completo.
+- A Seção 5 identifica a revisão dos assets do CRM, exibe o código YTI quando o título público está ausente e formata a razão Leads/Views com duas casas decimais.
+- Portfólio e Operação Comercial reúne Top 10, alertas R2, estoque e fluxo de leads, últimos registros sem PII e indicadores de SLA em horas corridas.
+
+- Inteligência de Mercado e Oferta separa fotografia do estoque, cinco dimensões de busca e demanda reprimida. Mantém o alerta independente do D1 e explicita R2, amostra e fórmula do score.
+
+- Retenção e Engajamento Editorial reúne recorrência, coortes maturadas, volumes por artigo com ID sanitizado, CTAs por origem e depoimentos identificados como sintéticos quando aplicável.
+
+- Comportamento e Origem reúne a jornada de volumes, a eficiência agregada e os indicadores laterais, com aquisição por canal, origem/mídia principal e classificação sem atribuição fictícia no D1.
+
+- KPIs exibem a contagem do período anterior e sinalizam quedas com seta vermelha e altas com seta verde, inclusive no PDF A4.
+
+- Visão Executiva com semáforo comentado, comparação de períodos, três frases de leitura e dez KPIs responsivos com fonte e variação.
+
+- Painel com estados por fonte e prazo do cache, semáforo textual e versões exibidas somente com evidência. A razão agregada fica separada da atribuição por sessão.
+- Aquisição explicita cobertura, coortes mostram janela e amostra e depoimentos sintéticos ficam identificados no EXP. Estoque tem carimbo próprio e o CRM destaca pendências de primeiro contato acima de 24 e 48 horas.
+- Revisão das tabelas responsivas e da impressão A4. Recuperação por reversão local do commit, sem nova migration.
+
+## [4.14.0] - 2026-12-04
+
+- Atualiza a qualidade do logo estático e inclui suas variantes PNG e SVG em `public/img/`.
+
+- Módulo de Inteligência Web em rolagem única. Compara períodos completos de 7, 30 ou 90 dias, separa conversões D1 de interações GA4 e apresenta aquisição, recorrência, demanda, eficiência, operação e SLA.
+- Relatórios A4 em dois modos. A API autenticada retorna métricas agregadas e registros sem dados de contato. Cache GA4 de 30 minutos com a migration 0013 existente. EXP usa dados sintéticos e bloqueia consultas GA4.
+- A atribuição de canal de leads depende de dados persistidos. O campo atual registra apenas Site, Painel ou CRC. Canais e origem/mídia mostram a atribuição como indisponível.
+- Recuperação local por reversão do commit e reinício da instância EXP. Sem nova migration ou alteração externa.
+
 ## [4.13.20] - 2026-12-04
 
 - Na vitrine, um artigo isolado conserva a largura de um cartão no notebook. A capa na leitura fica centralizada em 16:9 e limitada a 576 px de largura.

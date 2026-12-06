@@ -8,6 +8,8 @@ import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import test from 'node:test';
 import {onRequestGet} from '../functions/index.js';
+import {crmWebIntelligence} from '../functions/_shared/api/web-intelligence.js';
+import {webFixture} from './helpers/web-intelligence-fixture.mjs';
 import {articlePage,archivePage,listPage} from '../functions/_shared/blog-pages.js';
 
 const chrome = [
@@ -16,6 +18,12 @@ const chrome = [
   '/usr/bin/google-chrome', '/usr/bin/chromium'
 ].find(path => path && existsSync(path));
 const publicRoot = new URL('../public/', import.meta.url);
+const socialPhotos = [
+  [960,480,[66,123,169]], [240,480,[188,89,86]], [480,240,[92,138,87]],
+  [360,360,[125,101,163]], [320,240,[175,123,55]],
+].map(([width,height,rgb],index)=>({
+  width,height,rgb,url:'/api/media/file/properties/9104/12345678-1234-4234-a234-12345678900'+index+'.webp'
+}));
 const markup = readFileSync(new URL('index.html', publicRoot), 'utf8');
 const quote = 'Experiência sintética da negociação. '.repeat(12).trim();
 const types = {html: 'text/html; charset=utf-8', js: 'application/javascript', css: 'text/css',
@@ -39,6 +47,8 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   } catch {
     t.diagnostic('Base 4.11.10 indisponível no histórico local.');
   }
+  const web = webFixture();
+  t.after(()=>web.db.close());
   const auditExp = process.env.YTI_CHECK_EXP_FOOTER === '1';
   const exp = 'http://127.0.0.1:8788';
   const crmBaseline = file => execFileSync('git',['show','2ada7c7:'+file],{encoding:'utf8'});
@@ -72,6 +82,12 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         const [w,h] = url.pathname.endsWith('retrato.webp') ? [120,240] : [240,120];
         res.setHeader('Content-Type','image/svg+xml');
         return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><rect width="100%" height="100%" fill="green"/></svg>');
+      }
+      const socialPhoto=socialPhotos.find(photo=>photo.url===url.pathname);
+      if (socialPhoto) {
+        const {width,height,rgb}=socialPhoto;
+        res.setHeader('Content-Type','image/svg+xml');
+        return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'"><rect width="100%" height="100%" fill="rgb('+rgb.join(',')+')"/></svg>');
       }
       if (url.pathname.startsWith('/api/media/file/')) {
         res.setHeader('Content-Type','image/webp');
@@ -131,6 +147,17 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       } else if (auditExp && url.pathname === '/density-base.css') {
         res.setHeader('Content-Type',types.css);
         res.end(crmBaseline('public/app/hub.css'));
+      } else if (!auditExp && url.pathname === '/api/crm/analytics/overview') {
+        const response=await crmWebIntelligence(web.env,new Request(url));
+        const model=await response.json();
+        Object.assign(model.ga4.audience,{users:88,sessions:120});
+        Object.assign(model.ga4.previousAudience,{users:100,sessions:100});
+        Object.assign(model.ga4.previous,{property_search:model.ga4.events.property_search,property_share:0});
+        delete model.ga4.previous.property_view;
+        Object.assign(model.performance.top.find(row=>row.code==='YTI-9001'),{titulo_publico:null,views_ga4:2,leads_d1:3,razao:1.5,small:true,review:false,level:null});
+        model.d1.metrics.pendingFirstContact={over24:0,over48:0};
+        res.setHeader('Content-Type','application/json');
+        res.end(JSON.stringify(model));
       } else if (auditExp && ['/api/crm/meu-dia','/api/crm/analytics/overview'].includes(url.pathname)) {
         const result = await fetch(exp + url.pathname + url.search);
         res.statusCode = result.status;
@@ -246,100 +273,371 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) metrics.cls += e.value; })
       .observe({type: 'layout-shift', buffered: true});
   `});
-  const viewport = (width, mobile = false) => command('Emulation.setDeviceMetricsOverride', {
-    width, height: 850, deviceScaleFactor: 1, mobile,
+  const key = (type, key, code, windowsVirtualKeyCode, text) => command('Input.dispatchKeyEvent', {
+    type, key, code, windowsVirtualKeyCode, nativeVirtualKeyCode: windowsVirtualKeyCode, text,
   });
-  if (process.env.YTI_CHECK_EXP_SOCIAL_CARD === '1') {
+  const viewport = (width, mobile = false, height=850) => command('Emulation.setDeviceMetricsOverride', {
+    width, height, deviceScaleFactor: 1, mobile,
+  });
+  if (!auditExp) await t.test('Inteligência Web: tendências responsivas na tela e no A4', async webTest => {
+  const assertPublicReport = async selector => {
+    const report=await evaluate("(() => { const report=document.querySelector("+JSON.stringify(selector)+"); return [report.innerText,report.outerHTML]; })()");
+    for(const content of report) assert.doesNotMatch(content,/\bRF-\d+\b/i,selector);
+  };
+  const webUrl=(process.env.YTI_CHECK_EXP_WEB==='1'?exp:origin)+'/app/?web=414';
+  for (const [width,height] of [[360,800],[390,844],[768,1024],[1280,850],[1440,900]]) {
+    await viewport(width,false,height);
+    await command('Page.navigate',{url:webUrl});
+    await until(()=>evaluate("location.href === "+JSON.stringify(webUrl)+" && typeof window.loadCrmReport === 'function'"));
+    await evaluate("document.querySelector('[data-crm-module=inteligencia]').click()");
+    await until(()=>evaluate("document.getElementById('crm-report-status').dataset.state === 'valid'"));
+    assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth && document.querySelector('#view-analytics').scrollWidth <= innerWidth"),width+'px Inteligência Web');
+    assert.ok(await evaluate("[...document.querySelectorAll('#view-analytics button, #view-analytics select')].every(control=>control.getBoundingClientRect().height >= 44)"));
+    assert.match(await evaluate("document.getElementById('crm-environment').textContent"),/EXP.*4\.14\.0.*GA4 sintético/);
+    assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Estoque baixo/);
+    const executive=await evaluate("(() => { const section=document.querySelector('.crm-week-summary'); const grid=document.querySelector('.web-executive-kpis'); return {title:section.querySelector('h2').textContent, eyebrow:section.querySelector('.web-executive-eyebrow').textContent, period:section.querySelector('.web-executive-period').textContent, scope:section.querySelector('.web-executive-scope').textContent, reading:[...section.querySelectorAll('ol strong')].map(el=>el.textContent), labels:[...grid.querySelectorAll('dt')].map(el=>el.textContent), sources:[...grid.querySelectorAll('.web-executive-source')].map(el=>el.textContent), deltas:grid.querySelectorAll('.web-executive-delta').length, cols:getComputedStyle(grid).gridTemplateColumns.split(' ').length, boxes:getComputedStyle(section.querySelector('.web-executive-overview')).gridTemplateColumns.split(' ').length, contact:grid.querySelector('.web-executive-kpi-contact dt').textContent, looks:[getComputedStyle(section.querySelector('.web-executive-eyebrow')).color,getComputedStyle(section.querySelector('h2')).color,getComputedStyle(section.querySelector('.web-executive-card')).backgroundColor,getComputedStyle(section.querySelector('.web-executive-card')).borderColor]}; })()");
+    assert.equal(executive.title,'Resumo Executivo e Semáforo');
+    assert.equal(executive.eyebrow,'1. VISÃO EXECUTIVA');
+    assert.match(executive.period,/^Comparado ao período anterior equivalente: \d{2}\/\d{2}\/\d{4} a \d{2}\/\d{2}\/\d{4} \(sem sobreposição\)$/);
+    assert.match(executive.scope,/Escopo analítico:.*Meu Dia nem edita registros/s);
+    assert.deepEqual(executive.reading,['Mudança relevante:','Principal oportunidade:','Limitação de dados:']);
+    assert.deepEqual(executive.labels,['Usuários','Sessões','Buscas','Imóveis vistos','Leads confirmados','Captações','Compartilhamentos','Leituras no Blog','Interações FAQ','Cliques WhatsApp']);
+    assert.deepEqual(executive.sources,['GA4','GA4','GA4','GA4','D1','D1','GA4','GA4','GA4','GA4']);
+    assert.equal(executive.deltas,10);
+    if (process.env.YTI_CHECK_EXP_WEB!=='1') {
+      const variations=await evaluate("Array.from(document.querySelectorAll('#crm-report-data .web-executive-delta')).slice(0,4).map(el=>[el.textContent,getComputedStyle(el).color,el.querySelector('span')?.textContent??null])");
+      assert.deepEqual(variations,[
+        ['▼ -12,0% (100)','rgb(220, 38, 38)','▼'],
+        ['▲ +20,0% (100)','rgb(37, 80, 57)','▲'],
+        ['0,0% (28)','rgb(35, 40, 37)',null],
+        ['N/D','rgb(35, 40, 37)',null]
+      ]);
+      assert.equal(await evaluate("document.querySelectorAll('#crm-report-data .web-executive-delta')[6].textContent"),'N/D (0)');
+    }
+    assert.equal(executive.cols,width>=1024?5:width>=768?3:2);
+    assert.equal(executive.boxes,width>=1024?2:1);
+    assert.equal(executive.contact,'Cliques WhatsApp');
+    const behavior=await evaluate("(() => { const section=document.querySelector('.web-behavior'); return { title:section.querySelector('h2').textContent, steps:[...section.querySelectorAll('.web-behavior-grid .web-journey li')].map(li=>li.textContent), headers:[...section.querySelectorAll('th')].map(th=>th.textContent), channels:[...section.querySelectorAll('tbody tr')].map(tr=>[...tr.cells].map(td=>td.textContent)), order:[...section.querySelectorAll('select option')].map(option=>option.textContent), columns:getComputedStyle(section.querySelector('.web-behavior-grid')).gridTemplateColumns.split(' ').length, cellWrap:getComputedStyle(section.querySelector('td')).overflowWrap }; })()");
+    assert.equal(behavior.title,'Jornada do Cliente, Conversão e Aquisição');
+    assert.equal(behavior.columns,width>=1024?2:1);
+    assert.equal(behavior.cellWrap,'normal');
+    assert.equal(behavior.steps.length,5);
+    const editorial=await evaluate("(() => { const s=document.querySelector('.web-retention'); return {title:s.querySelector('h2').textContent,cards:[...s.querySelectorAll('h3')].map(h=>h.textContent),widths:getComputedStyle(s.querySelector('.web-retention-grid')).gridTemplateColumns.split(' ').length,labels:[...s.querySelectorAll('.web-retention-metrics dt')].map(dt=>dt.textContent),text:s.textContent}; })()");
+    assert.equal(editorial.title,'Recorrência, Coortes e Performance de Conteúdo');
+    assert.deepEqual(editorial.cards,['Recorrência e Frequência','Coorte de Retenção Semanal','Engajamento por Artigo do Blog','FAQ, Como Funciona e CTAs por Origem','Seção Depoimentos']);
+    assert.equal(editorial.widths,width>=1024?2:1);
+    const market=await evaluate("(() => { const s=document.querySelector('.web-market'); return {title:s.querySelector('h2').textContent,cards:[...s.querySelectorAll('h3')].map(h=>h.textContent),statuses:[...s.querySelectorAll('.web-market-stock dt')].map(dt=>dt.textContent),columns:[...s.querySelectorAll('.web-market-profile h4')].map(h=>h.textContent),profileTracks:getComputedStyle(s.querySelector('.web-market-profile')).gridTemplateColumns.split(' ').length,tableWrap:getComputedStyle(s.querySelector('.web-market-table td')).overflowWrap,text:s.textContent}; })()");
+    assert.equal(market.title,'Perfil de Demanda, Demanda Reprimida e Estoque Atual');
+    assert.deepEqual(market.cards,['Fotografia Atual do Portfólio','Perfil da Demanda Buscada','Buscas sem Resultado e Demanda Reprimida']);
+    assert.deepEqual(market.statuses,['Disponível','Reservado','Vendido','Alugado','Inativo']);
+    assert.deepEqual(market.columns,['Cidade / Bairro','Tipo de Imóvel','Finalidade (Normalizada)','Dormitórios','Faixa de Preço']);
+    assert.equal(market.profileTracks,width>=1024?5:width>=768?3:1);
+    const commercial=await evaluate("(() => { const s=document.querySelector('.web-commercial');const grid=s.querySelector('.web-commercial-grid');const scroll=s.querySelector('.web-commercial-scroll');return {title:s.querySelector('h2').textContent,cards:[...s.querySelectorAll('h3')].map(h=>h.textContent),headers:[...scroll.querySelectorAll('th')].map(h=>h.textContent),numbers:[getComputedStyle(scroll.querySelector('tbody td:nth-child(4)')).textAlign,getComputedStyle(scroll.querySelector('table')).fontVariantNumeric],columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,overflow:getComputedStyle(scroll).overflowX,localScroll:scroll.scrollWidth>scroll.clientWidth,pending:[...s.querySelectorAll('.web-commercial-pending-metrics .web-executive-value')].map(el=>el.textContent),text:s.textContent,recent:s.querySelector('.web-commercial-leads')?.textContent??''};})()");
+    assert.equal(commercial.title,'Eficiência dos Imóveis e Operação CRM Agregada');
+    assert.deepEqual(commercial.cards,['Eficiência por Imóvel (Top 10) e Anúncios a Revisar','Operação CRM Agregada','Tempo de Resposta e SLA']);
+    assert.deepEqual(commercial.headers,['Código YTI','Imóvel (Título Público)','Status','Views (GA4)','Cliques WhatsApp','Leads D1 (Vínculo Atual)','Razão Leads/Views','Classificação / Alerta']);
+    assert.deepEqual(commercial.numbers,['right','tabular-nums']);
+    assert.equal(commercial.columns,width>=1024?2:1);
+    assert.equal(commercial.overflow,'auto');
+    if(width<768) assert.equal(commercial.localScroll,true);
+    assert.doesNotMatch(commercial.text,/Imóveis encerrados ou inativos|Códigos sem correspondência no estoque/);
+    assert.match(commercial.text,/REGRA R2: ≥ 10 VIEWS E ≤ 1 LEAD/);
+    const prototype=await evaluate("(() => { const s=document.querySelector('.web-commercial'); const list=selector=>[...s.querySelectorAll(selector)].map(el=>el.textContent); const row=[...s.querySelectorAll('.web-commercial-efficiency tbody tr')].find(el=>el.cells[0].textContent==='YTI-9001'); return {assets:['link[href*=hub]','script[src*=hub]'].map(sel=>{ const el=document.querySelector(sel);return el.href??el.src; }),eyebrow:s.querySelector('.web-executive-eyebrow').textContent,labels:list('.web-commercial-operation-metrics dt'),sla:list('.web-commercial-response-metrics dt'),pills:list('.web-commercial-efficiency .web-commercial-pill'),reviews:list('.web-commercial-alert li strong'),leadHeaders:list('.web-commercial-leads th'),row:row?[...row.cells].map(el=>el.textContent):[]}; })()");
+    assert.deepEqual(prototype.assets.map(url=>new URL(url).searchParams.get('rev')),['10','11']);
+    assert.equal(prototype.eyebrow,'5. PORTFÓLIO & OPERAÇÃO COMERCIAL');
+    assert.deepEqual(prototype.labels,['Recebidos (Fluxo)','Abertos (Estoque)','Sem 1º Contato','Pendentes Follow-up','Ganhos / Perdidos','Captações (Fluxo)']);
+    assert.deepEqual(prototype.sla,['Média','Mediana','Cobertura']);
+    assert.deepEqual(prototype.leadHeaders,['Imóvel / Origem','Tipo','Etapa Atual','Data de Criação']);
+    assert.ok(prototype.pills.includes('Revisar (≥10v / ≤1L)'));
+    assert.ok(prototype.reviews.length>0);
+    for(const review of prototype.reviews) assert.match(review,/^YTI-\d+ — .+ \(\d+ views · [01] leads D1\)$/);
+    assert.match(commercial.text,/Amostra pequena \(<20 views\)/);
+    if(process.env.YTI_CHECK_EXP_WEB!=='1') {
+      assert.equal(prototype.row[1],'YTI-9001');
+      assert.equal(prototype.row[6],'150,00%');
+      assert.equal(commercial.pending[0],'0');
+      assert.match(commercial.pending[1],/^0 \/ /);
+    }
+    assert.doesNotMatch(commercial.recent,/LD-|Cliente Sintético|Contato Sintético|55000000000|@/);
+    const glossary=await evaluate(`(() => {
+      const button=document.getElementById('crm-glossary-toggle');
+      const body=document.getElementById(button.getAttribute('aria-controls'));
+      return {expanded:button.getAttribute('aria-expanded'),height:button.getBoundingClientRect().height,
+        title:button.textContent.trim(),eyebrow:document.getElementById('crm-glossary-eyebrow').textContent,
+        columns:getComputedStyle(body).gridTemplateColumns.split(' ').length,
+        headings:[...body.querySelectorAll('h3')].map(el=>el.textContent),
+        code:[...body.querySelectorAll('code')].map(el=>el.textContent),
+        emphasis:[...body.querySelectorAll('strong,em')].map(el=>el.textContent),
+        fits:[body,...body.children].every(el=>el.scrollWidth<=el.clientWidth)};
+    })()`);
+    assert.equal(glossary.title,'Glossário de Indicadores, Fórmulas e Limitações de Dados');
+    assert.equal(glossary.eyebrow,'TRANSPARÊNCIA ANALÍTICA');
+    assert.equal(glossary.expanded,'true');
+    assert.ok(glossary.height>=44 && glossary.fits);
+    assert.equal(glossary.columns,width>=768?2:1);
+    assert.deepEqual(glossary.headings,['1. Diferença entre Eventos GA4 e Leads D1','2. Leads de Captação (Proprietários)',
+      '3. Score de Demanda Reprimida (0–100)','4. Eficiência por Imóvel e Gatilho de Revisão']);
+    assert.deepEqual(glossary.code,['property_view','whatsapp_click','owner_lead / D1',
+      '50 × min(buscas_sem_resultado/10, 1) + 30 × taxa_sem_resultado + 20 × indicador_zero_oferta']);
+    assert.deepEqual(glossary.emphasis,['não são somados novamente','Amostra pequena','≥ 10 views e ≤ 1 lead D1','≥ 20 views']);
+    await evaluate("document.getElementById('crm-glossary-toggle').focus()");
+    const glossaryState=()=>evaluate(`(() => {
+      const button=document.getElementById('crm-glossary-toggle');
+      const body=document.getElementById('crm-glossary');
+      return [button.getAttribute('aria-expanded'),body.hidden,getComputedStyle(body).display,document.activeElement===button];
+    })()`);
+    await key('keyDown','Enter','Enter',13,'\r');
+    await key('keyUp','Enter','Enter',13);
+    assert.deepEqual(await glossaryState(),['false',true,'none',true]);
+    await key('keyDown',' ','Space',32,' ');
+    await key('keyUp',' ','Space',32);
+    assert.deepEqual(await glossaryState(),['true',false,'grid',true]);
+    await assertPublicReport('#view-analytics');
+    webTest.diagnostic('Relatório · '+width+'x'+height+' · sem referências internas; teclado e grade aprovados');
+    assert.deepEqual(await evaluate("window.crmConsoleErrors"),[]);
+    webTest.diagnostic('Portfólio e Operação Comercial · '+width+'x'+height+' · sem erro de console ou overflow na página');
+    assert.equal(market.tableWrap,'normal');
+    assert.match(market.text,/Faixa de PreçoNão informado28 · 100%/);
+    assert.match(market.text,/50×min\(sem_res\/10,1\) \+ 30×taxa \+ 20×zero_oferta/);
+    assert.match(market.text,/Gatilho R2 \(≥3\/sem & 0 disp\.\).*Monitorar/s);
+    assert.ok(editorial.labels.includes('Returning / 3+ Sessões'));
+    assert.match(editorial.text,/ART-9001/);
+    assert.match(editorial.text,/Final da página.*Blog.*FAQ.*Como Funciona/s);
+    assert.match(editorial.text,/Dados sintéticos do EXP.*Navegação \(prev \/ next\)3 \/ 5/s);
+    assert.match(behavior.steps[2],/property_view.*aberturas\/sessão/);
+    assert.match(behavior.steps[4],/Leads Confirmados.*Razão agregada: .* vs\. sessões/);
+    assert.deepEqual(behavior.order,['Leads Atribuídos','Taxa (%)','Sessões']);
+    assert.deepEqual(behavior.headers,['Canal de Sessão (GA4)','Source / Medium Principal','Sessões','Usuários*','Leads D1 Atrib.','Taxa Atrib.','Ganhos (D1)','Taxa Ganho']);
+    assert.deepEqual(behavior.channels[0].slice(0,2),['Organic Search','google / organic']);
+    assert.deepEqual(behavior.channels[0].slice(4),['N/D','N/D','N/D','N/D']);
+    assert.deepEqual(behavior.channels.at(-1).slice(0,2),['Não atribuído (D1)','origem não persistida no D1']);
+    if(process.env.YTI_CHECK_EXP_WEB!=='1') {
+      assert.match(behavior.steps[1],/23,3% vs\. sessões/);
+      assert.match(behavior.steps[2],/0,5 aberturas\/sessão/);
+      assert.match(behavior.steps[3],/35% vs\. visualizações/);
+    }
+    assert.deepEqual(executive.looks,['rgb(200, 109, 81)','rgb(44, 74, 62)','rgb(255, 255, 255)','rgb(229, 223, 211)']);
+    assert.match(await evaluate("document.getElementById('crm-environment').textContent"),/GTM\/Analytics não verificada/);
+    assert.match(await evaluate("document.querySelector('.crm-week-summary').textContent"),/VERMELHO.*erros registrados/s);
+    assert.ok(await evaluate("document.querySelectorAll('.crm-week-summary li').length <= 3"));
+    assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Razão Agregada Leads \/ Sessões.*Taxa por sessão elegível N\/D.*Snapshot do estoque.*Pendentes > 24h.*Pendentes > 48h/s);
+    assert.ok(await evaluate("document.querySelector('.web-read-link').getBoundingClientRect().height >= 44 && !!document.getElementById('web-crm')"));
+    assert.doesNotMatch(await evaluate("document.getElementById('crm-report-data').textContent"),/5500000000|Cliente Sintético|Fila de retorno/);
+  }
+  await evaluate("document.getElementById('crm-report-period').value='30';document.getElementById('crm-report-period').dispatchEvent(new Event('change'))");
+  await until(()=>evaluate("document.querySelector('#crm-report-status').dataset.state==='valid'"));
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.web-retention-grid > div:nth-child(2) th'), th=>th.textContent)"),
+    ['Semana de Aquisição','Coorte Inicial','W1 (Sem. 1)','W2 (Sem. 2)','W4 (Sem. 4)']);
+  assert.ok(await evaluate("Array.from(document.querySelectorAll('.web-retention td'), td=>td.textContent).includes('Pendente')"));
+  await evaluate("document.getElementById('crm-report-refresh').click()");
+  await until(()=>evaluate("document.querySelector('#crm-report-status').dataset.state==='valid' && document.getElementById('crm-report-refresh').disabled"));
+  await evaluate("(async () => { const original=api; try { api=async path=>{ const model=await original(path); return {...model,demand:null,version:null,state:'ga4_error',ga4:{...model.ga4,timeZone:'UTC',testimonials:null,cohorts:null,articles:null,ctaOrigins:null,status:'indisponível',events:null}}; }; await window.loadCrmReport(); } finally { api=original; } })()");
+  assert.equal(await evaluate("document.querySelector('#crm-report-status').dataset.state"),'ga4_error');
+  assert.match(await evaluate("document.getElementById('crm-environment').textContent"),/App não verificada.*Fuso da propriedade GA4 UTC diverge/s);
+  assert.match(await evaluate("document.querySelector('.crm-week-summary').textContent"),/VERMELHO.*GA4 indisponíveis/s);
+  assert.match(await evaluate("document.querySelector('.web-market').textContent"),/D1 independente.*Estoque baixo.*Snapshot do estoque.*Dados indisponíveis/s);
+  assert.equal(await evaluate("document.querySelectorAll('.web-market-stock dd').length"),5);
+  assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Consulta de coorte indisponível.*Consulta por artigo indisponível.*Distribuição por origem indisponível.*Depoimentos indisponíveis/s);
+  await evaluate("(async () => { const original=api; try { api=async ()=>{ throw new Error('offline sintético'); }; await window.loadCrmReport(); } finally { api=original; } })()");
+  assert.equal(await evaluate("document.querySelector('#crm-report-status').dataset.state"),'expired');
+  await evaluate("window.loadCrmReport()");
+  for (const [state,label] of [['partial','AMARELO — Atenção'],['valid','VERDE — Saudável']]) {
+    await evaluate("(async () => { const original=api; try { api=async path=>{ const model=await original(path); return {...model,state:"+JSON.stringify(state)+",ga4:{...model.ga4,events:{...model.ga4.events,lead_error:0}},d1:{...model.d1,stock:{'Disponível':5}},demand:[],performance:null}; }; await window.loadCrmReport(); } finally { api=original; } })()");
+    assert.match(await evaluate("document.querySelector('.web-executive-signal-title').textContent"),new RegExp(label));
+  }
+  await evaluate("window.loadCrmReport()");
+  await evaluate("document.getElementById('crm-glossary-toggle').click()");
+  for(const [width,height] of [[360,800],[390,844],[768,1024],[1440,900]]) for(const mode of ['summary','full']) {
+    await viewport(width,false,height);
+    await evaluate("document.getElementById('crm-print-mode').value="+JSON.stringify(mode)+";document.getElementById('crm-report-pdf').click()");
+    assert.ok(await evaluate("document.getElementById('app-shell').inert && !document.getElementById('crm-print').hidden"));
+    const printGlossary=await evaluate(`(() => {
+      const glossary=document.querySelector('#crm-print .web-print-glossary');
+      const cards=glossary.querySelectorAll('.web-glossary-card');
+      return [document.getElementById('crm-glossary').hidden,glossary.querySelector('h2').textContent,cards.length,
+        [...cards].every(card=>card.offsetHeight>0),glossary.querySelectorAll('button').length];
+    })()`);
+    assert.deepEqual(printGlossary,[true,'Glossário de Indicadores, Fórmulas e Limitações de Dados',4,true,0]);
+    await assertPublicReport('#crm-print');
+    assert.ok(await evaluate("document.getElementById('crm-print').scrollWidth <= innerWidth"));
+    assert.equal(await evaluate("document.querySelectorAll('#crm-print .web-executive-kpi').length"),10);
+    assert.equal(await evaluate("!!document.querySelector('#crm-print .web-acquisition-table')"),mode==='full');
+    assert.equal(await evaluate("!!document.querySelector('#crm-print .web-retention')"),mode==='full');
+    assert.equal(await evaluate("document.querySelectorAll('#crm-print .web-market-card').length"),3);
+    if (process.env.YTI_CHECK_EXP_WEB!=='1') {
+      await command('Emulation.setEmulatedMedia',{media:'print'});
+      assert.deepEqual(await evaluate("(() => { const delta=document.querySelector('#crm-print .web-executive-delta-negative'); const css=getComputedStyle(delta); return [delta.textContent,css.color,css.printColorAdjust]; })()"),
+        ['▼ -12,0% (100)','rgb(220, 38, 38)','exact']);
+      await command('Emulation.setEmulatedMedia',{media:'',features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+    }
+    const printed=await command('Page.printToPDF',{printBackground:true,preferCSSPageSize:true});
+    const pdf=Buffer.from(printed.data,'base64').toString('latin1');
+    const pages=[...pdf.matchAll(/\/Type\s*\/Page\b/g)].length;
+    assert.match(pdf,/\/MediaBox\s*\[0 0 59[45][.\d]* 84[12][.\d]*\]/);
+    assert.ok(mode==='summary'?pages>=2&&pages<=3:pages>=3,mode+' A4 · '+pages+' páginas');
+    webTest.diagnostic('Inteligência Web · '+width+'px · '+mode+' A4 '+pages+' páginas · sem referências internas');
+    await evaluate("document.getElementById('crm-print-close').click()");
+  }
+
+  });
+  if (!auditExp) await t.test('Card Instagram: mosaico e download JPEG', async cardTest => {
     await viewport(1280);
-    await command('Page.navigate',{url:exp+'/app/'});
-    await until(() => evaluate("typeof downloadPropertySocialCard === 'function'"));
+    await command('Page.setDownloadBehavior',{behavior:'allow',downloadPath:profile});
+    await command('Page.navigate',{url:origin+'/app/?card=instagram'});
+    await until(()=>evaluate("typeof downloadPropertySocialCard === 'function'"));
     await evaluate("document.querySelector('[data-crm-module=imoveis]').click()");
-    await until(() => evaluate("!!document.querySelector('.crm-property-save-card')"));
-    const cards = await evaluate('(' + (async function auditSocialCard() {
-      const first = crmProps.find(property => property.code === 'YTI-9001');
-      const button = [...document.querySelectorAll('.crm-property-save-card')].find(button => button.getAttribute('onclick').includes(first.code));
-      const text = [], pictures = [];
-      let download;
-      const drawText = CanvasRenderingContext2D.prototype.fillText;
-      const drawImage = CanvasRenderingContext2D.prototype.drawImage;
-      const click = HTMLAnchorElement.prototype.click;
-      CanvasRenderingContext2D.prototype.fillText = function(value,x,y,...rest) {
-        if (this.canvas.width === 1080) text.push({value,x,y,font:this.font,color:this.fillStyle});
+    await until(()=>evaluate("!!document.querySelector('.crm-property-save-card')"));
+    const scenarios = [{id:9104, count:5, visible:4},{id:9103, count:3, visible:3},
+      {id:9102, count:2, visible:2},{id:9101, count:1, visible:1},{id:9105, count:1, visible:1, logoUnavailable:true}];
+    const properties = scenarios.map(({id,count})=>({
+      code:'YTI-'+id, title:id===9104?'Casa sintética de demonstração com varanda, jardim e vista para a serra e para a cidade em localização residencial':'Casa sintética de demonstração',
+      purpose:id===9102?'Alugar':'Comprar',
+      type:'Casa', neighborhood:'Centro', city:'Resende - RJ', price:350000,
+      area_m2:160, bedrooms:3, bathrooms:2, parking:1, status:'Disponível',
+      description:'**Descrição sintética longa.** '.repeat(70), photo_url:socialPhotos[0].url,
+      images:socialPhotos.slice(0,count).map(({url})=>({url})),
+    }));
+    await evaluate('('+(function installCardFixture(properties) {
+      crmProps=properties;
+      renderProps();
+      window.cardFrames=[];
+      window.cardDrawingText=[];
+      window.cardLogo=null;
+      window.cardPreview=null;
+      window.cardLogoUnavailable=false;
+      const loadImage=loadCanvasImageSafe;
+      loadCanvasImageSafe=src=>cardLogoUnavailable && src==='/img/logo.png' ? Promise.resolve(null) : loadImage(src);
+      window.inspectCardPixels=ctx=>{
+        const pixel=(x,y)=>[...ctx.getImageData(Math.floor(x),Math.floor(y),1,1).data].slice(0,3);
+        const isGreen=(color)=>color.every((value,index)=>Math.abs(value-[41,67,53][index])<=8);
+        const bands=ctx.getImageData(24,0,1,1920).data;
+        const greenAt=y=>isGreen([...bands.slice(y*4,y*4+3)]);
+        const header=[...Array(160).keys()].find(y=>!greenAt(y));
+        const footer=[...Array(160).keys()].find(offset=>!greenAt(1919-offset));
+        const logo=ctx.getImageData(50,32,76,76).data;
+        let terracotta=0, ivory=0;
+        for(let i=0;i<logo.length;i+=4) {
+          const r=logo[i],g=logo[i+1],b=logo[i+2];
+          if(r>120 && r-g>35 && g-b>12) terracotta++;
+          if(r>190 && g>180 && b>160) ivory++;
+        }
+        const palette=[[40,120],[40,154],[40,1782],[40,1900],[402,1718],[72,1080]].map(([x,y])=>pixel(x,y));
+        return {header,footer,terracotta,ivory,palette};
+      };
+      const encode=HTMLCanvasElement.prototype.toDataURL;
+      HTMLCanvasElement.prototype.toDataURL=function(...args) {
+        if(this.width===1080 && this.height===1920) cardPreview=inspectCardPixels(this.getContext('2d'));
+        return encode.apply(this,args);
+      };
+      const draw=drawSocialCoverImage;
+      drawSocialCoverImage=(ctx,image,...frame)=>{
+        cardFrames.push({path:new URL(image.src).pathname,cors:image.crossOrigin,
+          source:[image.naturalWidth,image.naturalHeight],frame});
+        return draw(ctx,image,...frame);
+      };
+      const drawImage=CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage=function(image,...box) {
+        if (this.canvas.width===1080 && image.src && image.crossOrigin==='anonymous') {
+          const path=new URL(image.src).pathname;
+          if (path==='/img/logo.png') cardLogo={path,box,cors:image.crossOrigin,source:[image.naturalWidth,image.naturalHeight]};
+          else cardFrames.at(-1).box=box;
+        }
+        return drawImage.call(this,image,...box);
+      };
+      const drawText=CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText=function(value,x,y,...rest) {
+        if (this.canvas.width===1080) cardDrawingText.push({value,x,y,font:this.font,color:this.fillStyle});
         return drawText.call(this,value,x,y,...rest);
       };
-      CanvasRenderingContext2D.prototype.drawImage = function(img,...args) {
-        if (this.canvas.width === 1080 && img.src) pictures.push({path:new URL(img.src).pathname,source:[img.naturalWidth,img.naturalHeight],box:args});
-        return drawImage.call(this,img,...args);
-      };
-      HTMLAnchorElement.prototype.click = function() {
-        if (this.download.startsWith('card-')) {download = {name:this.download,url:this.href};return;}
-        return click.call(this);
-      };
-      const decode = async () => {
-        const img = new Image();
-        img.src = download.url;
-        await img.decode();
-        const sample = document.createElement('canvas');
-        sample.width = img.naturalWidth;
-        sample.height = img.naturalHeight;
-        const reader = sample.getContext('2d');
-        reader.drawImage(img,0,0);
-        const colorAt = (x,y) => [...reader.getImageData(x,y,1,1).data].slice(0,3);
-        const near = (color,target) => color.every((channel,index) => Math.abs(channel-target[index]) <= 8);
-        const rows = Array.from({length:75},(_,index)=>1620+index);
-        const panelLastWhite = rows.findLast(y=>near(colorAt(540,y),[255,255,255]));
-        const stickerFirstTerracotta = rows.find(y=>near(colorAt(540,y),[200,109,81]));
-        const lastIndicatorSand = Array.from({length:38},(_,index)=>1588+index)
-          .findLast(y=>near(colorAt(150,y),[245,242,235]));
-        const palette = [[40,75],[40,90],[40,1820],[40,1900],[402,1692],[72,1080]].map(([x,y]) => colorAt(x,y));
-        return {name:download.name,mime:download.url.split(';',1)[0],size:[img.naturalWidth,img.naturalHeight],text:text.splice(0),pictures:pictures.splice(0),palette,gap:stickerFirstTerracotta-panelLastWhite-1,inset:panelLastWhite-lastIndicatorSand};
-      };
-      button.click();
-      for(let attempt=0; !download && attempt<100; attempt++) await new Promise(resolve=>setTimeout(resolve,100));
-      const withPhoto = await decode();
-      first.description = '**Descrição longa.** '.repeat(60);
-      first.title = 'Imóvel de teste para o limite de título e descrição '.repeat(5);
-      await downloadPropertySocialCard(first.code);
-      const longDescription = await decode();
-      first.photo_url = '';
-      first.description = '';
-      await downloadPropertySocialCard(first.code);
-      return [withPhoto,longDescription,await decode()];
-    }).toString() + ')()');
-    for (const card of cards) {
-      assert.equal(card.name,'card-YTI-9001.jpg');
-      assert.equal(card.mime,'data:image/jpeg');
+    }).toString()+')('+JSON.stringify(properties)+')');
+
+    for(const {id,count,visible,logoUnavailable=false} of scenarios) {
+      const code='YTI-'+id;
+      const path=join(profile,'card-'+code+'.jpg');
+      await evaluate("cardFrames.length=0;cardDrawingText.length=0;cardLogo=null;cardPreview=null;cardLogoUnavailable="+logoUnavailable+";[...document.querySelectorAll('.crm-property-save-card')].find(button=>button.getAttribute('onclick').includes("+JSON.stringify(code)+")).click()");
+      const file=await until(()=>{
+        if(!existsSync(path)) return false;
+        const bytes=readFileSync(path);
+        return bytes.length>4 && bytes[0]===0xff && bytes[1]===0xd8 && bytes.at(-2)===0xff && bytes.at(-1)===0xd9 && bytes;
+      });
+      const src='data:image/jpeg;base64,'+file.toString('base64');
+      const card=await evaluate('('+(async function inspectExport(src) {
+        const image=new Image();
+        image.src=src;
+        await image.decode();
+        const canvas=document.createElement('canvas');
+        canvas.width=image.naturalWidth;
+        canvas.height=image.naturalHeight;
+        const ctx=canvas.getContext('2d');
+        ctx.drawImage(image,0,0);
+        const pixel=(x,y)=>[...ctx.getImageData(Math.floor(x),Math.floor(y),1,1).data].slice(0,3);
+        const centers=cardFrames.map(({frame:[x,y,w,h]})=>pixel(x+w/2,y+h/2));
+        const corners=cardFrames.map(({frame:[x,y]})=>pixel(x+3,y+3));
+        return {size:[image.naturalWidth,image.naturalHeight],frames:cardFrames,text:cardDrawingText,centers,corners,
+          logo:cardLogo, preview:cardPreview, exportPixels:inspectCardPixels(ctx)};
+      }).toString()+')('+JSON.stringify(src)+')');
+
       assert.deepEqual(card.size,[1080,1920]);
-      assert.ok(Math.abs(card.gap-32)<=3, 'Faixa entre cartão e selo: '+card.gap);
-      assert.ok(Math.abs(card.inset-36)<=3, 'Respiro abaixo dos indicadores: '+card.inset);
-      const find = fragment => card.text.find(item => item.value.includes(fragment));
-      assert.ok(find('Yolanda Transações Imobiliárias').y < 82);
-      assert.ok(find('Área Total').y < find('Mais detalhes').y && find('Mais detalhes').y < find('WhatsApp:').y);
-      assert.equal(find('Mais detalhes').x,540);
-      assert.ok(find('WhatsApp:').y >= 1848 && card.text.at(-1).y < 1920);
-      const expected = [[44,74,62],[245,242,235],[245,242,235],[44,74,62],[200,109,81],[255,255,255]];
-      assert.ok(card.palette.every((color,index) => color.every((channel,c) => Math.abs(channel-expected[index][c]) <= 5)),JSON.stringify(card.palette));
+      assert.deepEqual(card.frames.map(frame=>frame.path),socialPhotos.slice(0,visible).map(photo=>photo.url));
+      assert.ok(card.frames.every(frame=>frame.cors==='anonymous'));
+      const [[heroX,heroY,heroW,heroH],...thumbnails]=card.frames.map(image=>image.frame);
+      assert.deepEqual([heroX,heroY,heroW],[50,164,980]);
+      assert.equal(heroH,visible===1?734:400);
+      assert.equal(thumbnails.length,visible-1);
+      if(thumbnails.length) {
+        const first=thumbnails[0], last=thumbnails.at(-1);
+        assert.equal((first[0]+last[0]+last[2])/2,540);
+        for(const [index,[x,y,w,h,radius]] of thumbnails.entries()) {
+          assert.deepEqual([y,w,h,radius],[582,316,316,24]);
+          assert.equal(x,first[0]+index*(w+16));
+        }
+      }
+      for(const {frame:[x,y,w,h],source:[sw,sh],box:[dx,dy,dw,dh]} of card.frames) {
+        assert.ok(Math.abs(dw/dh-sw/sh)<0.001);
+        assert.ok(dw>=w && dh>=h);
+        assert.ok(Math.abs(dx+dw/2-x-w/2)<0.001 && Math.abs(dy+dh/2-y-h/2)<0.001);
+      }
+      const near=(actual,expected)=>actual.every((channel,index)=>Math.abs(channel-expected[index])<=8);
+      assert.ok(card.centers.every((pixel,index)=>near(pixel,socialPhotos[index].rgb)),JSON.stringify(card.centers));
+      assert.ok(card.corners.every(pixel=>near(pixel,[245,242,235])),JSON.stringify(card.corners));
+      const palette=[[41,67,53],[245,242,235],[245,242,235],[41,67,53],[180,98,69],[255,255,255]];
+      assert.deepEqual([card.preview.header,card.preview.footer],[140,124]);
+      assert.ok(Math.abs(card.exportPixels.header-140)<=2 && Math.abs(card.exportPixels.footer-124)<=2);
+      for(const rendering of [card.preview,card.exportPixels]) {
+        assert.ok(rendering.palette.every((pixel,index)=>near(pixel,palette[index])),JSON.stringify(rendering.palette));
+        assert.ok(rendering.terracotta>20 && rendering.ivory>80, JSON.stringify(rendering));
+      }
+      if (logoUnavailable) assert.equal(card.logo,null);
+      else {
+        assert.deepEqual(card.logo.box,[50,32,76,76]);
+        assert.equal(card.logo.path,'/img/logo.png');
+        assert.equal(card.logo.cors,'anonymous');
+        assert.ok(card.logo.source.every(dimension=>dimension>=76));
+      }
+      const find=value=>card.text.find(entry=>entry.value===value);
+      const brand=find('Yolanda Transações Imobiliárias'), broker=find('Iêda Holanda • CRECI-RJ 112406 • Resende e Região');
+      assert.deepEqual([brand.x,brand.y,broker.x,broker.y],[150,54,150,88]);
+      assert.match(brand.font,/800 34px/);
+      assert.match(broker.font,/600 22px/);
+      assert.ok(find(id===9102?'ALUGUEL':'VENDA').y<230);
+      assert.ok(find(code).y<230);
+      assert.match(find('Casa • Centro, Resende - RJ').font,/italic .*Georgia/);
+      assert.ok(card.text.some(entry=>entry.value.startsWith('R$') && entry.color==='#294335'));
+      assert.equal(find('Mais detalhes ↗').x,540);
+      const contact=find('WhatsApp: (24) 99904-0775 • yolandaimoveis.com.br'), creci=find('CRECI-RJ 112406');
+      assert.deepEqual([contact.x,contact.y,creci.x,creci.y],[540,1840,540,1876]);
+      assert.match(contact.font,/(?:bold|700) 24px/);
+      assert.match(creci.font,/600 20px/);
+      assert.ok(find('Área Total').y<find('Mais detalhes ↗').y && find('Mais detalhes ↗').y<contact.y);
+      const description=card.text.filter(entry=>entry.font.includes('27px')&&entry.font.includes('Inter'));
+      assert.equal(description.length,6);
+      assert.match(description.at(-1).value,/…$/);
+      assert.ok(description.at(-1).y<find('Área Total').y-92);
+      assert.deepEqual(await evaluate('window.crmConsoleErrors'),[]);
+      cardTest.diagnostic('Álbum de '+count+' foto(s) · '+(logoUnavailable?'fallback vetorial':'logo oficial')+' · '+visible+' quadro(s) · Canvas e JPEG 1080×1920 validados');
     }
-    const description = card => card.text.filter(entry => entry.font.includes('27px') && entry.font.includes('Inter'));
-    assert.ok(description(cards[0]).length > 0);
-    assert.equal(description(cards[1]).length,6);
-    assert.match(description(cards[1]).at(-1).value,/…$/);
-    assert.ok(description(cards[1]).every(entry => !entry.value.includes('*') && entry.color === '#232825'));
-    assert.equal(description(cards[2]).length,0);
-    const specsY = card => card.text.find(entry => entry.value === 'Área Total').y;
-    assert.ok(cards.every(card => specsY(card) === specsY(cards[0])));
-    assert.ok(description(cards[1]).at(-1).y < specsY(cards[1])-92);
-    const photo = cards[0].pictures.find(image => image.path.startsWith('/api/media/file/properties/'));
-    assert.ok(photo);
-    assert.equal(cards[2].pictures.some(image => image.path.startsWith('/api/media/file/properties/')),false);
-    const logo = cards[0].pictures.find(image => image.path === '/img/logo.png');
-    assert.deepEqual(logo.box,[56,7,68,68]);
-    const [x,y,w,h] = photo.box;
-    assert.ok(Math.abs(w / h - photo.source[0] / photo.source[1]) < 0.001);
-    assert.ok(Math.abs(x + w/2 - 540) < 0.001 && Math.abs(y+h/2-498) < 0.001);
-    assert.ok(w >= 980 && h >= 780);
-    t.diagnostic('localhost: card-YTI-9001.jpg, 1080 × 1920, faixa medida de '+cards[0].gap+' px e respiro inferior medido de '+cards[0].inset+' px');
-  }
+    await command('Page.setDownloadBehavior',{behavior:'default'});
+  });
   const articleButtonStyle = selector => evaluate('(() => {const el=document.querySelector('+JSON.stringify(selector)+'); const css=getComputedStyle(el); return [el.offsetHeight,getComputedStyle(el.querySelector("svg")).stroke,...["borderRadius","padding","fontSize","fontWeight","fontFamily","lineHeight","backgroundColor","color","boxShadow","borderWidth","columnGap"].map(key=>css[key])]})()');
   const ownerSubmit = '#anunciar button[type=submit]';
   const brokerContact = '#sobre [data-contact-origin=broker]';
@@ -479,9 +777,6 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   assert.ok(ratios.every(value => value >= 4.5));
   t.diagnostic('Contrastes título/fundo e corpo/cartão: ' + ratios.map(value => value.toFixed(2)).join(', '));
   const navigation = () => evaluate("testimonialCalls.filter(([name]) => name === 'testimonial_nav')");
-  const key = (type, key, code, windowsVirtualKeyCode, text) => command('Input.dispatchKeyEvent', {
-    type, key, code, windowsVirtualKeyCode, nativeVirtualKeyCode: windowsVirtualKeyCode, text,
-  });
   await evaluate("document.querySelector('#testimonials-track').scrollIntoView({block: 'center', behavior: 'instant'})");
   await evaluate("document.querySelector('.testimonial-nav button:last-child').focus()");
   await key('keyDown', 'Enter', 'Enter', 13, '\r');
@@ -1266,7 +1561,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       const card = width < 640 ? 14 : 16;
       const field = width < 640 ? 12 : 14;
       assert.deepEqual(after.Blog,[heading,card,field,field,12]);
-      assert.deepEqual(after.Inteligencia,[heading,card,field,field,12]);
+      assert.deepEqual(after.Inteligencia,[heading,heading,field,field,12]);
       assert.equal(after.MeuDia[0],heading);
       assert.equal(after.MeuDia[1],card);
       assert.equal(after.MeuDia[4],12);

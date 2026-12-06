@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const local = resolve(root,'.wrangler','exp-410');
+const sprint414 = process.argv.includes('--sprint-414');
+const local = resolve(root,'.wrangler',sprint414?'exp-414':'exp-410');
 mkdirSync(local,{recursive:true});
 for (const path of ['public','functions','migrations']) cpSync(resolve(root,path),resolve(local,path),{recursive:true});
 for (const path of ['public/js/crm-export.js','functions/_shared/api/csv.js']) {
@@ -12,7 +13,7 @@ for (const path of ['public/js/crm-export.js','functions/_shared/api/csv.js']) {
   if (existsSync(obsolete)) unlinkSync(obsolete);
 }
 writeFileSync(resolve(local,'package.json'),'{"private":true,"type":"module"}\n');
-writeFileSync(resolve(local,'wrangler.toml'),`name = "yolanda-exp-410"
+const localConfig = `name = "yolanda-exp-410"
 compatibility_date = "2025-01-01"
 pages_build_output_dir = "public"
 
@@ -28,10 +29,11 @@ bucket_name = "yolanda-exp-410"
 
 [vars]
 MEDIA_ENV = "preview"
-`);
+`;
+writeFileSync(resolve(local,'wrangler.toml'),sprint414 ? localConfig.replaceAll('exp-410','exp-414').replace('000000000410','000000000414') : localConfig);
 // Apenas a escolha de demonstração cruza o limite da cópia local, nunca credenciais.
 const userVars = resolve(root,'.dev.vars');
-const demo = !existsSync(userVars) || !/^\s*EXP_GA4_DEMO\s*=\s*["']?0["']?\s*$/m.test(readFileSync(userVars,'utf8'));
+const demo = sprint414 || !existsSync(userVars) || !/^\s*EXP_GA4_DEMO\s*=\s*["']?0["']?\s*$/m.test(readFileSync(userVars,'utf8'));
 writeFileSync(resolve(local,'.dev.vars'),`EXP_GA4_DEMO=${demo ? 1 : 0}\n`);
 
 // A autenticação de produção permanece na árvore do projeto. O simulador local
@@ -59,4 +61,5 @@ const wrangler = 'node_modules/wrangler/bin/wrangler.js';
 run(wrangler,['d1','migrations','apply','DB','--local','--persist-to','state']);
 run(wrangler,['d1','execute','DB','--local','--persist-to','state','--file',resolve(root,'tools/exp-410-seed.sql')]);
 run(wrangler,['d1','execute','DB','--local','--persist-to','state','--file',resolve(root,'tools/exp-411-seed.sql')]);
+if (sprint414) run(wrangler,['d1','execute','DB','--local','--persist-to','state','--file',resolve(root,'tools/exp-414-seed.sql')]);
 run(wrangler,['pages','dev','public','--ip','127.0.0.1','--port','8788','--persist-to','state']);
