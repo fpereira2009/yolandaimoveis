@@ -30,6 +30,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [4.14.0] - 2026-12-04
 
+- Atualiza a qualidade do logo estático e inclui suas variantes PNG e SVG em `public/img/`.
+
 - Módulo de Inteligência Web em rolagem única. Compara períodos completos de 7, 30 ou 90 dias, separa conversões D1 de interações GA4 e apresenta aquisição, recorrência, demanda, eficiência, operação e SLA.
 - Relatórios A4 em dois modos. A API autenticada retorna métricas agregadas e registros sem dados de contato. Cache GA4 de 30 minutos com a migration 0013 existente. EXP usa dados sintéticos e bloqueia consultas GA4.
 - A atribuição de canal de leads depende de dados persistidos. O campo atual registra apenas Site, Painel ou CRC. Canais e origem/mídia mostram a atribuição como indisponível.
