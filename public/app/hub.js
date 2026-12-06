@@ -7,6 +7,8 @@
     const refresh = element('crm-report-refresh');
     const pdf = element('crm-report-pdf');
     const print = element('crm-print');
+    const glossary = element('crm-glossary');
+    const glossaryToggle = element('crm-glossary-toggle');
     const format = new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
     const percentFormat = new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1});
     const timeFormat = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'});
@@ -540,6 +542,11 @@
         }
     });
 
+    glossaryToggle.addEventListener('click',()=>{
+        glossary.hidden=glossaryToggle.getAttribute('aria-expanded')==='true';
+        glossaryToggle.setAttribute('aria-expanded',String(!glossary.hidden));
+    });
+
     function closePrint() {
         print.hidden=true;
         print.innerHTML='';
@@ -559,8 +566,9 @@
             summary(report,true)+indicators(report)+journey(report,brief?'summary':'full')+
             (brief?'':engagement(report))+
             demand(report,brief)+commercial(report,brief?'summary':'full')+
-            '<section class="web-print-glossary"><h2>Glossário dos indicadores</h2><dl class="crm-glossary">'+
-            element('crm-glossary').innerHTML+'</dl></section>'+
+            '<section class="web-glossary web-print-glossary"><p class="web-executive-eyebrow">'+
+            escape(element('crm-glossary-eyebrow').textContent)+'</p><h2>'+escape(glossaryToggle.textContent.trim())+'</h2>'+
+            '<div class="web-glossary-grid">'+glossary.innerHTML+'</div></section>'+
             '<div class="crm-print-actions no-print"><button type="button" class="crm-action" id="crm-print-confirm" title="Imprimir ou salvar relatório em PDF">Imprimir / Salvar PDF</button>'+
             '<button type="button" class="crm-action" id="crm-print-close" title="Voltar à Inteligência Web">Voltar</button></div></article>';
         print.hidden=false;
