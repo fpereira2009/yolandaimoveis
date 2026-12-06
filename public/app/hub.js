@@ -25,10 +25,10 @@
     const note = value => '<p class="crm-note">'+escape(value)+'</p>';
     function change(value,previous) {
         if(!Number.isFinite(value)||!Number.isFinite(previous)) return 'N/D';
-        if(value===previous) return 'Sem variação';
-        if(previous===0) return 'Novo ↑';
+        if(value===previous) return '0%';
+        if(previous===0) return 'N/D';
         const difference=(value-previous)/previous;
-        return (difference>0?'↑ +':'↓ ')+percent(difference);
+        return (difference>0?'+':'')+percent(difference);
     }
     const captions={
         loading:'Carregando indicadores.',
@@ -65,45 +65,71 @@
             (base!==undefined?note('Intensidade em relação à etapa anterior '+percent(ratio(value,base))):'')+'</li>').join('')+'</ol>';
     }
 
-    function summary(model) {
-        const {ga4,d1,demand,performance}=model;
-        const latest=d1.metrics?.current.leads??null;
-        const prior=d1.metrics?.previous.leads??null;
-        const error=ga4.events?.lead_error;
+    function summary(model,printing=false) {
+        const {ga4,d1,demand,performance,dates,state}=model;
+        const current=d1.metrics?.current.leads;
+        const previous=d1.metrics?.previous.leads;
+        const searches=ga4.events?.property_search;
+        const previousSearches=ga4.previous?.property_search;
+        const errors=ga4.events?.lead_error;
         const shortage=d1.stock?.Disponível<=2;
-        const opportunity=demand?.find(row=>row.review);
+        const opportunity=demand?.find(row=>row.active===0 && row.noResults>0);
         const property=performance?.top.find(row=>row.review);
         const failure=d1.status==='indisponível'&&ga4.status==='indisponível'
-            ? 'GA4 e D1 indisponíveis.' : captions[model.state];
-        const [label, reason, tone]=['ga4_error','d1_error'].includes(model.state) ? ['VERMELHO',failure,'urgent'] :
-            error>0 ? ['VERMELHO','Há erros registrados no envio de formulários.','urgent'] :
-            model.state!=='valid' ? ['AMARELO',captions[model.state],'warning'] :
-            shortage ? ['AMARELO','Estoque com até dois imóveis disponíveis.','warning'] :
-            opportunity ? ['AMARELO','Buscas recorrentes sem resultado e sem oferta ativa.','warning'] :
-            property ? ['AMARELO','Há imóvel com visualizações e poucos contatos.','warning'] :
-            ['VERDE','Sem alerta nos indicadores acompanhados.','healthy'];
-        const leads=latest===null?'Volume de leads do site indisponível.':
-            num(latest)+' leads do site no período · '+change(latest,prior)+'.';
-        const action=opportunity?'Priorizar captação em '+text(opportunity.location)+'.':
-            property?'Revisar o anúncio '+property.code+'.':null;
-        return '<section class="crm-week-summary"><header><h2>Resumo executivo</h2><p class="crm-signal crm-signal-'+tone+'">'+
-            label+'</p></header><ul><li>'+escape(reason)+'</li><li>'+escape(leads)+'</li>'+
-            (action?'<li>'+escape(action)+'</li>':'')+'</ul></section>';
+            ? 'GA4 e D1 indisponíveis.' : captions[state];
+        const growth=change(current,previous);
+        const [label, reason, tone]=['ga4_error','d1_error'].includes(state) ? ['VERMELHO — Agir hoje',failure,'urgent'] :
+            errors>0 ? ['VERMELHO — Agir hoje','Há erros registrados no envio de formulários (lead_error = '+num(errors)+').','urgent'] :
+            state!=='valid' ? ['AMARELO — Atenção',captions[state],'warning'] :
+            shortage ? ['AMARELO — Atenção','Estoque com até dois imóveis disponíveis.','warning'] :
+            opportunity?.review ? ['AMARELO — Atenção','Buscas recorrentes sem resultado e sem oferta ativa.','warning'] :
+            property ? ['AMARELO — Atenção','Há imóvel com visualizações e poucos contatos.','warning'] :
+            ['VERDE — Saudável',errors===0 && previous>0 && current>previous ?
+                'Leads confirmados cresceram '+growth+' no período sem falhas críticas de registro (lead_error = 0).' :
+                'Sem alerta nos indicadores acompanhados.','healthy'];
+        const movement='Leads confirmados no CRM '+num(current)+' ('+growth+
+            ') e buscas efetivas '+num(searches)+' ('+change(searches,previousSearches)+') ante o período anterior.';
+        const gap=opportunity ? profile(opportunity)+' registra '+num(opportunity.noResults)+' buscas sem resultado e 0 imóveis ativos.' :
+            !demand || !d1.stock ? 'Dados insuficientes para confirmar uma lacuna entre busca e oferta.' :
+            'Nenhum perfil com buscas sem resultado e 0 imóveis ativos foi identificado.';
+        const limitation='Eventos GA4 medem interações agregadas por navegador e não comprovam um percurso individual ligado automaticamente aos leads D1.';
+        return '<section class="crm-week-summary" aria-label="Visão executiva"><header class="web-executive-heading">'+
+            '<div><p class="web-executive-eyebrow">1. VISÃO EXECUTIVA</p><h2>Resumo Executivo e Semáforo</h2></div>'+
+            '<p class="web-executive-period">Comparado ao período anterior equivalente: '+date(dates.previousStart)+' a '+
+            date(dates.previousEnd)+' (sem sobreposição)</p></header>'+
+            '<div class="web-executive-card"><div class="web-executive-overview">'+
+            '<div class="web-executive-signal web-executive-signal-'+tone+'"><p class="web-executive-signal-title">'+
+            '<span class="web-executive-dot" aria-hidden="true"></span><strong>SEMÁFORO GERAL: '+label+'</strong></p>'+
+            '<p>'+escape(reason)+'</p></div>'+
+            '<div class="web-executive-scope"><p><strong>Escopo analítico (RF-03):</strong> Leitura executiva para decisão diária. Não substitui a fila operacional do Meu Dia nem edita registros.</p>'+
+            (printing?'':'<a class="web-read-link" href="#web-crm">Ver indicadores do CRM e SLA</a>')+'</div></div>'+
+            '<div class="web-executive-reading"><h3>LEITURA EXECUTIVA EM 10 SEGUNDOS (3 FRASES)</h3><ol>'+
+            '<li><strong>Mudança relevante:</strong> '+escape(movement)+'</li>'+
+            '<li><strong>Principal oportunidade:</strong> '+escape(gap)+'</li>'+
+            '<li><strong>Limitação de dados:</strong> '+escape(limitation)+'</li>'+
+            '</ol></div></div></section>';
     }
-    function indicators({ga4,d1},printing=false) {
+    function indicators({ga4,d1}) {
         const {audience,previousAudience,events,previous}=ga4;
         const {current,previous:prior}=d1.metrics??{};
-        const item=(label,key,unit)=>[label,events?.[key],'GA4',previous?.[key],unit];
-        return panel('Indicadores do período',cards([
-            ['Usuários',audience?.users,'GA4',previousAudience?.users,'pessoas'],
-            ['Sessões',audience?.sessions,'GA4',previousAudience?.sessions,'visitas'],
-            item('Buscas','property_search','eventos'),item('Aberturas de imóveis','property_view','eventos'),
-            item('Cliques no WhatsApp','whatsapp_click','cliques'),
-            ['Leads do site',current?.leads,'D1',prior?.leads,'registros'],
-            ['Captações do site',current?.capture,'D1 · inclui-se em leads',prior?.capture,'registros'],
-            item('Compartilhamentos','property_share','eventos'),item('Aberturas do Blog','blog_view','eventos'),
-            item('Expansões de FAQ','faq_toggle','eventos')
-        ])+(printing?'':'<a class="web-read-link" href="#web-crm">Ver indicadores do CRM e SLA</a>'));
+        const event=(label,key,contact=false)=>[label,events?.[key],previous?.[key],'GA4',contact];
+        const items=[
+            ['Usuários',audience?.users,previousAudience?.users,'GA4'],
+            ['Sessões',audience?.sessions,previousAudience?.sessions,'GA4'],
+            event('Buscas','property_search'),event('Imóveis vistos','property_view'),
+            ['Leads confirmados',current?.leads,prior?.leads,'D1'],
+            ['Captações',current?.capture,prior?.capture,'D1'],
+            event('Compartilhamentos','property_share'),event('Leituras no Blog','blog_view'),
+            event('Interações FAQ','faq_toggle'),event('Cliques WhatsApp','whatsapp_click',true)
+        ];
+        return '<section class="web-executive-indicators" aria-label="Indicadores do período"><dl class="web-executive-kpis">'+
+            items.map(([label,value,prior,source,contact])=>{
+                const variation=change(value,prior);
+                return '<div class="web-executive-kpi'+(contact?' web-executive-kpi-contact':'')+'"><dt>'+label+'</dt>'+
+                    '<dd class="web-executive-value">'+num(value)+'</dd><dd class="web-executive-kpi-meta">'+
+                    '<span class="web-executive-delta" title="Variação em relação ao período anterior">Δ '+escape(variation)+'</span>'+
+                    '<span class="web-executive-source">'+source+'</span></dd></div>';
+            }).join('')+'</dl></section>';
     }
     function journey({ga4,d1}) {
         const sessions=ga4.audience?.sessions??null;
@@ -310,7 +336,7 @@
         print.innerHTML='<article class="crm-print-paper'+(brief?' web-print-brief':'')+'">'+
             '<header><span class="crm-print-brand">Yolanda Imóveis</span><h1 id="crm-print-title">Inteligência Web · '+
             (brief?'Resumo':'Relatório completo')+'</h1>'+metadata(report,report.state)+'</header>'+
-            summary(report)+indicators(report,true)+journey(report)+
+            summary(report,true)+indicators(report)+journey(report)+
             (brief?'<div class="web-print-page"></div>':acquisition(report,true)+engagement(report))+
             demand(report,brief)+efficiency(report,brief)+(brief?'':operations(report,false,true))+
             '<section class="web-print-glossary"><h2>Glossário dos indicadores</h2><dl class="crm-glossary">'+

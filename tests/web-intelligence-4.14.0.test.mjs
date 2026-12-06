@@ -88,6 +88,8 @@ test('Consulta SQLite sintética fica restrita a agregados e resiste a falhas pa
   assert.equal(result.ga4.mock,true);
   assert.equal(d1.current.leads,2);
   assert.equal(d1.current.capture,1);
+  assert.equal(result.ga4.events.owner_lead,3);
+  assert.notEqual(d1.current.capture,result.ga4.events.owner_lead);
   assert.equal(d1.previous.leads,1);
   assert.equal(d1.closures.won,1);
   assert.equal(d1.sla.from24To48,1);

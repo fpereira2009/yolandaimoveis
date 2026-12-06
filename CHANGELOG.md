@@ -7,6 +7,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ### Ajustes de layout 4.14.0 · 2026-12-06
 
+- Visão Executiva com semáforo comentado, comparação de períodos, três frases de leitura e dez KPIs responsivos com fonte e variação.
+
 - Painel com estados por fonte e prazo do cache, semáforo textual e versões exibidas somente com evidência. A razão agregada fica separada da atribuição por sessão.
 - Aquisição explicita cobertura, coortes mostram janela e amostra e depoimentos sintéticos ficam identificados no EXP. Estoque tem carimbo próprio e o CRM destaca pendências de primeiro contato acima de 24 e 48 horas.
 - Revisão das tabelas responsivas e da impressão A4. Recuperação por reversão local do commit, sem nova migration.

@@ -269,7 +269,19 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.ok(await evaluate("[...document.querySelectorAll('#view-analytics button, #view-analytics select')].every(control=>control.getBoundingClientRect().height >= 44)"));
     assert.match(await evaluate("document.getElementById('crm-environment').textContent"),/EXP.*4\.14\.0.*GA4 sintético/);
     assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Estoque baixo/);
-    assert.equal(await evaluate("document.querySelectorAll('#crm-report-data > section:nth-child(2) .web-kpis > div').length"),10);
+    const executive=await evaluate("(() => { const section=document.querySelector('.crm-week-summary'); const grid=document.querySelector('.web-executive-kpis'); return {title:section.querySelector('h2').textContent, eyebrow:section.querySelector('.web-executive-eyebrow').textContent, period:section.querySelector('.web-executive-period').textContent, scope:section.querySelector('.web-executive-scope').textContent, reading:[...section.querySelectorAll('ol strong')].map(el=>el.textContent), labels:[...grid.querySelectorAll('dt')].map(el=>el.textContent), sources:[...grid.querySelectorAll('.web-executive-source')].map(el=>el.textContent), deltas:grid.querySelectorAll('.web-executive-delta').length, cols:getComputedStyle(grid).gridTemplateColumns.split(' ').length, boxes:getComputedStyle(section.querySelector('.web-executive-overview')).gridTemplateColumns.split(' ').length, contact:grid.querySelector('.web-executive-kpi-contact dt').textContent, looks:[getComputedStyle(section.querySelector('.web-executive-eyebrow')).color,getComputedStyle(section.querySelector('h2')).color,getComputedStyle(section.querySelector('.web-executive-card')).backgroundColor,getComputedStyle(section.querySelector('.web-executive-card')).borderColor]}; })()");
+    assert.equal(executive.title,'Resumo Executivo e Semáforo');
+    assert.equal(executive.eyebrow,'1. VISÃO EXECUTIVA');
+    assert.match(executive.period,/^Comparado ao período anterior equivalente: \d{2}\/\d{2}\/\d{4} a \d{2}\/\d{2}\/\d{4} \(sem sobreposição\)$/);
+    assert.match(executive.scope,/Escopo analítico \(RF-03\).*Meu Dia nem edita registros/s);
+    assert.deepEqual(executive.reading,['Mudança relevante:','Principal oportunidade:','Limitação de dados:']);
+    assert.deepEqual(executive.labels,['Usuários','Sessões','Buscas','Imóveis vistos','Leads confirmados','Captações','Compartilhamentos','Leituras no Blog','Interações FAQ','Cliques WhatsApp']);
+    assert.deepEqual(executive.sources,['GA4','GA4','GA4','GA4','D1','D1','GA4','GA4','GA4','GA4']);
+    assert.equal(executive.deltas,10);
+    assert.equal(executive.cols,width>=1024?5:width>=768?3:2);
+    assert.equal(executive.boxes,width>=1024?2:1);
+    assert.equal(executive.contact,'Cliques WhatsApp');
+    assert.deepEqual(executive.looks,['rgb(200, 109, 81)','rgb(44, 74, 62)','rgb(255, 255, 255)','rgb(229, 223, 211)']);
     assert.match(await evaluate("document.getElementById('crm-environment').textContent"),/GTM\/Analytics não verificada/);
     assert.match(await evaluate("document.querySelector('.crm-week-summary').textContent"),/VERMELHO.*erros registrados/s);
     assert.ok(await evaluate("document.querySelectorAll('.crm-week-summary li').length <= 3"));
@@ -289,12 +301,18 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   await evaluate("(async () => { const original=api; try { api=async ()=>{ throw new Error('offline sintético'); }; await window.loadCrmReport(); } finally { api=original; } })()");
   assert.equal(await evaluate("document.querySelector('#crm-report-status').dataset.state"),'expired');
   await evaluate("window.loadCrmReport()");
+  for (const [state,label] of [['partial','AMARELO — Atenção'],['valid','VERDE — Saudável']]) {
+    await evaluate("(async () => { const original=api; try { api=async path=>{ const model=await original(path); return {...model,state:"+JSON.stringify(state)+",ga4:{...model.ga4,events:{...model.ga4.events,lead_error:0}},d1:{...model.d1,stock:{'Disponível':5}},demand:[],performance:null}; }; await window.loadCrmReport(); } finally { api=original; } })()");
+    assert.match(await evaluate("document.querySelector('.web-executive-signal-title').textContent"),new RegExp(label));
+  }
+  await evaluate("window.loadCrmReport()");
   for(const width of [360,390,768,1280]) for(const mode of ['summary','full']) {
     await viewport(width);
     await evaluate("document.getElementById('crm-print-mode').value="+JSON.stringify(mode)+";document.getElementById('crm-report-pdf').click()");
     assert.ok(await evaluate("document.getElementById('app-shell').inert && !document.getElementById('crm-print').hidden"));
     assert.match(await evaluate("document.getElementById('crm-print').textContent"),/Glossário dos indicadores/);
     assert.ok(await evaluate("document.getElementById('crm-print').scrollWidth <= innerWidth"));
+    assert.equal(await evaluate("document.querySelectorAll('#crm-print .web-executive-kpi').length"),10);
     const printed=await command('Page.printToPDF',{printBackground:true,preferCSSPageSize:true});
     const pdf=Buffer.from(printed.data,'base64').toString('latin1');
     const pages=[...pdf.matchAll(/\/Type\s*\/Page\b/g)].length;
@@ -1322,7 +1340,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       const card = width < 640 ? 14 : 16;
       const field = width < 640 ? 12 : 14;
       assert.deepEqual(after.Blog,[heading,card,field,field,12]);
-      assert.deepEqual(after.Inteligencia,[heading,card,field,field,12]);
+      assert.deepEqual(after.Inteligencia,[heading,heading,field,field,12]);
       assert.equal(after.MeuDia[0],heading);
       assert.equal(after.MeuDia[1],card);
       assert.equal(after.MeuDia[4],12);
