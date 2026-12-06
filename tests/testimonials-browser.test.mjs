@@ -142,6 +142,8 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         Object.assign(model.ga4.previousAudience,{users:100,sessions:100});
         Object.assign(model.ga4.previous,{property_search:model.ga4.events.property_search,property_share:0});
         delete model.ga4.previous.property_view;
+        Object.assign(model.performance.top.find(row=>row.code==='YTI-9001'),{views:2,leads:3,rate:1.5});
+        model.d1.metrics.pendingFirstContact={over24:0,over48:0};
         res.setHeader('Content-Type','application/json');
         res.end(JSON.stringify(model));
       } else if (auditExp && ['/api/crm/meu-dia','/api/crm/analytics/overview'].includes(url.pathname)) {
@@ -259,13 +261,13 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) metrics.cls += e.value; })
       .observe({type: 'layout-shift', buffered: true});
   `});
-  const viewport = (width, mobile = false) => command('Emulation.setDeviceMetricsOverride', {
-    width, height: 850, deviceScaleFactor: 1, mobile,
+  const viewport = (width, mobile = false, height=850) => command('Emulation.setDeviceMetricsOverride', {
+    width, height, deviceScaleFactor: 1, mobile,
   });
   if (!auditExp) await t.test('Inteligência Web: tendências responsivas na tela e no A4', async webTest => {
   const webUrl=(process.env.YTI_CHECK_EXP_WEB==='1'?exp:origin)+'/app/?web=414';
-  for (const width of [360,390,768,1280]) {
-    await viewport(width);
+  for (const [width,height] of [[360,800],[390,844],[768,1024],[1280,850],[1440,900]]) {
+    await viewport(width,false,height);
     await command('Page.navigate',{url:webUrl});
     await until(()=>evaluate("location.href === "+JSON.stringify(webUrl)+" && typeof window.loadCrmReport === 'function'"));
     await evaluate("document.querySelector('[data-crm-module=inteligencia]').click()");
@@ -311,6 +313,24 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.deepEqual(market.statuses,['Disponível','Reservado','Vendido','Alugado','Inativo']);
     assert.deepEqual(market.columns,['Cidade / Bairro','Tipo de Imóvel','Finalidade (Normalizada)','Dormitórios','Faixa de Preço']);
     assert.equal(market.profileTracks,width>=1024?5:width>=768?3:1);
+    const commercial=await evaluate("(() => { const s=document.querySelector('.web-commercial');const grid=s.querySelector('.web-commercial-grid');const scroll=s.querySelector('.web-commercial-scroll');return {title:s.querySelector('h2').textContent,cards:[...s.querySelectorAll('h3')].map(h=>h.textContent),headers:[...scroll.querySelectorAll('th')].map(h=>h.textContent),numbers:[getComputedStyle(scroll.querySelector('tbody td:nth-child(4)')).textAlign,getComputedStyle(scroll.querySelector('table')).fontVariantNumeric],columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,overflow:getComputedStyle(scroll).overflowX,localScroll:scroll.scrollWidth>scroll.clientWidth,pending:[...s.querySelectorAll('.web-commercial-pending-metrics .web-executive-value')].map(el=>el.textContent),text:s.textContent,recent:s.querySelector('.web-commercial-leads')?.textContent??''};})()");
+    assert.equal(commercial.title,'Eficiência dos Imóveis e Operação CRM Agregada');
+    assert.deepEqual(commercial.cards,['Eficiência por Imóvel (Top 10) e Anúncios a Revisar (RF-15 & RF-16)','Operação CRM Agregada (RF-17)','Tempo de Resposta e SLA (RF-18)']);
+    assert.deepEqual(commercial.headers,['Código YTI','Imóvel (Título Público)','Status','Views (GA4)','Cliques WhatsApp','Leads D1 (Vínculo Atual)','Razão Leads/Views','Classificação / Alerta']);
+    assert.deepEqual(commercial.numbers,['right','tabular-nums']);
+    assert.equal(commercial.columns,width>=1024?2:1);
+    assert.equal(commercial.overflow,'auto');
+    if(width<768) assert.equal(commercial.localScroll,true);
+    assert.match(commercial.text,/REGRA R2: ≥ 10 VIEWS E ≤ 1 LEAD/);
+    assert.match(commercial.text,/Amostra pequena \(<20 views\)/);
+    if(process.env.YTI_CHECK_EXP_WEB!=='1') {
+      assert.match(commercial.text,/150%/);
+      assert.equal(commercial.pending[0],'0');
+      assert.match(commercial.pending[1],/^0 \/ /);
+    }
+    assert.doesNotMatch(commercial.recent,/LD-|Cliente Sintético|Contato Sintético|55000000000|@/);
+    assert.deepEqual(await evaluate("window.crmConsoleErrors"),[]);
+    webTest.diagnostic('Portfólio e Operação Comercial · '+width+'x'+height+' · sem erro de console ou overflow na página');
     assert.equal(market.tableWrap,'normal');
     assert.match(market.text,/Faixa de PreçoNão informado28 · 100%/);
     assert.match(market.text,/50×min\(sem_res\/10,1\) \+ 30×taxa \+ 20×zero_oferta/);
@@ -335,7 +355,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.match(await evaluate("document.getElementById('crm-environment').textContent"),/GTM\/Analytics não verificada/);
     assert.match(await evaluate("document.querySelector('.crm-week-summary').textContent"),/VERMELHO.*erros registrados/s);
     assert.ok(await evaluate("document.querySelectorAll('.crm-week-summary li').length <= 3"));
-    assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Razão Agregada Leads \/ Sessões.*Taxa por sessão elegível N\/D.*Snapshot do estoque.*Mais de 24 h.*Mais de 48 h/s);
+    assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Razão Agregada Leads \/ Sessões.*Taxa por sessão elegível N\/D.*Snapshot do estoque.*Pendentes > 24h.*Pendentes > 48h/s);
     assert.ok(await evaluate("document.querySelector('.web-read-link').getBoundingClientRect().height >= 44 && !!document.getElementById('web-crm')"));
     assert.doesNotMatch(await evaluate("document.getElementById('crm-report-data').textContent"),/5500000000|Cliente Sintético|Fila de retorno/);
   }

@@ -61,6 +61,12 @@ test('Eficiência em 10 e 20 aberturas, concorrentes, sem vínculo e imóveis en
   assert.equal(byCode('YTI-0004').level,'Baixa');
   assert.equal(closed.length,1);
   assert.equal(unmatched[0].rate,null);
+  const [over100]=webEfficiency([{code:'YTI-0000',count:2}],
+    [{code:'YTI-0000',count:3}],[{...inventory[0],publicTitle:'Imóvel sintético'}],
+    {clicks:[{code:'YTI-0000',count:8}]}).top;
+  assert.deepEqual([over100.rate,over100.clicks,over100.review,over100.title],[1.5,8,false,'Imóvel sintético']);
+  assert.equal(webEfficiency([],[],[inventory[5]]).closed.length,0);
+  assert.equal(webEfficiency([],[],[inventory[5]],{closedCodes:[inventory[5].code]}).closed.length,1);
 });
 
 test('SLA inclui exatamente 24 e 48 horas, com pendentes e desconhecidos separados',()=>{
@@ -162,6 +168,10 @@ test('GA4 oficial simulado, concorrência, cache expirado, cooldown e estado des
     if(!noTraffic&&names[0]==='customEvent:origin') {
       rows=[row(['blog'],[6]),row(['cta_final'],[2]),row(['origem-livre-sintetica'],[9])];
     }
+    if(!noTraffic&&names.join(',')==='customEvent:property_code') {
+      assert.deepEqual(body.dimensionFilter.filter.inListFilter.values,['whatsapp_click']);
+      rows=[row(['YTI-9001'],[8]),row(['(not set)'],[70])];
+    }
     if(!noTraffic&&names[0]==='sessionSource') rows=[row(['fixture@example.invalid','organic'],[3,2])];
     return Response.json({rows,metadata:{timeZone:'America/Los_Angeles'}});
   });
@@ -174,6 +184,7 @@ test('GA4 oficial simulado, concorrência, cache expirado, cooldown e estado des
   assert.equal(first.demand[0].known,3);
   assert.equal(first.ga4.sources[0].name,'Outros / organic');
   assert.equal(first.ga4.sources[0].unclassified,true);
+  assert.equal(first.performance.top.find(row=>row.code==='YTI-9001').clicks,8);
   assert.deepEqual(first.ga4.channels.map(row=>[row.name,row.primarySource,row.leads,row.rate]),[
     ['Organic Search','google / organic',null,null],['Referral',null,null,null],['Direct','(direct) / (none)',null,null]
   ]);
@@ -216,4 +227,12 @@ test('Pendências de primeiro contato usam prazos estritos e somente leads abert
   const {d1}=await get(env);
   assert.deepEqual(d1.metrics.pendingFirstContact,{over24:2,over48:1});
   assert.equal(d1.stockFetchedAt,'2026-12-06T15:00:00.000Z');
+  assert.deepEqual(d1.metrics.response,{attended:0,total:4,mean:null,median:null});
+  db.exec("UPDATE leads SET first_contact_at=CASE id WHEN 9001 THEN '2026-12-06T15:00:00Z' "+
+    "WHEN 9002 THEN '2026-12-06T15:00:00Z' WHEN 9003 THEN '2026-12-06T14:59:59Z' "+
+    "ELSE '2026-12-03T14:59:59Z' END");
+  const {metrics}=(await get(env)).d1;
+  assert.deepEqual(metrics.pendingFirstContact,{over24:0,over48:0});
+  assert.deepEqual(metrics.response,{attended:3,total:4,mean:40,median:48});
+  assert.deepEqual(metrics.sla,{under24:0,from24To48:3,over48:0,pending:0,unknown:1});
 });

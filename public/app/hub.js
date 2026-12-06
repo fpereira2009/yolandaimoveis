@@ -60,11 +60,11 @@
     }
     const panel = (heading,html,classes='') =>
         '<section class="crm-panel web-panel '+classes+'"><h2>'+heading+'</h2>'+html+'</section>';
-    function table(columns,rows,label,classes='') {
+    function table(columns,rows,label,classes='',renderCell=escape) {
         if(!rows?.length) return note(rows?'Sem registros no período.':'Indicadores indisponíveis.');
         return '<table class="web-table '+classes+'" aria-label="'+escape(label)+'"><thead><tr>'+
             columns.map(column=>'<th scope="col">'+escape(column)+'</th>').join('')+'</tr></thead><tbody>'+
-            rows.map(row=>'<tr>'+row.map((cell,i)=>'<td data-column="'+escape(columns[i])+'">'+escape(cell)+'</td>').join('')+'</tr>').join('')+
+            rows.map(row=>'<tr>'+row.map((cell,i)=>'<td data-column="'+escape(columns[i])+'">'+renderCell(cell)+'</td>').join('')+'</tr>').join('')+
             '</tbody></table>';
     }
     function cards(items) {
@@ -361,34 +361,103 @@
             note('Unidade canônica: property_search (property_filter separado como diagnóstico)')+'</header>'+
             portfolio(d1)+demandProfile(ga4,demand,brief)+suppressedDemand(demand,d1.metrics,brief)+'</section>';
     }
-    function efficiency({performance,d1},brief=false) {
-        const cols=['Código','Aberturas','Leads com vínculo atual','Eficiência','Sinalização'];
-        const cells=row=>[row.code,num(row.views),num(row.leads),percent(row.rate),
-            [row.level,row.small?'Amostra pequena':null,row.review?'R2 · revisar':null].filter(Boolean).join(' · ')||'N/D'];
-        return panel('Eficiência dos imóveis',
-            table(cols,performance?.top.slice(0,brief?4:10).map(cells),'Imóveis ativos')+
-            note('Mediana dos imóveis com pelo menos 20 aberturas '+percent(performance?.median)+
-                ' · Leads do site sem imóvel vinculado '+num(d1.metrics?.noProperty))+
-            (brief?'':'<h3>Imóveis encerrados ou inativos</h3>'+table(cols,performance?.closed.map(cells),'Imóveis encerrados')+
-            '<h3>Códigos sem correspondência no estoque</h3>'+table(cols,performance?.unmatched.map(cells),'Códigos sem correspondência')));
+    const commercialPill = (label,tone='neutral') => ({label,tone});
+    function commercialTable(columns,rows,label,classes='') {
+        const renderCell=cell=>Array.isArray(cell)?cell.map(pill=>
+            '<span class="web-commercial-pill web-commercial-pill-'+pill.tone+'">'+escape(pill.label)+'</span>').join(' '):escape(cell);
+        if(!rows?.length) return table(columns,rows,label);
+        return '<div class="web-commercial-scroll" tabindex="0" role="region" aria-label="'+escape(label)+'">'+
+            table(columns,rows,label,'web-commercial-table '+classes,renderCell)+'</div>';
     }
-    function operations({d1},brief=false,printing=false) {
+    function commercialCards(items,classes='') {
+        return '<dl class="web-commercial-metrics '+classes+'">'+items.map(([label,value,caption,alert])=>
+            '<div'+(alert?' class="web-commercial-metric-alert"':'')+'><dt>'+escape(label)+'</dt>'+
+            '<dd class="web-executive-value">'+escape(value)+'</dd>'+(caption?'<dd class="crm-note">'+escape(caption)+'</dd>':'')+'</div>').join('')+'</dl>';
+    }
+    function efficiency({performance},brief) {
+        const labels={Alta:'Alta (> mediana)',Média:'Média (= mediana)',Baixa:'Baixa (< mediana)'};
+        const columns=['Código YTI','Imóvel (Título Público)','Status','Views (GA4)','Cliques WhatsApp','Leads D1 (Vínculo Atual)',
+            'Razão Leads/Views','Classificação / Alerta'];
+        const rows=performance?.top.slice(0,brief?4:10).map(row=>{
+            const flags=[];
+            if(row.small) flags.push(commercialPill('Amostra pequena (<20 views)','warning'));
+            if(row.level) flags.push(commercialPill(labels[row.level],row.level==='Alta'?'high':'neutral'));
+            if(row.review) flags.push(commercialPill('Revisar (≥10v / ≤1L)','review'));
+            return [row.code,text(row.title),[commercialPill(row.status,row.status==='Reservado'?'warning':'neutral')],
+                num(row.views),num(row.clicks),num(row.leads),percent(row.rate),flags.length?flags:'N/D'];
+        });
+        const reviews=performance?.review.slice(0,brief?1:undefined)??[];
+        const banner=reviews.length?'<div class="web-commercial-alert">'+
+            '<p><span class="web-commercial-pill web-commercial-pill-review">REVISAR ANÚNCIO (REGRA R2: ≥ 10 VIEWS E ≤ 1 LEAD)</span></p>'+
+            '<ul>'+reviews.map(row=>'<li><strong>'+escape(row.code+' — '+text(row.title))+' ('+
+                num(row.views)+' views · '+num(row.leads)+' leads D1)</strong></li>').join('')+'</ul>'+
+            '<p>Possíveis causas para análise humana: verificar foto de capa, clareza de descrição/condomínio, aderência ao público buscado ou posicionamento comercial (sem inferir preço como fato).</p></div>':'';
+        const excluded=performance?.unmatched && [...performance.unmatched,...performance.closed];
+        const excludedLabel=excluded ? num(excluded.length)+(excluded.length===1?' imóvel':' imóveis')+
+            (excluded.length?' ('+excluded.map(row=>row.code+' — '+(row.status??'Sem correspondência')).join(', ')+')':'') : 'N/D';
+        return '<div class="web-panel web-commercial-card"><div class="web-behavior-tagline"><h3>'+
+            'Eficiência por Imóvel (Top 10) e Anúncios a Revisar (RF-15 &amp; RF-16)</h3>'+
+            '<span class="web-commercial-pill">Classificação Alta/Média/Baixa (vs. mediana) restrita a imóveis com ≥ 20 views.</span></div>'+
+            note('Cruzamento por código estável YTI-####. Razão = Leads D1 vinculados atuais ÷ Views GA4 × 100.')+
+            banner+commercialTable(columns,rows,'Eficiência por Imóvel','web-commercial-efficiency')+
+            '<div class="web-commercial-footer">'+note('*A razão agregada pode superar 100% (ex.: leads vindos direto via WhatsApp/indicação sem abertura de ficha no período) e não representa probabilidade individual. Vínculo refletido é o vínculo atual no D1.')+
+            '<div><p><strong>Sem correspondência / Encerrados no período: '+escape(excludedLabel)+'.</strong></p>'+
+            note('Encerrados são imóveis com atividade ou fechamento vinculado no período e status atual encerrado ou inativo.')+'</div></div></div>';
+    }
+    function operations({d1},printing) {
         const m=d1.metrics;
-        return panel('Operação CRM e SLA',
-            (printing?'':'<span id="web-crm" tabindex="-1" class="web-section-anchor"></span>')+
-            cards([['Leads recebidos',m?.leadsAll,'Fluxo · D1'],['Ganhos',m?.closures.won,'Data de fechamento · D1'],
-                ['Perdidos',m?.closures.lost,'Data de fechamento · D1'],['Encerramentos sem desfecho',m?.closures.unknown,'Data de fechamento · D1']])+
-            '<h3>Estoque de leads por etapa</h3>'+table(['Etapa','Leads'],m?.stages.map(row=>[row.stage,num(row.count)]),'Estoque de leads')+
-            '<h3>Tempo corrido até o primeiro contato</h3>'+table(['Faixa de SLA','Leads'],m&&[
-                ['Menos de 24 h',num(m.sla.under24)],['24–48 h (inclusive)',num(m.sla.from24To48)],['Mais de 48 h',num(m.sla.over48)],
-                ['Pendentes',num(m.sla.pending)],['Desconhecidos',num(m.sla.unknown)]
-            ],'SLA de primeiro contato')+
-            '<h3>Pendentes de primeiro contato</h3>'+
-            '<p class="web-pending"><strong>Mais de 24 h · '+num(m?.pendingFirstContact?.over24)+
-            '</strong><strong>Mais de 48 h · '+num(m?.pendingFirstContact?.over48)+'</strong></p>'+
-            note('Leads abertos que entraram no período selecionado. A faixa de mais de 48 h também conta na de mais de 24 h.')+
-            (brief?'':'<h3>Últimos leads recebidos</h3>'+table(['Código','Entrada','Imóvel','Etapa'],
-                m?.latest.map(row=>[row.id,date(row.day),row.code??'Sem vínculo',text(row.stage)]),'Últimos leads')));
+        const stock=m?.operation;
+        const stageLabels={'Qualificação':'Em Atendimento','Proposta Enviada':'Proposta'};
+        const latest=m?.latest.map(row=>{
+            const stage=row.stage==='Novo Lead' && row.firstContactMissing?'Novo (Sem 1º contato)':stageLabels[row.stage]??text(row.stage);
+            const tone=row.stage==='Novo Lead' && row.firstContactMissing?'warning':row.stage==='Visita Agendada'?'high':'neutral';
+            return [row.code??row.source??'Sem vínculo',text(row.type),[commercialPill(stage,tone)],date(row.day)];
+        });
+        return '<div class="web-panel web-commercial-card">'+(printing?'':'<span id="web-crm" tabindex="-1" class="web-section-anchor"></span>')+
+            '<div class="web-behavior-tagline"><h3>Operação CRM Agregada (RF-17)</h3>'+
+            '<span class="web-commercial-pill">Sem ranking de corretor (sem responsável persistido)</span></div>'+
+            note('Contagem distinta por ID (deleted_at IS NULL). Separa fluxo do período de estoque atual.')+
+            commercialCards([
+                ['Recebidos (Fluxo)',num(m?.leadsAll),'Fluxo no período'],
+                ['Abertos (Estoque)',num(stock?.open),'Estoque atual'],
+                ['Sem 1º Contato',num(stock?.withoutFirstContact),'Estoque atual',true],
+                ['Pendentes Follow-up',num(stock?.pendingFollowup),'Estoque atual'],
+                ['Ganhos / Perdidos',num(m?.closures.won)+' / '+num(m?.closures.lost),'Data real encerramento'],
+                ['Captações (Fluxo)',num(m?.captureAll),'Proprietários no período']
+            ],'web-commercial-operation-metrics')+
+            '<div class="web-commercial-subheading"><h4>ÚLTIMOS LEADS RECEBIDOS (SOMENTE LEITURA • ZERO PII)</h4>'+
+            note('Apenas código YTI, etapa e data')+'</div>'+
+            commercialTable(['Imóvel / Origem','Tipo','Etapa Atual','Data de Criação'],latest,'Últimos leads recebidos','web-commercial-leads')+'</div>';
+    }
+    function responseSla({d1}) {
+        const m=d1.metrics;
+        const response=m?.response;
+        const formatHours=value=>Number.isFinite(value)?num(value)+'h':'N/D';
+        const buckets=[['< 24h (Rápido)',m?.sla.under24,'fast'],
+            ['24–48h inclusive (Intermediário)',m?.sla.from24To48,'medium'],['> 48h (Crítico)',m?.sla.over48,'slow']];
+        const bars='<ul class="web-sla-bars">'+buckets.map(([label,count,tone])=>{
+            const share=ratio(count,response?.attended);
+            return '<li><div><span>'+escape(label)+'</span><strong>'+num(count)+' ('+percent(share)+')</strong></div>'+
+                '<div class="crm-print-track web-sla-'+tone+'" aria-hidden="true"><span style="width:'+((share??0)*100)+'%"></span></div></li>';
+        }).join('')+'</ul>';
+        return '<div class="web-panel web-commercial-card"><h3>Tempo de Resposta e SLA (RF-18)</h3>'+
+            note('Coorte de leads criados no período. Tempo = first_contact_at - created_at em horas corridas (não usa clique WhatsApp).')+
+            commercialCards([['Média',formatHours(response?.mean)],['Mediana',formatHours(response?.median)],
+                ['Cobertura',response ? percent(ratio(response.attended,response.total))+' ('+num(response.attended)+'/'+num(response.total)+')':'N/D']],
+                'web-commercial-response-metrics')+
+            '<h4>Distribuição dos Leads Atendidos:</h4>'+bars+
+            '<div class="web-commercial-subheading web-sla-pending"><h4>Pendentes Sem 1º Contato (Idade até agora):</h4></div>'+
+            commercialCards([['Pendentes > 24h',num(m?.pendingFirstContact.over24),'',true],
+                ['Pendentes > 48h / Desc.',num(m?.pendingFirstContact.over48)+' / '+num(m?m.sla.pending+m.sla.unknown:null)]],
+                'web-commercial-pending-metrics')+
+            '<p class="web-behavior-note">Regra RF-18: Limites 24h e 48h exatos entram na faixa intermediária 24–48h. Registros sem first_contact_at válido ou negativos ficam marcados como Desconhecidos.</p></div>';
+    }
+    function commercial(model,mode='screen') {
+        const brief=mode==='summary';
+        return '<section class="web-commercial" aria-label="Portfólio e operação comercial"><header class="web-commercial-heading">'+
+            '<p class="web-executive-eyebrow">5. PORTFÓLIO &amp; OPERAÇÃO COMERCIAL</p>'+
+            '<h2>Eficiência dos Imóveis e Operação CRM Agregada</h2></header>'+efficiency(model,brief)+
+            (brief?'':'<div class="web-commercial-grid">'+operations(model,mode!=='screen')+responseSla(model)+'</div>')+'</section>';
     }
     function metadata({version,environment,dates,ga4,d1,zone},state) {
         const display=environment??'Ambiente não identificado';
@@ -404,7 +473,7 @@
     function render(model) {
         environmentInfo.innerHTML=metadata(model);
         target.innerHTML=summary(model)+indicators(model)+journey(model)+engagement(model)+
-            demand(model)+efficiency(model)+operations(model);
+            demand(model)+commercial(model);
         describe(model.state);
         pdf.disabled=model.status==='indisponível';
     }
@@ -479,7 +548,7 @@
             (brief?'Resumo':'Relatório completo')+'</h1>'+metadata(report,report.state)+'</header>'+
             summary(report,true)+indicators(report)+journey(report,brief?'summary':'full')+
             (brief?'':engagement(report))+
-            demand(report,brief)+efficiency(report,brief)+(brief?'':operations(report,false,true))+
+            demand(report,brief)+commercial(report,brief?'summary':'full')+
             '<section class="web-print-glossary"><h2>Glossário dos indicadores</h2><dl class="crm-glossary">'+
             element('crm-glossary').innerHTML+'</dl></section>'+
             '<div class="crm-print-actions no-print"><button type="button" class="crm-action" id="crm-print-confirm" title="Imprimir ou salvar relatório em PDF">Imprimir / Salvar PDF</button>'+

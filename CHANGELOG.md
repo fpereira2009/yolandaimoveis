@@ -7,6 +7,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ### Ajustes de layout 4.14.0 · 2026-12-06
 
+- Portfólio e Operação Comercial reúne Top 10, alertas R2, estoque e fluxo de leads, últimos registros sem PII e indicadores de SLA em horas corridas.
+
 - Inteligência de Mercado e Oferta separa fotografia do estoque, cinco dimensões de busca e demanda reprimida. Mantém o alerta independente do D1 e explicita R2, amostra e fórmula do score.
 
 - Retenção e Engajamento Editorial reúne recorrência, coortes maturadas, volumes por artigo com ID sanitizado, CTAs por origem e depoimentos identificados como sintéticos quando aplicável.

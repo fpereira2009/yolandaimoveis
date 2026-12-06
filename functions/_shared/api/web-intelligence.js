@@ -15,6 +15,8 @@ const allowedChannels = new Set(['Direct','Organic Search','Organic Social','Ref
   'Mobile Push Notifications','Paid Other']);
 const types = new Set(['Todos','Casa','Apartamento','Kitnet','Terreno','Comercial','Chácara/Sítio']);
 const propertyStatuses = ['Disponível','Reservado','Vendido','Alugado','Inativo'];
+const leadTypes=new Set(['Interessado','Captação']);
+const leadSources=new Set(['Site','Painel','CRC']);
 const phases = new Set(['Novo Lead','Qualificação','Visita Agendada','Proposta Enviada','Documentação/Crédito','Fechado']);
 const events = ['property_search','property_filter','property_view','whatsapp_click','lead_error','property_share',
   'owner_lead','blog_card_click','blog_view','blog_cta_click','blog_share','faq_toggle','cta_click','how_it_works_step',
@@ -102,17 +104,20 @@ export function webDemand(rows, inventory) {
   }).sort((a,b)=>(b.score??-1)-(a.score??-1)||b.noResults-a.noResults||b.searches-a.searches);
 }
 
-export function webEfficiency(views, contacts, inventory) {
+export function webEfficiency(views, contacts, inventory, {clicks=null,closedCodes=[]}={}) {
   if (views===null) return null;
   const catalog=inventory && new Map(inventory.map(row=>[row.code,row]));
   const linked=contacts && new Map(contacts.map(row=>[row.code,row.count]));
   const viewByCode=new Map(views.map(row=>[row.code,row.count]));
-  const codes=new Set([...viewByCode.keys(),...(catalog?.keys()??[])]);
+  const clickByCode=clicks && new Map(clicks.map(row=>[row.code,row.count]));
+  const codes=new Set([...viewByCode.keys(),...(clickByCode?.keys()??[]),...(catalog?.keys()??[])]);
+  const closedInPeriod=new Set(closedCodes);
   const rows=[...codes].map(property=>{
     const counted=viewByCode.get(property)??0;
     const listing=catalog?.get(property);
     const leads=linked ? linked.get(property)??0 : null;
-    return {code:property,views:counted,leads,rate:fraction(leads,counted),small:counted<20,
+    return {code:property,title:listing?.publicTitle??null,views:counted,
+      clicks:clickByCode ? clickByCode.get(property)??0 : null,leads,rate:fraction(leads,counted),small:counted<20,
       review:counted>=10 && leads!==null && leads<=1,
       status:listing?.status ?? null, unmatched:catalog ? !listing : null};
   });
@@ -122,17 +127,18 @@ export function webEfficiency(views, contacts, inventory) {
   const median=eligible.length ? (eligible[half]+eligible[Math.floor((eligible.length-1)/2)])/2 : null;
   const classify=row=>({...row,level:median===null || row.rate===null || row.small ? null :
     row.rate>median ? 'Alta' : row.rate<median ? 'Baixa' : 'Média'});
-  const tracked=rows.filter(row=>row.unmatched===false && ['Disponível','Reservado'].includes(row.status));
-  return {median, top:tracked.sort((a,b)=>(b.rate??-1)-(a.rate??-1)||b.views-a.views||a.code.localeCompare(b.code))
-    .slice(0,10).map(classify),
-    closed:rows.filter(row=>row.unmatched===false && !['Disponível','Reservado'].includes(row.status)),
-    unmatched:rows.filter(row=>row.unmatched!==false)};
+  const tracked=rows.filter(row=>row.unmatched===false && ['Disponível','Reservado'].includes(row.status))
+    .sort((a,b)=>(b.rate??-1)-(a.rate??-1)||b.views-a.views||a.code.localeCompare(b.code));
+  return {median,top:tracked.slice(0,10).map(classify),review:tracked.filter(row=>row.review),
+    closed:rows.filter(row=>row.unmatched===false && !['Disponível','Reservado'].includes(row.status)
+      && (row.views>0 || row.clicks>0 || row.leads>0 || closedInPeriod.has(row.code))),
+    unmatched:catalog ? rows.filter(row=>row.unmatched) : null};
 }
 
 export function webSla(milliseconds, createdAt, contactedAt) {
   if (createdAt == null || !Number.isFinite(Date.parse(createdAt))) return 'unknown';
   if (contactedAt===null) return 'pending';
-  if (!Number.isFinite(milliseconds)||milliseconds<0) return 'unknown';
+  if (!Number.isFinite(Date.parse(contactedAt))||!Number.isFinite(milliseconds)||milliseconds<0) return 'unknown';
   const hours=milliseconds/3600_000;
   return hours<24 ? 'under24' : hours<=48 ? 'from24To48' : 'over48';
 }
@@ -140,10 +146,10 @@ export function webSla(milliseconds, createdAt, contactedAt) {
 async function loadCrm(db, dates) {
   const {start,end,previousStart,previousEnd}=dates;
   const created=SQLDay('l.created_at');
-  const closed=SQLDay('closed_at');
+  const closed=SQLDay('l.closed_at');
   const firstContactMs="ROUND((julianday(l.first_contact_at)-julianday(l.created_at))*86400000)";
   const inventoryPromise=Promise.resolve().then(async ()=>{
-    const {results}=await db.prepare("SELECT code,purpose,type,neighborhood,city,bedrooms,status FROM properties WHERE deleted_at IS NULL").all();
+    const {results}=await db.prepare("SELECT code,purpose,type,neighborhood,city,bedrooms,status, CASE WHEN status IN ('Disponível','Reservado') THEN title END AS publicTitle FROM properties WHERE deleted_at IS NULL").all();
     return {results,fetchedAt:new Date().toISOString()};
   });
   const leadPromise=Promise.resolve().then(()=>db.batch([
@@ -151,8 +157,11 @@ async function loadCrm(db, dates) {
       firstContactMs+" AS contactMs FROM leads l LEFT JOIN properties p ON p.id=l.property_id AND p.deleted_at IS NULL "+
       "WHERE l.deleted_at IS NULL AND "+created+" BETWEEN ? AND ? ORDER BY l.created_at DESC,l.id DESC").bind(previousStart,end),
     db.prepare("SELECT stage,count(*) AS count FROM leads WHERE deleted_at IS NULL GROUP BY stage"),
-    db.prepare("SELECT close_result,count(*) AS count FROM leads WHERE deleted_at IS NULL AND "+
-      closed+" BETWEEN ? AND ? GROUP BY close_result").bind(start,end)
+    db.prepare("SELECT l.close_result,p.code,count(*) AS count FROM leads l LEFT JOIN properties p ON p.id=l.property_id "+
+      "WHERE l.deleted_at IS NULL AND "+closed+" BETWEEN ? AND ? GROUP BY l.close_result,p.code").bind(start,end),
+    db.prepare("SELECT COUNT(*) AS open, COUNT(*) FILTER (WHERE first_contact_at IS NULL) AS withoutFirstContact, "+
+      "COUNT(*) FILTER (WHERE followup_at<=?) AS pendingFollowup FROM leads "+
+      "WHERE deleted_at IS NULL AND stage<>'Fechado' AND close_result IS NULL").bind(dayOf(new Date()))
   ]));
   const [stock,leads]=await Promise.allSettled([inventoryPromise,leadPromise]);
   const inventory=stock.status==='fulfilled' ? stock.value.results : null;
@@ -160,7 +169,7 @@ async function loadCrm(db, dates) {
   const fetchedAt=new Date(now).toISOString();
   const stockFetchedAt=stock.status==='fulfilled' ? stock.value.fetchedAt : null;
   if (leads.status!=='fulfilled') return {inventory,metrics:null,fetchedAt,stockFetchedAt};
-  const [flow,stages,closures]=leads.value.map(result=>result.results);
+  const [flow,stages,closures,[operation]]=leads.value.map(result=>result.results);
   const current=flow.filter(row=>dayOf(new Date(row.created_at))>=start);
   const previous=flow.filter(row=>dayOf(new Date(row.created_at))<=previousEnd);
   const site=current.filter(row=>row.source==='Site');
@@ -171,27 +180,37 @@ async function loadCrm(db, dates) {
   for(const row of current) if(code(row.code)) byProperty.set(row.code,(byProperty.get(row.code)??0)+1);
   const sla={under24:0,from24To48:0,over48:0,pending:0,unknown:0};
   const pendingFirstContact={over24:0,over48:0};
+  const responseHours=[];
   for(const row of current) {
     const bucket=webSla(row.contactMs,row.created_at,row.first_contact_at);
     sla[bucket]++;
+    if(bucket!=='pending' && bucket!=='unknown') responseHours.push(row.contactMs/3600_000);
     if (bucket==='pending' && row.stage!=='Fechado') {
       const age=now-Date.parse(row.created_at);
       if (age>24*3600_000) pendingFirstContact.over24++;
       if (age>48*3600_000) pendingFirstContact.over48++;
     }
   }
+  const attended=responseHours.length;
+  const middle=Math.floor(attended/2);
+  responseHours.sort((a,b)=>a-b);
+  const response={attended,total:current.length,
+    mean:attended ? sum(responseHours,value=>value)/attended : null,
+    median:attended ? (responseHours[middle]+responseHours[Math.floor((attended-1)/2)])/2 : null};
   return {inventory,fetchedAt,stockFetchedAt,metrics:{
     current:totals(current),previous:totals(previous),leadsAll:current.length,captureAll:current.filter(row=>row.category==='Captação').length,
     origins:tally(current,['Site','Painel','CRC']),unattributed:site.length,
     noProperty:site.filter(row=>!code(row.code)&&row.category!=='Captação').length,
-    contacts:[...byProperty].map(([code,count])=>({code,count})),sla,pendingFirstContact,
+    contacts:[...byProperty].map(([code,count])=>({code,count})),sla,pendingFirstContact,response,operation,
     stages:stages.filter(row=>phases.has(row.stage)),closures:{
       won:sum(closures.filter(row=>row.close_result==='Ganho'),row=>row.count),
       lost:sum(closures.filter(row=>row.close_result==='Perdido'),row=>row.count),
       unknown:sum(closures.filter(row=>!['Ganho','Perdido'].includes(row.close_result)),row=>row.count)
     },
+    closedCodes:[...new Set(closures.map(row=>code(row.code)).filter(Boolean))],
     latest:current.slice(0,5).map(row=>({id:leadCode(row.id),day:dayOf(new Date(row.created_at)),code:code(row.code),
-      stage:safeValue(phases,row.stage)}))
+      stage:safeValue(phases,row.stage),type:safeValue(leadTypes,row.category),source:safeValue(leadSources,row.source),
+      firstContactMissing:row.first_contact_at===null}))
   }};
 }
 
@@ -313,6 +332,15 @@ async function readReports(credentials, dates, inventory, db) {
     }
     return [...totals].map(([code,counts])=>({code,count:counts.property_view??counts.view_item??0}));
   };
+  const propertyClicks=async ()=>{
+    const {rows}=await report(['customEvent:property_code'],['eventCount'],eventFilter(['whatsapp_click']),start,end);
+    const counts=new Map();
+    for(const row of rows) {
+      const property=code(dim(row,0));
+      if(property) counts.set(property,(counts.get(property)??0)+metric(row));
+    }
+    return rows.length && !counts.size ? null : [...counts].map(([code,count])=>({code,count}));
+  };
   const cohorts=async ()=>{
     const weeks=weeklyCohorts(start,end);
     const mature=weeks.filter(week=>shift(week.end,7)<=end);
@@ -382,7 +410,7 @@ async function readReports(credentials, dates, inventory, db) {
     channelSources:report(['sessionDefaultChannelGroup','sessionSource','sessionMedium'],['sessions'],null,start,end)
       .then(result=>primarySourcesByChannel(result.rows)),
     sources:traffic(['sessionSource','sessionMedium'],[allowedSources,allowedMedia]),
-    searches:search(),views:canonicalPropertyViews(),cohorts:cohorts(),
+    searches:search(),views:canonicalPropertyViews(),propertyClicks:propertyClicks(),cohorts:cohorts(),
     articles:articles(),ctaOrigins:ctaOrigins()
   });
   const results=await Promise.allSettled(entries.map(([,promise])=>promise));
@@ -411,6 +439,7 @@ function synthetic(dates) {
       {id:9002,blog_view:6,blog_card_click:4,blog_cta_click:1,blog_share:1}],
     ctaOrigins:knownCtaOrigins.map((origin,index)=>({origin,count:[4,2,2,1,1][index]})),
     testimonialDirections:{prev:3,next:5},
+    propertyClicks:[{code:'YTI-9001',count:9},{code:'YTI-9002',count:5},{code:'YTI-9003',count:2}],
     views:[{code:'YTI-9001',count:30},{code:'YTI-9002',count:20},{code:'YTI-9003',count:10}],
     searches:[
       {purpose:'Comprar',type:'Casa',location:'penedo',bedrooms:'3',count:7,known:true,zero:true},
@@ -431,7 +460,7 @@ async function cachedAnalytics(env, host, environment, dates, refresh, inventory
   const id=credentials.GA4_PROPERTY_ID.replace(/^properties\//,'').trim();
   if (!/^\d{1,20}$/.test(id)||!credentials.GA4_CLIENT_EMAIL||!credentials.GA4_PRIVATE_KEY) return unavailable;
   credentials.GA4_PROPERTY_ID=id;
-  const period=JSON.stringify({environment,host,query:'overview',version:webAnalyticsVersion,contract:4,dates,filters:{}});
+  const period=JSON.stringify({environment,host,query:'overview',version:webAnalyticsVersion,contract:5,dates,filters:{}});
   const key=id+'/'+period;
   if(pending.has(key)) return pending.get(key);
   const task=(async ()=>{
@@ -484,7 +513,9 @@ export async function crmWebIntelligence(env, request) {
   const d1FetchedAt=d1Status==='indisponível'?null:fetchedAt;
   const ga4=await cachedAnalytics(env,url.hostname,environment,dates,url.searchParams.get('refresh')==='1',inventory);
   const demand=webDemand(ga4.data?.searches??null,inventory);
-  const performance=webEfficiency(ga4.data?.views??null,metrics?.contacts??null,inventory);
+  const performance=webEfficiency(ga4.data?.views??null,metrics?.contacts??null,inventory,{
+    clicks:ga4.data?.propertyClicks??null,closedCodes:metrics?.closedCodes??[]
+  });
   const {data,...gaStatus}=ga4;
   const hasD1=d1Status!=='indisponível';
   const empty=data?.audience?.sessions===0 && data?.audience?.users===0 && data?.events &&
