@@ -137,6 +137,12 @@ test('GA4 oficial simulado, concorrência, cache expirado, cooldown e estado des
       assert.equal(body.dimensionFilter.filter.inListFilter.values.join(','),'property_search');
       rows=[row(['Venda','Casa','Penedo','3','0','true'],[3]),row(['Venda','Casa','Penedo','3','(not set)','(not set)'],[1])];
     }
+    if(!noTraffic&&names[0]==='sessionDefaultChannelGroup') {
+      rows=names.length===1?[row(['Organic Search'],[25,19]),row(['Referral'],[12,9]),row(['Direct'],[9,8])]:[
+        row(['Organic Search','bing','organic'],[8]),row(['Organic Search','google','organic'],[17]),
+        row(['Referral','fixture@example.invalid','referral'],[12]),row(['Direct','(direct)','(none)'],[9])
+      ];
+    }
     if(!noTraffic&&names[0]==='sessionSource') rows=[row(['fixture@example.invalid','organic'],[3,2])];
     return Response.json({rows,metadata:{timeZone:'America/Los_Angeles'}});
   });
@@ -149,6 +155,9 @@ test('GA4 oficial simulado, concorrência, cache expirado, cooldown e estado des
   assert.equal(first.demand[0].known,3);
   assert.equal(first.ga4.sources[0].name,'Outros / organic');
   assert.equal(first.ga4.sources[0].unclassified,true);
+  assert.deepEqual(first.ga4.channels.map(row=>[row.name,row.primarySource,row.leads,row.rate]),[
+    ['Organic Search','google / organic',null,null],['Referral',null,null,null],['Direct','(direct) / (none)',null,null]
+  ]);
   assert.equal(first.ga4.testimonials,null);
   assert.doesNotMatch(db.prepare('SELECT payload FROM analytics_cache').get().payload,/fixture@example\.invalid/);
   await get(vars,forced);

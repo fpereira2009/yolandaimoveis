@@ -35,14 +35,14 @@
     const kpiPercent = new Intl.NumberFormat('pt-BR',{
         style:'percent',minimumFractionDigits:1,maximumFractionDigits:1,signDisplay:'always'
     });
-    function kpiVariation(value,previous) {
+    function kpiVariation(value,previous,formatBase=num) {
         const delta=difference(value,previous);
         const trend=delta<0?'negative':delta>0?'positive':'';
         const arrow=trend?'<span aria-hidden="true">'+(delta<0?'▼':'▲')+'</span> ':'';
         const label=delta===null?'N/D':delta===0?'0,0%':kpiPercent.format(delta);
-        const base=Number.isFinite(previous)?' ('+num(previous)+')':'';
+        const base=Number.isFinite(previous)?' ('+formatBase(previous)+')':'';
         return '<span class="web-executive-delta'+(trend?' web-executive-delta-'+trend:'')+
-            '" title="Variação em relação ao período anterior. A contagem anterior aparece entre parênteses.">'+
+            '" title="Variação em relação ao período anterior. O valor anterior aparece entre parênteses.">'+
             arrow+label+base+'</span>';
     }
     const captions={
@@ -60,9 +60,9 @@
     }
     const panel = (heading,html,classes='') =>
         '<section class="crm-panel web-panel '+classes+'"><h2>'+heading+'</h2>'+html+'</section>';
-    function table(columns,rows,label) {
+    function table(columns,rows,label,classes='') {
         if(!rows?.length) return note(rows?'Sem registros no período.':'Indicadores indisponíveis.');
-        return '<table class="web-table" aria-label="'+escape(label)+'"><thead><tr>'+
+        return '<table class="web-table '+classes+'" aria-label="'+escape(label)+'"><thead><tr>'+
             columns.map(column=>'<th scope="col">'+escape(column)+'</th>').join('')+'</tr></thead><tbody>'+
             rows.map(row=>'<tr>'+row.map((cell,i)=>'<td data-column="'+escape(columns[i])+'">'+escape(cell)+'</td>').join('')+'</tr>').join('')+
             '</tbody></table>';
@@ -74,10 +74,10 @@
     }
     function chart(items) {
         const max=Math.max(1,...items.map(([,value])=>value??0));
-        return '<ol class="crm-print-chart web-journey">'+items.map(([label,value,base])=>
-            '<li><div><span>'+escape(label)+'</span><strong>'+num(value)+'</strong></div>'+
+        return '<ol class="crm-print-chart web-journey">'+items.map(([label,value,detail,display=num(value)])=>
+            '<li><div><span>'+escape(label)+'</span><strong>'+escape(display)+'</strong></div>'+
             '<div class="crm-print-track" aria-hidden="true"><span style="width:'+((value??0)*100/max)+'%"></span></div>'+
-            (base!==undefined?note('Intensidade em relação à etapa anterior '+percent(ratio(value,base))):'')+'</li>').join('')+'</ol>';
+            (detail?note(detail):'')+'</li>').join('')+'</ol>';
     }
 
     function summary(model,printing=false) {
@@ -145,50 +145,77 @@
                     '<span class="web-executive-source">'+source+'</span></dd></div>';
             }).join('')+'</dl></section>';
     }
-    function journey({ga4,d1}) {
-        const sessions=ga4.audience?.sessions??null;
-        const searches=ga4.events?.property_search??null;
-        const views=ga4.events?.property_view??null;
-        const clicks=ga4.events?.whatsapp_click??null;
-        const leads=d1.metrics?.current.leads??null;
-        const capture=d1.metrics?.current.capture??null;
+    function journey({ga4,d1},printing=false) {
+        const sessions=ga4.audience?.sessions;
+        const searches=ga4.events?.property_search;
+        const views=ga4.events?.property_view;
+        const clicks=ga4.events?.whatsapp_click;
+        const leads=d1.metrics?.current.leads;
+        const capture=d1.metrics?.current.capture;
         const errors=ga4.events?.lead_error;
-        return panel('Jornada e conversão',
-            '<div class="web-journey-grid"><div>'+note(num(ga4.audience?.users)+' usuários no período · GA4')+
-            chart([['Sessões',sessions],['Buscas',searches,sessions],['Visualizações de imóveis',views,searches],
-                ['Cliques no WhatsApp',clicks,views],['Leads do site',leads,clicks]])+
-            '<p><strong>Razão agregada (Leads D1 ÷ Sessões GA4) · '+percent(ratio(leads,sessions))+
-            '</strong></p>'+note('A razão compara volumes do período. A conversão por sessão elegível fica N/D sem vínculo entre lead e sessão.')+
-            '</div><aside>'+cards([['Captações do site',capture,'D1 · ramo independente'],['Formulários de proprietários',ga4.events?.owner_lead,'GA4'],
-                ['Compartilhamentos de imóveis',ga4.events?.property_share,'GA4']])+
-            '<p'+(errors>0?' class="crm-error-box"':'')+'><strong>Erros de formulário · GA4</strong> '+num(errors)+'</p></aside></div>');
+        const shares=ga4.events?.property_share;
+        const aggregate=ratio(leads,sessions);
+        const prior=ratio(d1.metrics?.previous.leads,ga4.previousAudience?.sessions);
+        const viewsPerSession=ratio(views,sessions);
+        const journeyRows=[
+            ['1. Sessões (GA4)',sessions,'Base de visitas'],
+            ['2. Buscas (property_search)',searches,'Razão: '+percent(ratio(searches,sessions))+' vs. sessões'],
+            ['3. Visualização de Imóvel (property_view)',views,'Intensidade: '+num(viewsPerSession)+' aberturas/sessão'],
+            ['4. Clique WhatsApp (whatsapp_click)',clicks,'Razão: '+percent(ratio(clicks,views))+' vs. visualizações'],
+            ['5. Leads Confirmados (D1)',leads,'Razão agregada: '+percent(aggregate)+' vs. sessões']
+        ];
+        const failureBadge=errors>0?'Erros detectados':errors===0?'Normal (0)':'Indisponível';
+        const notes='<div class="web-behavior-note"><strong>Nota metodológica obrigatória (RF-04 / RF-05):</strong><ul>'+
+            '<li>Os volumes são independentes. O gráfico não é um Sankey nem indica “% de abandono”.</li>'+
+            '<li>Um envio bem-sucedido pode registrar um clique (whatsapp_click) e um lead no D1. Cada evento conta na sua própria métrica.</li>'+
+            '</ul></div>';
+        const left='<div class="web-panel web-behavior-card"><h3>Jornada de Volumes e Razões de Intensidade (RF-04)</h3>'+
+            note('Volumes GA4 representam interações/eventos (não pessoas únicas). Acesso direto à ficha e contato sem busca são caminhos válidos.')+
+            '<p><span class="web-executive-source">Razões não sequenciais</span></p>'+
+            '<dl class="web-behavior-context"><div><dt><span>CONTEXTO DE ALCANCE (GA4)</span>Usuários Únicos no Período</dt>'+
+            '<dd class="web-executive-value">'+num(ga4.audience?.users)+'</dd></div>'+
+            '<div><dt><span>RAMO INDEPENDENTE (PROPRIETÁRIOS)</span>Captações (owner_lead / D1)</dt>'+
+            '<dd class="web-executive-value">'+num(capture)+'</dd></div></dl>'+chart(journeyRows)+notes+'</div>';
+        const right='<div class="web-behavior-side">'+
+            '<div class="web-panel web-behavior-card"><p class="web-behavior-label">RF-05 • EFICIÊNCIA AGREGADA</p>'+
+            '<h3>Razão Agregada Leads / Sessões</h3><p class="web-behavior-value"><strong class="web-executive-value">'+
+            percent(aggregate)+'</strong>'+kpiVariation(aggregate,prior,percent)+'</p>'+
+            note(num(leads)+' leads D1 ÷ '+num(sessions)+' sessões GA4 × 100')+
+            '<p class="web-behavior-note"><strong>Rótulo obrigatório:</strong> Razão agregada (não representa taxa individual de sessão elegível atribuída). '+
+            'Taxa por sessão elegível <strong>N/D</strong>.</p></div>'+
+            '<div class="web-panel web-behavior-card"><div class="web-behavior-tagline"><h3 class="web-behavior-label">FALHAS DE REGISTRO (LEAD_ERROR)</h3>'+
+            '<span class="web-executive-source'+(errors>0?' web-behavior-error':'')+'">'+failureBadge+'</span></div>'+
+            '<p class="web-behavior-value"><strong class="web-executive-value">'+num(errors)+'</strong>'+kpiVariation(errors,ga4.previous?.lead_error)+'</p>'+
+            note('Monitora erros técnicos na gravação de formulários públicos antes do redirecionamento.')+'</div>'+
+            '<div class="web-panel web-behavior-card"><div class="web-behavior-tagline"><p class="web-behavior-label">INDICADOR LATERAL AO FUNIL</p>'+
+            '<span class="web-executive-source">GA4</span></div><h3>Compartilhamentos (property_share)</h3>'+
+            '<p class="web-behavior-value"><strong class="web-executive-value">'+num(shares)+'</strong>'+kpiVariation(shares,ga4.previous?.property_share)+'</p>'+
+            note('Propagação orgânica de fichas entre familiares/cônjuges fora da sequência linear de conversão.')+'</div></div>';
+        return '<section class="web-behavior" aria-label="Comportamento e origem"><header class="web-behavior-heading">'+
+            '<p class="web-executive-eyebrow">2. COMPORTAMENTO &amp; ORIGEM</p><h2>Jornada do Cliente, Conversão e Aquisição</h2></header>'+
+            '<div class="web-behavior-grid">'+left+right+'</div>'+(printing==='summary'?'':acquisition(ga4,d1,printing))+'</section>';
     }
-    function trafficEntries(rows) {
-        if(!rows) return null;
-        const key=order==='rate'?'rate':'leads';
-        return [...rows].sort((a,b)=>(b[key]??-1)-(a[key]??-1)||(b.leads??-1)-(a.leads??-1)||b.sessions-a.sessions||a.name.localeCompare(b.name,'pt-BR'))
-            .map(row=>[row.name+(row.unclassified?' · sem classificação':''),num(row.sessions),num(row.users),num(row.leads),percent(row.rate)]);
-    }
-    function trafficCoverage(rows) {
-        if(!rows) return note('Cobertura de classificação indisponível.');
-        const total=rows.reduce((sum,row)=>sum+row.sessions,0);
-        const unknown=rows.reduce((sum,row)=>sum+(row.unclassified?row.sessions:0),0);
-        return note('Sessões classificadas '+num(total-unknown)+' de '+num(total)+' · Sem classificação '+num(unknown));
-    }
-    function acquisition({ga4,d1},printing=false) {
-        const cols=['Canal','Sessões','Usuários','Leads atribuídos','Razão'];
-        const metrics=d1.metrics;
-        return panel('Aquisição',
-            (printing?'':'<div class="crm-report-toolbar web-sort"><label for="web-sort">Ordenar por</label>'+
-            '<select title="Ordenar aquisição por leads ou razão" class="crm-action" id="web-sort"><option value="leads"'+
-            (order==='leads'?' selected':'')+'>Leads atribuídos</option><option value="rate"'+(order==='rate'?' selected':'')+
-            '>Razão de leads por sessão</option></select></div>')+
-            '<h3>Canais de sessão</h3>'+table(cols,trafficEntries(ga4.channels),'Canais de sessão')+trafficCoverage(ga4.channels)+
-            '<h3>Origem e mídia da sessão</h3>'+table(['Origem / mídia',...cols.slice(1)],trafficEntries(ga4.sources),'Origem e mídia da sessão')+trafficCoverage(ga4.sources)+
-            note('Usuários podem aparecer em canais diferentes. Os totais únicos do período vêm do GA4.')+
-            '<h3>Origem persistida no D1</h3>'+
-            table(['Origem do CRM','Leads no período'],metrics&&Object.entries(metrics.origins).map(([key,count])=>[key,num(count)]),'Origem CRM')+
-            note('Sem canal GA4 atribuído · '+num(metrics?.unattributed)+' de '+num(metrics?.current.leads)+' leads do site. A razão por sessão elegível fica N/D.'));
+    function acquisition(ga4,d1,printing) {
+        const channels=ga4.channels;
+        const rows=channels ? [...channels].sort((a,b)=>{
+            const key=order==='rate'?'rate':order==='sessions'?'sessions':'leads';
+            return (b[key]??-1)-(a[key]??-1)||b.sessions-a.sessions||a.name.localeCompare(b.name,'pt-BR');
+        }) : [];
+        const orderControl=printing?'':'<div class="crm-report-toolbar web-sort"><label for="web-sort">Ordenar tabela:</label>'+
+            '<select title="Ordenar tabela de aquisição por canal" class="crm-action" id="web-sort">'+
+            [['leads','Leads Atribuídos'],['rate','Taxa (%)'],['sessions','Sessões']].map(([value,label])=>
+                '<option value="'+value+'"'+(order===value?' selected':'')+'>'+label+'</option>').join('')+'</select></div>';
+        const columns=['Canal de Sessão (GA4)','Source / Medium Principal','Sessões','Usuários*','Leads D1 Atrib.','Taxa Atrib.','Ganhos (D1)','Taxa Ganho'];
+        const tableRows=rows.map(row=>[row.name+(row.unclassified?' · sem classificação':''),row.primarySource??'N/D',
+            num(row.sessions),num(row.users),num(row.leads),percent(row.rate),num(row.wins),percent(row.winRate)]);
+        tableRows.push(['Não atribuído (D1)','origem não persistida no D1','—','—',num(d1.metrics?.unattributed),'N/D','N/D','N/D']);
+        const coverage=channels ? note('Sessões sem classificação: '+num(rows.reduce((sum,row)=>sum+(row.unclassified?row.sessions:0),0))) : '';
+        return '<div class="web-panel web-behavior-card web-acquisition"><h3>Origem e Qualidade de Aquisição por Canal (RF-06)</h3>'+
+            note('Dimensão de canal de sessão (sessionDefaultChannelGroup). Atenção: usuários por canal podem se repetir entre canais e não são somados como únicos.')+
+            orderControl+(rows.length?chart(rows.map(row=>[row.name,row.sessions,null,num(row.sessions)+' sess. / '+num(row.users)+' usr.'])):
+                note(channels?'Sem sessões no período.':'Canais GA4 indisponíveis.'))+coverage+
+            table(columns,tableRows,'Origem e Qualidade de Aquisição por Canal','web-acquisition-table')+
+            note('*Usuários por canal não são aditivos. Taxas e ganhos por canal ficam N/D sem atribuição persistida no D1.')+'</div>';
     }
     function engagement({ga4,dates}) {
         const people=ga4.audience;
@@ -276,7 +303,7 @@
     }
     function render(model) {
         environmentInfo.innerHTML=metadata(model);
-        target.innerHTML=summary(model)+indicators(model)+journey(model)+acquisition(model)+engagement(model)+
+        target.innerHTML=summary(model)+indicators(model)+journey(model)+engagement(model)+
             demand(model)+efficiency(model)+operations(model);
         describe(model.state);
         pdf.disabled=model.status==='indisponível';
@@ -350,8 +377,8 @@
         print.innerHTML='<article class="crm-print-paper'+(brief?' web-print-brief':'')+'">'+
             '<header><span class="crm-print-brand">Yolanda Imóveis</span><h1 id="crm-print-title">Inteligência Web · '+
             (brief?'Resumo':'Relatório completo')+'</h1>'+metadata(report,report.state)+'</header>'+
-            summary(report,true)+indicators(report)+journey(report)+
-            (brief?'<div class="web-print-page"></div>':acquisition(report,true)+engagement(report))+
+            summary(report,true)+indicators(report)+journey(report,brief?'summary':'full')+
+            (brief?'<div class="web-print-page"></div>':engagement(report))+
             demand(report,brief)+efficiency(report,brief)+(brief?'':operations(report,false,true))+
             '<section class="web-print-glossary"><h2>Glossário dos indicadores</h2><dl class="crm-glossary">'+
             element('crm-glossary').innerHTML+'</dl></section>'+

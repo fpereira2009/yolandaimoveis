@@ -296,11 +296,28 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.equal(executive.cols,width>=1024?5:width>=768?3:2);
     assert.equal(executive.boxes,width>=1024?2:1);
     assert.equal(executive.contact,'Cliques WhatsApp');
+    const behavior=await evaluate("(() => { const section=document.querySelector('.web-behavior'); return { title:section.querySelector('h2').textContent, steps:[...section.querySelectorAll('.web-behavior-grid .web-journey li')].map(li=>li.textContent), headers:[...section.querySelectorAll('th')].map(th=>th.textContent), channels:[...section.querySelectorAll('tbody tr')].map(tr=>[...tr.cells].map(td=>td.textContent)), order:[...section.querySelectorAll('select option')].map(option=>option.textContent), columns:getComputedStyle(section.querySelector('.web-behavior-grid')).gridTemplateColumns.split(' ').length, cellWrap:getComputedStyle(section.querySelector('td')).overflowWrap }; })()");
+    assert.equal(behavior.title,'Jornada do Cliente, Conversão e Aquisição');
+    assert.equal(behavior.columns,width>=1024?2:1);
+    assert.equal(behavior.cellWrap,'normal');
+    assert.equal(behavior.steps.length,5);
+    assert.match(behavior.steps[2],/property_view.*aberturas\/sessão/);
+    assert.match(behavior.steps[4],/Leads Confirmados.*Razão agregada: .* vs\. sessões/);
+    assert.deepEqual(behavior.order,['Leads Atribuídos','Taxa (%)','Sessões']);
+    assert.deepEqual(behavior.headers,['Canal de Sessão (GA4)','Source / Medium Principal','Sessões','Usuários*','Leads D1 Atrib.','Taxa Atrib.','Ganhos (D1)','Taxa Ganho']);
+    assert.deepEqual(behavior.channels[0].slice(0,2),['Organic Search','google / organic']);
+    assert.deepEqual(behavior.channels[0].slice(4),['N/D','N/D','N/D','N/D']);
+    assert.deepEqual(behavior.channels.at(-1).slice(0,2),['Não atribuído (D1)','origem não persistida no D1']);
+    if(process.env.YTI_CHECK_EXP_WEB!=='1') {
+      assert.match(behavior.steps[1],/23,3% vs\. sessões/);
+      assert.match(behavior.steps[2],/0,5 aberturas\/sessão/);
+      assert.match(behavior.steps[3],/35% vs\. visualizações/);
+    }
     assert.deepEqual(executive.looks,['rgb(200, 109, 81)','rgb(44, 74, 62)','rgb(255, 255, 255)','rgb(229, 223, 211)']);
     assert.match(await evaluate("document.getElementById('crm-environment').textContent"),/GTM\/Analytics não verificada/);
     assert.match(await evaluate("document.querySelector('.crm-week-summary').textContent"),/VERMELHO.*erros registrados/s);
     assert.ok(await evaluate("document.querySelectorAll('.crm-week-summary li').length <= 3"));
-    assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Leads D1 ÷ Sessões GA4.*N\/D.*Snapshot do estoque.*Mais de 24 h.*Mais de 48 h/s);
+    assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Razão Agregada Leads \/ Sessões.*Taxa por sessão elegível N\/D.*Snapshot do estoque.*Mais de 24 h.*Mais de 48 h/s);
     assert.ok(await evaluate("document.querySelector('.web-read-link').getBoundingClientRect().height >= 44 && !!document.getElementById('web-crm')"));
     assert.doesNotMatch(await evaluate("document.getElementById('crm-report-data').textContent"),/5500000000|Cliente Sintético|Fila de retorno/);
   }
@@ -328,6 +345,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.match(await evaluate("document.getElementById('crm-print').textContent"),/Glossário dos indicadores/);
     assert.ok(await evaluate("document.getElementById('crm-print').scrollWidth <= innerWidth"));
     assert.equal(await evaluate("document.querySelectorAll('#crm-print .web-executive-kpi').length"),10);
+    assert.equal(await evaluate("!!document.querySelector('#crm-print .web-acquisition-table')"),mode==='full');
     if (process.env.YTI_CHECK_EXP_WEB!=='1') {
       await command('Emulation.setEmulatedMedia',{media:'print'});
       assert.deepEqual(await evaluate("(() => { const delta=document.querySelector('#crm-print .web-executive-delta-negative'); const css=getComputedStyle(delta); return [delta.textContent,css.color,css.printColorAdjust]; })()"),

@@ -234,6 +234,24 @@ function acquisition(rows, dimensions) {
   return [...groups.values()].sort((a,b)=>b.sessions-a.sessions||a.name.localeCompare(b.name,'pt-BR'));
 }
 
+function primarySourcesByChannel(rows) {
+  const primary=new Map();
+  for (const row of rows) {
+    const channel=safeValue(allowedChannels,dim(row,0));
+    const sessions=metric(row);
+    if (!channel || sessions===0) continue;
+    const source=safeValue(allowedSources,dim(row,1));
+    const medium=safeValue(allowedMedia,dim(row,2));
+    const name=source && medium && source!=='(not set)' && medium!=='(not set)' ? source+' / '+medium : null;
+    const current=primary.get(channel);
+    if (!current || sessions>current.sessions ||
+        (sessions===current.sessions && (name??'').localeCompare(current.name??'','pt-BR')<0)) {
+      primary.set(channel,{name,sessions});
+    }
+  }
+  return primary;
+}
+
 function weeklyCohorts(start,end) {
   const first=shift(start,(7-new Date(start).getUTCDay())%7);
   const weeks=[];
@@ -331,11 +349,17 @@ async function readReports(credentials, dates, inventory) {
     audience:people(start,end),previousAudience:people(previousStart,previousEnd),
     events:both(start,end),previous:both(previousStart,previousEnd),
     channels:traffic(['sessionDefaultChannelGroup'],[allowedChannels]),
+    channelSources:report(['sessionDefaultChannelGroup','sessionSource','sessionMedium'],['sessions'],null,start,end)
+      .then(result=>primarySourcesByChannel(result.rows)),
     sources:traffic(['sessionSource','sessionMedium'],[allowedSources,allowedMedia]),
     searches:search(),views:canonicalPropertyViews(),cohorts:cohorts()
   });
   const results=await Promise.allSettled(entries.map(([,promise])=>promise));
-  const data=Object.fromEntries(results.map((result,index)=>[entries[index][0],result.status==='fulfilled'?result.value:null]));
+  const {channelSources,...data}=Object.fromEntries(results.map((result,index)=>
+    [entries[index][0],result.status==='fulfilled'?result.value:null]));
+  if (data.channels) {
+    data.channels=data.channels.map(row=>({...row,primarySource:channelSources?.get(row.name)?.name??null}));
+  }
   const timeZone=[...reports].map(metadata=>metadata?.timeZone).find(value=>typeof value==='string' && /^[A-Za-z0-9_+/-]{1,64}$/.test(value));
   if(data.audience===null&&data.events===null&&results.every(result=>result.status==='rejected')) return {data:null,timeZone};
   return {data,timeZone,partial:results.some(result=>result.status==='rejected')};
@@ -350,7 +374,7 @@ function synthetic(dates) {
   return {status:'válido',mock:true,fetchedAt:new Date().toISOString(),timeZone:zone,data:{
     audience, previousAudience:{users:78,sessions:98,newUsers:48},
     events:sample, previous:{...sample,property_search:21,property_view:48,whatsapp_click:17,lead_error:0},
-    channels:[{name:'Organic Search',sessions:66,users:50,leads:null,rate:null},{name:'Direct',sessions:38,users:33,leads:null,rate:null}],
+    channels:[{name:'Organic Search',sessions:66,users:50,leads:null,rate:null,primarySource:'google / organic'},{name:'Direct',sessions:38,users:33,leads:null,rate:null,primarySource:'(direct) / (none)'}],
     sources:[{name:'google / organic',sessions:66,users:50,leads:null,rate:null},{name:'(direct) / (none)',sessions:38,users:33,leads:null,rate:null}],
     views:[{code:'YTI-9001',count:30},{code:'YTI-9002',count:20},{code:'YTI-9003',count:10}],
     searches:[
@@ -372,7 +396,7 @@ async function cachedAnalytics(env, host, environment, dates, refresh, inventory
   const id=credentials.GA4_PROPERTY_ID.replace(/^properties\//,'').trim();
   if (!/^\d{1,20}$/.test(id)||!credentials.GA4_CLIENT_EMAIL||!credentials.GA4_PRIVATE_KEY) return unavailable;
   credentials.GA4_PROPERTY_ID=id;
-  const period=JSON.stringify({environment,host,query:'overview',version:webAnalyticsVersion,contract:2,dates,filters:{}});
+  const period=JSON.stringify({environment,host,query:'overview',version:webAnalyticsVersion,contract:3,dates,filters:{}});
   const key=id+'/'+period;
   if(pending.has(key)) return pending.get(key);
   const task=(async ()=>{
