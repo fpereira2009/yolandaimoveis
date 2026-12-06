@@ -488,9 +488,10 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     await evaluate("document.querySelector('[data-crm-module=imoveis]').click()");
     await until(()=>evaluate("!!document.querySelector('.crm-property-save-card')"));
     const scenarios = [{id:9104, count:5, visible:4},{id:9103, count:3, visible:3},
-      {id:9102, count:2, visible:2},{id:9101, count:1, visible:1}];
+      {id:9102, count:2, visible:2},{id:9101, count:1, visible:1},{id:9105, count:1, visible:1, logoUnavailable:true}];
     const properties = scenarios.map(({id,count})=>({
-      code:'YTI-'+id, title:'Casa sintética de demonstração', purpose:id===9102?'Alugar':'Comprar',
+      code:'YTI-'+id, title:id===9104?'Casa sintética de demonstração com varanda, jardim e vista para a serra e para a cidade em localização residencial':'Casa sintética de demonstração',
+      purpose:id===9102?'Alugar':'Comprar',
       type:'Casa', neighborhood:'Centro', city:'Resende - RJ', price:350000,
       area_m2:160, bedrooms:3, bathrooms:2, parking:1, status:'Disponível',
       description:'**Descrição sintética longa.** '.repeat(70), photo_url:socialPhotos[0].url,
@@ -501,6 +502,33 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       renderProps();
       window.cardFrames=[];
       window.cardDrawingText=[];
+      window.cardLogo=null;
+      window.cardPreview=null;
+      window.cardLogoUnavailable=false;
+      const loadImage=loadCanvasImageSafe;
+      loadCanvasImageSafe=src=>cardLogoUnavailable && src==='/img/logo.png' ? Promise.resolve(null) : loadImage(src);
+      window.inspectCardPixels=ctx=>{
+        const pixel=(x,y)=>[...ctx.getImageData(Math.floor(x),Math.floor(y),1,1).data].slice(0,3);
+        const isGreen=(color)=>color.every((value,index)=>Math.abs(value-[41,67,53][index])<=8);
+        const bands=ctx.getImageData(24,0,1,1920).data;
+        const greenAt=y=>isGreen([...bands.slice(y*4,y*4+3)]);
+        const header=[...Array(160).keys()].find(y=>!greenAt(y));
+        const footer=[...Array(160).keys()].find(offset=>!greenAt(1919-offset));
+        const logo=ctx.getImageData(50,32,76,76).data;
+        let terracotta=0, ivory=0;
+        for(let i=0;i<logo.length;i+=4) {
+          const r=logo[i],g=logo[i+1],b=logo[i+2];
+          if(r>120 && r-g>35 && g-b>12) terracotta++;
+          if(r>190 && g>180 && b>160) ivory++;
+        }
+        const palette=[[40,120],[40,154],[40,1782],[40,1900],[402,1718],[72,1080]].map(([x,y])=>pixel(x,y));
+        return {header,footer,terracotta,ivory,palette};
+      };
+      const encode=HTMLCanvasElement.prototype.toDataURL;
+      HTMLCanvasElement.prototype.toDataURL=function(...args) {
+        if(this.width===1080 && this.height===1920) cardPreview=inspectCardPixels(this.getContext('2d'));
+        return encode.apply(this,args);
+      };
       const draw=drawSocialCoverImage;
       drawSocialCoverImage=(ctx,image,...frame)=>{
         cardFrames.push({path:new URL(image.src).pathname,cors:image.crossOrigin,
@@ -509,7 +537,11 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       };
       const drawImage=CanvasRenderingContext2D.prototype.drawImage;
       CanvasRenderingContext2D.prototype.drawImage=function(image,...box) {
-        if (this.canvas.width===1080 && image.crossOrigin==='anonymous') cardFrames.at(-1).box=box;
+        if (this.canvas.width===1080 && image.src && image.crossOrigin==='anonymous') {
+          const path=new URL(image.src).pathname;
+          if (path==='/img/logo.png') cardLogo={path,box,cors:image.crossOrigin,source:[image.naturalWidth,image.naturalHeight]};
+          else cardFrames.at(-1).box=box;
+        }
         return drawImage.call(this,image,...box);
       };
       const drawText=CanvasRenderingContext2D.prototype.fillText;
@@ -519,10 +551,10 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       };
     }).toString()+')('+JSON.stringify(properties)+')');
 
-    for(const {id,count,visible} of scenarios) {
+    for(const {id,count,visible,logoUnavailable=false} of scenarios) {
       const code='YTI-'+id;
       const path=join(profile,'card-'+code+'.jpg');
-      await evaluate("cardFrames.length=0;cardDrawingText.length=0;[...document.querySelectorAll('.crm-property-save-card')].find(button=>button.getAttribute('onclick').includes("+JSON.stringify(code)+")).click()");
+      await evaluate("cardFrames.length=0;cardDrawingText.length=0;cardLogo=null;cardPreview=null;cardLogoUnavailable="+logoUnavailable+";[...document.querySelectorAll('.crm-property-save-card')].find(button=>button.getAttribute('onclick').includes("+JSON.stringify(code)+")).click()");
       const file=await until(()=>{
         if(!existsSync(path)) return false;
         const bytes=readFileSync(path);
@@ -541,22 +573,22 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         const pixel=(x,y)=>[...ctx.getImageData(Math.floor(x),Math.floor(y),1,1).data].slice(0,3);
         const centers=cardFrames.map(({frame:[x,y,w,h]})=>pixel(x+w/2,y+h/2));
         const corners=cardFrames.map(({frame:[x,y]})=>pixel(x+3,y+3));
-        const palette=[[40,75],[40,90],[540,1820],[40,1900],[402,1692],[72,1080]].map(([x,y])=>pixel(x,y));
-        return {size:[image.naturalWidth,image.naturalHeight],frames:cardFrames,text:cardDrawingText,centers,corners,palette};
+        return {size:[image.naturalWidth,image.naturalHeight],frames:cardFrames,text:cardDrawingText,centers,corners,
+          logo:cardLogo, preview:cardPreview, exportPixels:inspectCardPixels(ctx)};
       }).toString()+')('+JSON.stringify(src)+')');
 
       assert.deepEqual(card.size,[1080,1920]);
       assert.deepEqual(card.frames.map(frame=>frame.path),socialPhotos.slice(0,visible).map(photo=>photo.url));
       assert.ok(card.frames.every(frame=>frame.cors==='anonymous'));
       const [[heroX,heroY,heroW,heroH],...thumbnails]=card.frames.map(image=>image.frame);
-      assert.deepEqual([heroX,heroY,heroW],[50,108,980]);
-      assert.equal(heroH,visible===1?780:446);
+      assert.deepEqual([heroX,heroY,heroW],[50,164,980]);
+      assert.equal(heroH,visible===1?734:400);
       assert.equal(thumbnails.length,visible-1);
       if(thumbnails.length) {
         const first=thumbnails[0], last=thumbnails.at(-1);
         assert.equal((first[0]+last[0]+last[2])/2,540);
         for(const [index,[x,y,w,h,radius]] of thumbnails.entries()) {
-          assert.deepEqual([y,w,h,radius],[572,316,316,24]);
+          assert.deepEqual([y,w,h,radius],[582,316,316,24]);
           assert.equal(x,first[0]+index*(w+16));
         }
       }
@@ -569,24 +601,40 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       assert.ok(card.centers.every((pixel,index)=>near(pixel,socialPhotos[index].rgb)),JSON.stringify(card.centers));
       assert.ok(card.corners.every(pixel=>near(pixel,[245,242,235])),JSON.stringify(card.corners));
       const palette=[[41,67,53],[245,242,235],[245,242,235],[41,67,53],[180,98,69],[255,255,255]];
-      assert.ok(card.palette.every((pixel,index)=>near(pixel,palette[index])),JSON.stringify(card.palette));
+      assert.deepEqual([card.preview.header,card.preview.footer],[140,124]);
+      assert.ok(Math.abs(card.exportPixels.header-140)<=2 && Math.abs(card.exportPixels.footer-124)<=2);
+      for(const rendering of [card.preview,card.exportPixels]) {
+        assert.ok(rendering.palette.every((pixel,index)=>near(pixel,palette[index])),JSON.stringify(rendering.palette));
+        assert.ok(rendering.terracotta>20 && rendering.ivory>80, JSON.stringify(rendering));
+      }
+      if (logoUnavailable) assert.equal(card.logo,null);
+      else {
+        assert.deepEqual(card.logo.box,[50,32,76,76]);
+        assert.equal(card.logo.path,'/img/logo.png');
+        assert.equal(card.logo.cors,'anonymous');
+        assert.ok(card.logo.source.every(dimension=>dimension>=76));
+      }
       const find=value=>card.text.find(entry=>entry.value===value);
-      assert.ok(find('YI').y<82);
-      assert.ok(find('Yolanda Transações Imobiliárias').y<82);
-      assert.ok(find('Iêda Holanda • CRECI-RJ 112406 • Resende e Região').y<82);
-      assert.ok(find(id===9102?'ALUGUEL':'VENDA').y<190);
-      assert.ok(find(code).y<190);
+      const brand=find('Yolanda Transações Imobiliárias'), broker=find('Iêda Holanda • CRECI-RJ 112406 • Resende e Região');
+      assert.deepEqual([brand.x,brand.y,broker.x,broker.y],[150,54,150,88]);
+      assert.match(brand.font,/800 34px/);
+      assert.match(broker.font,/600 22px/);
+      assert.ok(find(id===9102?'ALUGUEL':'VENDA').y<230);
+      assert.ok(find(code).y<230);
       assert.match(find('Casa • Centro, Resende - RJ').font,/italic .*Georgia/);
       assert.ok(card.text.some(entry=>entry.value.startsWith('R$') && entry.color==='#294335'));
       assert.equal(find('Mais detalhes ↗').x,540);
-      assert.ok(find('Área Total').y<find('Mais detalhes ↗').y && find('Mais detalhes ↗').y<find('WhatsApp: (24) 99904-0775 • yolandaimoveis.com.br').y);
-      assert.ok(find('CRECI-RJ 112406').y<1920);
+      const contact=find('WhatsApp: (24) 99904-0775 • yolandaimoveis.com.br'), creci=find('CRECI-RJ 112406');
+      assert.deepEqual([contact.x,contact.y,creci.x,creci.y],[540,1840,540,1876]);
+      assert.match(contact.font,/(?:bold|700) 24px/);
+      assert.match(creci.font,/600 20px/);
+      assert.ok(find('Área Total').y<find('Mais detalhes ↗').y && find('Mais detalhes ↗').y<contact.y);
       const description=card.text.filter(entry=>entry.font.includes('27px')&&entry.font.includes('Inter'));
       assert.equal(description.length,6);
       assert.match(description.at(-1).value,/…$/);
       assert.ok(description.at(-1).y<find('Área Total').y-92);
       assert.deepEqual(await evaluate('window.crmConsoleErrors'),[]);
-      cardTest.diagnostic('Álbum de '+count+' foto(s): '+visible+' quadro(s), JPEG 1080×1920 baixado pelo Chromium');
+      cardTest.diagnostic('Álbum de '+count+' foto(s) · '+(logoUnavailable?'fallback vetorial':'logo oficial')+' · '+visible+' quadro(s) · Canvas e JPEG 1080×1920 validados');
     }
     await command('Page.setDownloadBehavior',{behavior:'default'});
   });

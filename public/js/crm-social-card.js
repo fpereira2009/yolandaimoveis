@@ -30,6 +30,37 @@
             ctx.closePath();
         }
 
+        function drawSocialLogo(ctx, image, x, y, size, colors) {
+            if (image) {
+                const scale = size / Math.max(image.naturalWidth, image.naturalHeight);
+                const w = image.naturalWidth * scale;
+                const h = image.naturalHeight * scale;
+                ctx.drawImage(image, x + (size - w) / 2, y + (size - h) / 2, w, h);
+                return;
+            }
+
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(size / 100, size / 100);
+            ctx.fillStyle = colors('moss');
+            ctx.beginPath();
+            ctx.arc(50, 50, 44, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = colors('social-card-terracotta');
+            ctx.fill(new Path2D('M29 39 L50 24 L70 38 L66 39 L50 27.5 L32.5 40 Z'));
+            for (const left of [46, 50.7]) {
+                ctx.fillRect(left, 36, 3.4, 3.4);
+                ctx.fillRect(left, 40.5, 3.4, 3.4);
+            }
+            ctx.fillStyle = colors('sand-warm');
+            ctx.fill(new Path2D(
+                'M20 41 C34 39 39 48 45 58 L42 62 C34 51 30 42 20 42 Z '+
+                'M25 72 C35 75 41 66 49 56 C57 45 65 39 77 40 C78 40 78 41 76 41 C64 42 59 47 52 56 C43 68 38 77 25 73 Z '+
+                'M65.5 47 L65.5 70 Q65.5 73 69 73 L69 74 L58 74 L58 73 Q61.5 73 61.5 70 L61.5 52 L60.8 51 Z'
+            ));
+            ctx.restore();
+        }
+
         function drawSocialCoverImage(ctx, img, x, y, w, h, radius) {
             const imgRatio = img.naturalWidth / img.naturalHeight;
             const boxRatio = w / h;
@@ -91,6 +122,7 @@
                 canvas.width = W;
                 canvas.height = H;
                 const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingQuality = 'high';
                 const FONT_SCALE = 1.15;
                 const fs = px => Math.round(px * FONT_SCALE);
 
@@ -99,10 +131,12 @@
                 const color = name => token('color-' + name);
                 const headingFont = token('font-heading');
                 const bodyFont = token('font-body');
-                const [photos] = await Promise.all([
+                const [photos, logo] = await Promise.all([
                     loadSocialPhotos(p),
-                    document.fonts.load('800 44px ' + headingFont).catch(() => []),
-                    document.fonts.load('600 24px ' + bodyFont).catch(() => []),
+                    loadCanvasImageSafe('/img/logo.png'),
+                    document.fonts.load('800 34px ' + headingFont).catch(() => []),
+                    document.fonts.load('700 24px ' + headingFont).catch(() => []),
+                    document.fonts.load('600 22px ' + bodyFont).catch(() => []),
                     document.fonts.load('400 27px ' + bodyFont).catch(() => [])
                 ]);
                 const [photoImg, ...thumbnails] = photos;
@@ -111,7 +145,13 @@
                 const place = [p.neighborhood, location].filter(Boolean).join(', ');
                 const eyebrow = [p.type || 'Imóvel', place].filter(Boolean).join(' • ');
                 const brand = color('social-card-green');
-                const headerH = 82;
+                const headerH = 140, footerH = 124;
+                const footerY = H - footerH;
+                const stickerW = 360, stickerH = 68;
+                const stickerY = footerY - 28 - stickerH;
+                const cardBottom = stickerY - 30;
+                const cardH = 748;
+                const cardY = cardBottom - cardH;
 
                 ctx.fillStyle = color('sand');
                 ctx.fillRect(0, 0, W, H);
@@ -119,27 +159,22 @@
                 ctx.fillStyle = brand;
                 ctx.fillRect(0, 0, W, headerH);
 
-                ctx.strokeStyle = color('sand-border');
-                ctx.lineWidth = 1.5;
-                drawSocialRoundedRect(ctx, 50, 13, 62, 56, 14);
-                ctx.stroke();
-                ctx.fillStyle = color('white');
-                ctx.textAlign = 'center';
-                ctx.font = 'italic 700 32px Georgia, serif';
-                ctx.fillText('YI', 81, 53);
-                ctx.textAlign = 'left';
+                const logoSize = 76;
+                drawSocialLogo(ctx, logo, 50, (headerH - logoSize) / 2, logoSize, color);
 
-                const textStartX = 132;
+                const textStartX = 150;
+                ctx.textBaseline = 'middle';
                 ctx.fillStyle = color('white');
-                ctx.font = `800 28px ${headingFont}`;
-                ctx.fillText('Yolanda Transações Imobiliárias', textStartX, 35);
+                ctx.font = `800 34px ${headingFont}`;
+                ctx.fillText('Yolanda Transações Imobiliárias', textStartX, headerH / 2 - 16);
 
                 ctx.fillStyle = color('sand-border');
-                ctx.font = `600 20px ${bodyFont}`;
-                ctx.fillText('Iêda Holanda • CRECI-RJ 112406 • Resende e Região', textStartX, 62);
+                ctx.font = `600 22px ${bodyFont}`;
+                ctx.fillText('Iêda Holanda • CRECI-RJ 112406 • Resende e Região', textStartX, headerH / 2 + 18);
+                ctx.textBaseline = 'alphabetic';
 
-                const imgX = 50, imgY = 108, imgW = W - 2 * imgX;
-                const mediaHeight = 780;
+                const imgX = 50, imgY = headerH + 24, imgW = W - 2 * imgX;
+                const mediaHeight = cardY - imgY - 24;
                 const tileGap = 16, rowGap = 18;
                 const tileSide = (imgW - 2 * tileGap) / 3;
                 const imgH = mediaHeight - (thumbnails.length ? tileSide + rowGap : 0);
@@ -200,7 +235,7 @@
                     });
                 }
 
-                const cardX = imgX, cardY = imgY + mediaHeight + 24, cardW = imgW;
+                const cardX = imgX, cardW = imgW;
                 const contentWidth = cardW - 80;
                 const titleFont = '800 ' + fs(38) + 'px ' + headingFont;
                 const titleLineH = fs(46);
@@ -216,9 +251,6 @@
                 const descriptionY = priceY + 52;
                 ctx.font = descriptionFont;
                 const descriptionLines = wrapSocialText(ctx, description.content.textContent, contentWidth, 6);
-                const stickerY = 1680;
-                const cardBottom = stickerY - 32;
-                const cardH = cardBottom - cardY;
                 const boxH = 118;
                 const specsY = cardBottom - 36 - boxH;
                 ctx.fillStyle = color('white');
@@ -275,7 +307,6 @@
                 });
                 ctx.textAlign = 'left';
 
-                const stickerW = 360, stickerH = 72;
                 ctx.save();
                 ctx.shadowColor = color('moss-ambient');
                 ctx.shadowBlur = 20;
@@ -289,17 +320,14 @@
                 ctx.textBaseline = 'middle';
                 ctx.font = '800 36px ' + headingFont;
                 ctx.fillText('Mais detalhes ↗', W / 2, stickerY + stickerH / 2);
-                ctx.textBaseline = 'alphabetic';
-
-                const footerY = H - 72;
                 ctx.fillStyle = brand;
-                ctx.fillRect(0, footerY, W, H - footerY);
+                ctx.fillRect(0, footerY, W, footerH);
                 ctx.fillStyle = color('white');
-                ctx.font = '700 23px ' + headingFont;
-                ctx.fillText('WhatsApp: (24) 99904-0775 • yolandaimoveis.com.br', W / 2, footerY + 30);
+                ctx.font = '700 24px ' + headingFont;
+                ctx.fillText('WhatsApp: (24) 99904-0775 • yolandaimoveis.com.br', W / 2, footerY + footerH / 2 - 18);
                 ctx.fillStyle = color('sand-border');
-                ctx.font = '600 18px ' + bodyFont;
-                ctx.fillText('CRECI-RJ 112406', W / 2, footerY + 56);
+                ctx.font = '600 20px ' + bodyFont;
+                ctx.fillText('CRECI-RJ 112406', W / 2, footerY + footerH / 2 + 18);
 
                 const fileName = `card-${String(p.code || 'imovel').replace(/[^a-zA-Z0-9_-]/g, '')}.jpg`;
                 const link = document.createElement('a');

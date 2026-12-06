@@ -7,6 +7,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ### Ajustes de layout 4.14.0 · 2026-12-06
 
+- O card de Instagram volta a usar o logo oficial e amplia as faixas de cabeçalho e rodapé para melhorar a leitura.
 - O card 1080 × 1920 para Instagram exibe a capa e até três fotos quadradas da galeria, com recorte proporcional e uma capa ampliada quando o imóvel tem apenas uma foto.
 - A Inteligência Web omite identificadores internos de requisitos na tela, no glossário e nas exportações A4.
 - O glossário de RF-19 e RF-20 apresenta quatro definições em acordeão acessível e mantém o conteúdo integral nas impressões A4 Resumo e Completo.
