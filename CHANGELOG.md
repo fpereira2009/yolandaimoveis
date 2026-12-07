@@ -5,6 +5,25 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+### Sprint 4.15.2 · Contadores operacionais do menu
+
+- O menu mostra retornos vencidos de leads ativos no Funil, clientes únicos com lead ativo no CRM, imóveis disponíveis ou reservados e artigos publicados fora do arquivo.
+- A sidebar e a navegação inferior usam os mesmos contadores. Valores zerados ou indisponíveis ficam sem badge.
+- Alinha os testes à vigência homologada dos Termos e valida a importação versionada dos tokens.
+- Mede as linhas de texto dos CTAs da Prateleira sem contar o ícone decorativo e verifica se o rótulo cabe no botão.
+- Executa os arquivos da suíte Node em série para evitar disputa entre instâncias Chromium. O teste de Imóveis mantém o timeout e isola a rede externa.
+
+### Sprint 4.15.1 · Card exportado
+
+- Alinha o texto terracota à tipografia dos detalhes da vitrine e usa os mesmos ícones para os atributos do imóvel. Exibe apenas os atributos informados, preservando zero vagas quando explícito.
+- Simplifica o rodapé do JPEG 1080 × 1920, amplia a linha de contato e usa o ícone Lucide Send no selo «Mais detalhes».
+
+### Sprint 4.15.0 · Meu Dia
+
+- Remodela o Meu Dia em sete blocos e aplica a hierarquia visual do protótipo. A fila explica os critérios de prioridade e oferece os filtros Todos, Visitas e Retornos, preservando a numeração original.
+- Separa a agenda de visitas do pulso do funil, reaproveita os fluxos de agendamento e retorno e exibe a contagem móvel de 24 horas no KPI de novos leads.
+- Consolida imóveis, blog e depoimentos em três cartões com atalhos para os módulos de gestão. A revisão foi validada em EXP com dados sintéticos, sem migrations.
+
 ### Ajustes de layout 4.14.0 · 2026-12-06
 
 - O card de Instagram volta a usar o logo oficial e amplia as faixas de cabeçalho e rodapé para melhorar a leitura.

@@ -26,7 +26,7 @@ test('páginas e SSR carregam os tokens, e os estilos CRM e editorial usam as de
   assert.match(read('public/app/index.html'),/href="\/css\/tokens\.css\?v=4\.14\.0"/);
   const pages = ['public/index.html','public/privacidade.html','public/termos.html','public/404.html',
     'functions/imoveis/[slug].js','functions/_shared/property-seo.js','functions/_shared/blog-pages.js'];
-  for (const path of pages) assert.match(read(path),/href="\/css\/tokens.css\?v=4\.13\.[35]"/,path);
+  for (const path of pages) assert.match(read(path),/href="\/css\/tokens\.css\?v=\d+\.\d+\.\d+"/,path);
   assert.doesNotMatch(read('public/app/index.html'),/cdn.tailwindcss.com|tailwind\.config\s*=/);
   for (const path of ['public/app/hub.css','public/css/editorial.css','public/css/property-features.css','public/css/consent.css']) {
     const styles=read(path);

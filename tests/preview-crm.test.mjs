@@ -111,7 +111,7 @@ function uiEl(id) {
   return uiElements.get(id);
 }
 const uiCtx = vm.createContext({
-  window: { addEventListener() {} },
+  window: { addEventListener() {}, setInterval() {} },
   document: { getElementById: uiEl },
   lucide: { createIcons() {} },
   console,

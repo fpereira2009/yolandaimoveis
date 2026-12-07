@@ -176,11 +176,17 @@ function renderList() {
   });
 }
 async function load() {
-  const [articles, groups] = await Promise.all([api('/blog-posts'),api('/blog-categories')]);
-  posts = articles.items;
-  activeLimit = articles.active_limit || 9;
+  const articlesRequest = api('/blog-posts').catch(error => {
+    updateCrmBlogMenuCount(0, true);
+    throw error;
+  });
+  const [articles, groups] = await Promise.all([articlesRequest,api('/blog-categories')]);
+  posts = Array.isArray(articles?.items) ? articles.items : [];
+  activeLimit = articles?.active_limit || 9;
   categories = groups.items;
-  view.querySelector('[data-blog-total]').textContent = activePosts().length;
+  const published = activePosts().length;
+  updateCrmBlogMenuCount(published, true);
+  view.querySelector('[data-blog-total]').textContent = published;
   renderList();
 }
 function setTab(tab) {

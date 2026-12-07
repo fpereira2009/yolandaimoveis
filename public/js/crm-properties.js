@@ -4,6 +4,7 @@
         const normTxt = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
         function renderProps() {
+            updateCrmPropertyMenuCount();
             const q = normTxt(document.getElementById('prop-search').value);
             const st = document.getElementById('prop-status-filter').value;
             const list = crmProps.filter(p => (!st || p.status === st) &&

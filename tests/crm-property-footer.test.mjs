@@ -25,7 +25,7 @@ test('Imóveis mantém status, Salvar Card e Editar na mesma fileira em 390 e 12
   `, {
     document: { getElementById(id) { return nodes[id] ??= { value:'' }; } },
     window: {}, leads: [], esc: value => value ?? '', formatBRL: () => '',
-    syncPropertyDatalist() {}
+    syncPropertyDatalist() {}, updateCrmPropertyMenuCount() {}
   });
   const markup = nodes['prop-grid'].innerHTML;
   const css = read('public/app/hub.css');
@@ -61,6 +61,7 @@ test('Imóveis mantém status, Salvar Card e Editar na mesma fileira em 390 e 12
       const dom = execFileSync(chrome, [
         '--headless', '--disable-gpu', '--disable-background-networking', '--no-first-run',
         '--no-sandbox', '--no-zygote', '--window-size='+viewport+',800',
+        '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND',
         '--user-data-dir='+profile, '--dump-dom', pathToFileURL(fixture).href
       ], { encoding:'utf8', timeout:45000, windowsHide:true, stdio:['ignore','pipe','ignore'] });
       const result = JSON.parse(dom.match(/<pre id="result">([^<]+)<\/pre>/)?.[1] ?? '{}');
@@ -75,11 +76,12 @@ test('Imóveis mantém status, Salvar Card e Editar na mesma fileira em 390 e 12
 });
 
 test('Salvar Card define o canvas 9:16, o selo e a exportação JPEG', () => {
-  assert.match(read('public/app/index.html'), /crm-social-card\.js\?v=4\.14\.0&amp;rev=2/);
+  assert.match(read('public/app/index.html'), /crm-social-card\.js\?v=4\.15\.1/);
   const generator = read('public/js/crm-social-card.js');
   assert.match(generator, /const W = 1080;\s*const H = 1920;\s*const canvas = .*?;\s*canvas\.width = W;\s*canvas\.height = H;/);
   assert.match(generator, /YolandaDescription\.toHtml\(p\.description/);
   assert.match(generator, /wrapSocialText\(ctx, description\.content\.textContent, contentWidth, 6\)/);
-  assert.match(generator, /ctx\.fillText\('Mais detalhes/);
+  assert.match(generator, /const stickerText = 'Mais detalhes';/);
+  assert.match(generator, /lucide\.createElement\(lucide\.Send\)/);
   assert.match(generator, /canvas\.toDataURL\('image\/jpeg', 0\.95\)/);
 });

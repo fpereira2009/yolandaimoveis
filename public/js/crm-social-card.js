@@ -19,6 +19,42 @@
             return photos.filter(Boolean);
         }
 
+        function socialCardFeatures(property) {
+            // O CRM entrega os atributos numéricos ou nulos. Zero só é exibido para vagas.
+            const format = new Intl.NumberFormat('pt-BR', {maximumSignificantDigits:21});
+            return ['area_m2','bedrooms','bathrooms','parking'].flatMap(key => {
+                const value = property[key];
+                const valid = key === 'area_m2' ? Number.isFinite(value) && value > 0 :
+                    Number.isSafeInteger(value) && value >= (key === 'parking' ? 0 : 1);
+                return valid ? [{key, value:format.format(value)+(key === 'area_m2' ? ' m²' : '')}] : [];
+            });
+        }
+
+        async function loadSocialFeatureIcons() {
+            try {
+                const response = await fetch('/img/property-features.svg');
+                if (!response.ok) return new Map();
+                const sprite = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
+                return new Map(Array.from(sprite.querySelectorAll('symbol'), symbol => [
+                    symbol.id, Array.from(symbol.querySelectorAll('path[d]'), path => new Path2D(path.getAttribute('d')))
+                ]));
+            } catch {
+                return new Map();
+            }
+        }
+
+        function drawSocialIcon(ctx, paths, x, y, size, strokeWidth) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(size / 24, size / 24);
+            ctx.strokeStyle = ctx.fillStyle;
+            ctx.lineWidth = strokeWidth;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            for (const path of paths) ctx.stroke(path);
+            ctx.restore();
+        }
+
         function drawSocialRoundedRect(ctx, x, y, w, h, r) {
             const radius = Math.min(r, w / 2, h / 2);
             ctx.beginPath();
@@ -131,11 +167,14 @@
                 const color = name => token('color-' + name);
                 const headingFont = token('font-heading');
                 const bodyFont = token('font-body');
-                const [photos, logo] = await Promise.all([
+                const specs = socialCardFeatures(p);
+                const [photos, logo, featureIcons] = await Promise.all([
                     loadSocialPhotos(p),
                     loadCanvasImageSafe('/img/logo.png'),
+                    specs.length ? loadSocialFeatureIcons() : new Map(),
                     document.fonts.load('800 34px ' + headingFont).catch(() => []),
-                    document.fonts.load('700 24px ' + headingFont).catch(() => []),
+                    document.fonts.load('700 32px ' + headingFont).catch(() => []),
+                    document.fonts.load('700 28px ' + bodyFont).catch(() => []),
                     document.fonts.load('600 22px ' + bodyFont).catch(() => []),
                     document.fonts.load('400 27px ' + bodyFont).catch(() => [])
                 ]);
@@ -260,8 +299,8 @@
                 ctx.lineWidth = 2;
                 ctx.stroke();
 
-                ctx.fillStyle = color('terracotta-text');
-                ctx.font = `italic 700 ${fs(24)}px Georgia, serif`;
+                ctx.fillStyle = color('terracotta');
+                ctx.font = `700 ${fs(24)}px ${bodyFont}`;
                 ctx.fillText(eyebrow, cardX + 40, cardY + 48, cardW - 80);
 
                 ctx.fillStyle = color('charcoal');
@@ -280,32 +319,26 @@
                     ctx.fillText(line, cardX + 40, descriptionY + index * descriptionLineH);
                 });
                 const boxGap = 18;
-                const boxW = (cardW - 80 - boxGap * 3) / 4;
-                const specs = [
-                    { val: `${p.area_m2 || '-'} m²`, lbl: 'Área Total' },
-                    { val: String(p.bedrooms || 0), lbl: 'Quartos' },
-                    { val: String(p.bathrooms || 0), lbl: 'Banheiros' },
-                    { val: String(p.parking || 0), lbl: 'Vagas' }
-                ];
+                const boxW = (contentWidth - boxGap * 3) / 4;
+                const rowW = specs.length * boxW + Math.max(0, specs.length - 1) * boxGap;
 
-                specs.forEach((sp, idx) => {
-                    const bx = cardX + 40 + idx * (boxW + boxGap);
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.font = `800 ${fs(30)}px ${headingFont}`;
+                specs.forEach(({key, value}, index) => {
+                    const bx = (W - rowW) / 2 + index * (boxW + boxGap);
                     ctx.fillStyle = color('sand');
                     drawSocialRoundedRect(ctx, bx, specsY, boxW, boxH, 20);
                     ctx.fill();
                     ctx.strokeStyle = color('sand-border');
                     ctx.stroke();
 
-                    ctx.textAlign = 'center';
                     ctx.fillStyle = color('moss');
-                    ctx.font = `800 ${fs(30)}px ${headingFont}`;
-                    ctx.fillText(sp.val, bx + boxW / 2, specsY + 54, boxW - 24);
-
-                    ctx.fillStyle = color('ink-muted');
-                    ctx.font = `600 ${fs(20)}px ${bodyFont}`;
-                    ctx.fillText(sp.lbl, bx + boxW / 2, specsY + 92);
+                    const icon = featureIcons.get(key);
+                    const center = bx + boxW / 2;
+                    if (icon?.length) drawSocialIcon(ctx, icon, center - 19, specsY + 16, 38, 1.5);
+                    ctx.fillText(value, center, specsY + (icon?.length ? 86 : boxH / 2), boxW - 24);
                 });
-                ctx.textAlign = 'left';
 
                 ctx.save();
                 ctx.shadowColor = color('moss-ambient');
@@ -316,18 +349,24 @@
                 ctx.fill();
                 ctx.restore();
                 ctx.fillStyle = color('white');
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
+                ctx.textAlign = 'left';
                 ctx.font = '800 36px ' + headingFont;
-                ctx.fillText('Mais detalhes ↗', W / 2, stickerY + stickerH / 2);
+                const stickerText = 'Mais detalhes';
+                const textW = ctx.measureText(stickerText).width;
+                const send = lucide.createElement(lucide.Send);
+                const sendPaths = Array.from(send.querySelectorAll('path[d]'), path => new Path2D(path.getAttribute('d')));
+                const sendSize = 28, sendGap = 12;
+                const textX = (W - textW - sendGap - sendSize) / 2;
+                const stickerCenter = stickerY + stickerH / 2;
+                ctx.fillText(stickerText, textX, stickerCenter);
+                drawSocialIcon(ctx, sendPaths, textX + textW + sendGap, stickerCenter - sendSize / 2, sendSize, 2);
+
                 ctx.fillStyle = brand;
                 ctx.fillRect(0, footerY, W, footerH);
                 ctx.fillStyle = color('white');
-                ctx.font = '700 24px ' + headingFont;
-                ctx.fillText('WhatsApp: (24) 99904-0775 • yolandaimoveis.com.br', W / 2, footerY + footerH / 2 - 18);
-                ctx.fillStyle = color('sand-border');
-                ctx.font = '600 20px ' + bodyFont;
-                ctx.fillText('CRECI-RJ 112406', W / 2, footerY + footerH / 2 + 18);
+                ctx.textAlign = 'center';
+                ctx.font = '700 32px ' + headingFont;
+                ctx.fillText('WhatsApp: (24) 99904-0775 • yolandaimoveis.com.br', W / 2, footerY + footerH / 2, W - 100);
 
                 const fileName = `card-${String(p.code || 'imovel').replace(/[^a-zA-Z0-9_-]/g, '')}.jpg`;
                 const link = document.createElement('a');

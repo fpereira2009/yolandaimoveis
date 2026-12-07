@@ -18,6 +18,14 @@
             loadAll();
         });
 
+        let crmMenuDay = todayBR();
+        window.setInterval(() => {
+            const today = todayBR();
+            if (today === crmMenuDay) return;
+            crmMenuDay = today;
+            updateCrmLeadMenuCounts(today);
+        }, 60_000);
+
         window.onload = function() {
             lucide.createIcons();
             loadAll();

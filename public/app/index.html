@@ -67,7 +67,7 @@
         #new-crc-modal > div > div { min-height: 100dvh; }
         @media (min-width: 640px) { #new-crc-modal > div > div { min-height: 0; } }
     </style>
-    <link rel="stylesheet" href="/app/hub.css?v=4.14.0&amp;rev=10">
+    <link rel="stylesheet" href="/app/hub.css?v=4.14.0&amp;rev=13">
 <link rel="stylesheet" href="/css/editorial.css?v=4.13.0">
 <style>.crm-blog-dialog {width:min(48rem,calc(100% - 2rem));max-height:calc(100% - 2rem);margin:auto;padding:1.5rem;border:1px solid var(--color-sand-border);border-radius:var(--radius-card);color:var(--color-charcoal);background:var(--color-white)}.crm-blog-dialog::backdrop{background:color-mix(in srgb, var(--color-charcoal) 55.00000000000001%, transparent)}</style>
 </head>
@@ -85,10 +85,10 @@
             </div>
             <nav class="crm-menu" aria-label="Navegação do CRM">
                 <button title="Abrir Meu dia" type="button" data-crm-module="dia" aria-current="page"><i data-lucide="calendar" aria-hidden="true" class="crm-menu-icon"></i><span>Meu dia</span></button>
-                <button title="Abrir Funil de Vendas" type="button" data-crm-module="funil"><i data-lucide="kanban" aria-hidden="true" class="crm-menu-icon"></i><span>Funil de Vendas</span><span id="sidebar-leads-badge" class="crm-menu-count" aria-hidden="true">0</span></button>
-                <button title="Abrir Clientes / CRM" type="button" data-crm-module="crc"><i data-lucide="users" aria-hidden="true" class="crm-menu-icon"></i><span>Clientes / CRM</span><span id="sidebar-crc-badge" class="crm-menu-count" aria-hidden="true">0</span></button>
-                <button title="Abrir Imóveis" type="button" data-crm-module="imoveis"><i data-lucide="building-2" aria-hidden="true" class="crm-menu-icon"></i><span>Imóveis</span></button>
-                <button title="Abrir Blog" type="button" data-crm-module="blog"><i data-lucide="book-open" aria-hidden="true" class="crm-menu-icon"></i><span>Blog</span></button>
+                <button title="Abrir Funil de Vendas" type="button" data-crm-module="funil"><i data-lucide="kanban" aria-hidden="true" class="crm-menu-icon"></i><span>Funil de Vendas</span><span class="crm-menu-count" data-crm-count="funil" aria-hidden="true" hidden></span></button>
+                <button title="Abrir Clientes / CRM" type="button" data-crm-module="crc"><i data-lucide="users" aria-hidden="true" class="crm-menu-icon"></i><span>Clientes / CRM</span><span class="crm-menu-count" data-crm-count="crc" aria-hidden="true" hidden></span></button>
+                <button title="Abrir Imóveis" type="button" data-crm-module="imoveis"><i data-lucide="building-2" aria-hidden="true" class="crm-menu-icon"></i><span>Imóveis</span><span class="crm-menu-count" data-crm-count="imoveis" aria-hidden="true" hidden></span></button>
+                <button title="Abrir Blog" type="button" data-crm-module="blog"><i data-lucide="book-open" aria-hidden="true" class="crm-menu-icon"></i><span>Blog</span><span class="crm-menu-count" data-crm-count="blog" aria-hidden="true" hidden></span></button>
                 <button title="Abrir Inteligência Web" type="button" data-crm-module="inteligencia"><i data-lucide="bar-chart-3" aria-hidden="true" class="crm-menu-icon"></i><span>Inteligência Web</span></button>
             </nav>
             <div class="hidden lg:block p-4 border-t border-white/10">
@@ -185,12 +185,15 @@
 
             <main id="view-dia" class="crm-workspace px-4 sm:px-6 lg:px-8 pt-3 pb-safe-nav max-w-7xl w-full mx-auto space-y-4">
                 <header class="meu-dia-heading">
-                    <div>
+                    <div class="meu-dia-intro">
                         <p id="crm-today-date" class="meu-dia-eyebrow">Resende e Região</p>
                         <h1 id="meu-dia-focus" tabindex="-1">Olá, Iêda.</h1>
                         <p id="meu-dia-summary" class="meu-dia-summary"></p>
                     </div>
-                    <button title="Sair da sessão do CRM" type="button" class="crm-action meu-dia-lock" onclick="logoutApp()">Sair</button>
+                    <div class="meu-dia-header-aside">
+                        <p class="meu-dia-broker">Iêda Holanda • Corretora de Imóveis • CRECI-RJ 112406</p>
+                        <button title="Sair da sessão do CRM" type="button" class="crm-action meu-dia-lock" onclick="logoutApp()">Sair</button>
+                    </div>
                 </header>
                 <p id="crm-today-status" role="status"></p>
                 <div id="crm-today-data" class="meu-dia-content"></div>
@@ -777,14 +780,14 @@
     <script src="/js/property-description.js?v=4.13.19"></script>
     <script src="/js/crm-input-masks.js?v=4.13.19"></script>
     <script src="/js/crm-core.js?v=4.13.19"></script>
-    <script src="/js/crm-navigation.js?v=4.13.19"></script>
+    <script src="/js/crm-navigation.js?v=4.15.2"></script>
     <script src="/js/crm-funnel.js?v=4.13.19"></script>
     <script src="/js/crm-lead-detail.js?v=4.13.19"></script>
     <script src="/js/crm-lead-actions.js?v=4.13.19"></script>
     <script src="/js/crm-clients.js?v=4.13.19"></script>
-    <script src="/js/crm-properties.js?v=4.13.19"></script>
-    <script src="/js/crm-social-card.js?v=4.14.0&amp;rev=2"></script>
-    <script src="/js/crm-lifecycle.js?v=4.13.19"></script>
+    <script src="/js/crm-properties.js?v=4.15.2"></script>
+    <script src="/js/crm-social-card.js?v=4.15.1"></script>
+    <script src="/js/crm-lifecycle.js?v=4.15.2"></script>
     <section id="crm-print" hidden></section>
     <dialog id="meu-dia-sheet" aria-labelledby="meu-dia-sheet-title">
         <form id="meu-dia-sheet-form">
@@ -800,7 +803,7 @@
             </footer>
         </form>
     </dialog>
-    <script src="/app/meu-dia.js?v=4.13.19"></script>
+    <script src="/app/meu-dia.js?v=4.15.2"></script>
     <script src="/app/hub.js?v=4.14.0&amp;rev=11"></script>
 <dialog id="blog-image-draft-dialog" class="crm-blog-dialog" aria-labelledby="blog-image-draft-title" aria-describedby="blog-image-draft-message">
 <h2 id="blog-image-draft-title" class="font-heading text-base font-bold text-moss">Salvar rascunho</h2>
@@ -821,6 +824,6 @@
 <ul class="mt-4 space-y-2 break-words" data-blog-library aria-label="Fotos do artigo"></ul>
 <footer class="mt-4"><button type="button" data-blog-dialog-close title="Concluir" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white">Concluir</button></footer>
 </dialog>
-<script type="module" src="/js/crm-blog.js?v=4.13.19"></script>
+<script type="module" src="/js/crm-blog.js?v=4.15.2"></script>
 </body>
 </html>

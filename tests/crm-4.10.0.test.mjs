@@ -48,6 +48,50 @@ test('Meu dia, barra rolável e PWA preservam as rotas operacionais',()=>{
   assert.doesNotMatch(read('public/app/sw.js'),/addEventListener\(['"]fetch|\bcaches\./);
 });
 
+test('Menu usa pendências em São Paulo, vínculos únicos e oculta contagens não positivas',()=>{
+  const badges=Object.fromEntries(['funil','crc','imoveis','blog'].map(key=>[key,{hidden:true,textContent:''}]));
+  const context=vm.createContext({
+    document:{querySelectorAll(selector){return [badges[selector.match(/"([^"]+)"/)[1]]];}}
+  });
+  vm.runInContext(read('public/js/crm-core.js')+read('public/js/crm-navigation.js'),context);
+  vm.runInContext(`
+    const RealDate = Date;
+    Date = class extends RealDate { static now(){ return RealDate.parse('2026-12-07T02:59:59Z'); } };
+    leads=[
+      {stage:'Novo Lead',clientId:'CRC-01',followupAt:'2026-12-05'},
+      {stage:'Qualificação',clientId:'CRC-01',followupAt:'2026-12-06'},
+      {stage:'Proposta Enviada',clientId:'CRC-02',followupAt:'2026-12-07'},
+      {stage:'Novo Lead',clientId:'CRC-03',followupAt:null},
+      {stage:'Fechado',clientId:'CRC-04',closeResult:'Ganho',followupAt:'2026-12-05'},
+      {stage:'Qualificação',clientId:'CRC-05',closeResult:'Perdido',followupAt:'2026-12-05'},
+      {stage:'Encerrado',clientId:'CRC-06',followupAt:'2026-12-05'},
+      {stage:'Qualificação',clientId:'CRC-07',closedAt:'2026-12-05',followupAt:'2026-12-05'}
+    ];
+    crcClients=['CRC-01','CRC-01','CRC-02','CRC-04','CRC-05','CRC-06','CRC-07','CRC-08'].map(id=>({id}));
+    const crmProps=['Disponível','Reservado','Vendido','Alugado','Inativo'].map(status=>({status}));
+    updateCrmLeadMenuCounts();
+    updateCrmPropertyMenuCount();
+    updateCrmBlogMenuCount(3);
+  `,context);
+  assert.deepEqual(badges.funil,{hidden:false,textContent:'1'});
+  assert.deepEqual(badges.crc,{hidden:false,textContent:'2'});
+  assert.deepEqual(badges.imoveis,{hidden:false,textContent:'2'});
+  assert.deepEqual(badges.blog,{hidden:false,textContent:'3'});
+  vm.runInContext(`
+    Date = class extends RealDate { static now(){ return RealDate.parse('2026-12-07T03:00:00Z'); } };
+    updateCrmLeadMenuCounts();
+    updateCrmBlogMenuCount(0,true);
+    updateCrmBlogMenuCount(3);
+    setCrmMenuCount('imoveis',-1);
+  `,context);
+  assert.deepEqual(badges.funil,{hidden:false,textContent:'2'});
+  assert.deepEqual(badges.blog,{hidden:true,textContent:''});
+  assert.deepEqual(badges.imoveis,{hidden:true,textContent:''});
+  vm.runInContext('leads=[]; updateCrmLeadMenuCounts();',context);
+  assert.deepEqual(badges.funil,{hidden:true,textContent:''});
+  assert.deepEqual(badges.crc,{hidden:true,textContent:''});
+});
+
 test('Instalar App preserva a oferta recebida antes de Meu dia e a consome uma vez',async()=>{
   const app=read('public/app/index.html');
   const head=app.split('</head>')[0];
@@ -113,8 +157,8 @@ test('Meu dia apresenta saudação, ações de retorno e status do funil com lay
   assert.match(today,/'Olá '\+name\+', aqui é a Iêda, gostaria de retomar o contato '/);
   assert.match(today,/'sobre o imóvel '\+row\.propertyCode\+'\.\.\.':'para\.\.\.'/);
   assert.match(today,/Status no Funil \/ CRM/);
-  assert.match(today,/meu-dia-work[^\n]+funnelStatus\(panel\.commercial\).*?Fila de prioridades/);
-  assert.match(css,/@media \(min-width:1024px\)\s*\{\s*\.meu-dia-work\s*\{\s*grid-template-columns:/);
+  assert.match(today,/side\.append\(agenda\(panel\.agenda,returns\),funnel\(panel\.commercial\)\)/);
+  assert.match(css,/#view-dia \.meu-dia-work\s*\{\s*grid-template-columns:/);
   assert.match(css,/\.crm-web-kpis > div > span\s*\{[^}]*white-space:nowrap/);
 });
 

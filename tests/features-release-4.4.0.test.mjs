@@ -75,7 +75,7 @@ check(read('public/index.html').includes('/js/crm-input-masks.js'),'máscara tam
 check(read('public/js/crm-input-masks.js').includes('interest-phone')&&read('public/js/crm-input-masks.js').includes('owner-phone'),'telefone mascarado nos formulários públicos de leads');
 for (const file of ['public/privacidade.html','public/termos.html']) {
  const page=read(file);
- check(page.includes(file.endsWith('privacidade.html') ? '1º de dezembro de 2026 (versão 4.13.0)' : '21 de novembro de 2026 (versão 4.4.0)'),'legal vigente '+file);
+ check(page.includes(file.endsWith('privacidade.html') ? '1º de dezembro de 2026 (versão 4.13.0)' : '04 de dezembro de 2026 (versão 4.13.19)'),'legal vigente '+file);
  check(page.includes('?imovel=YTI-0001'),'link público explicado '+file);
 }
 for (const file of ['public/js/crm-funnel.js','public/js/crm-clients.js','public/js/crm-lead-detail.js']) {

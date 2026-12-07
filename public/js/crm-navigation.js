@@ -35,6 +35,37 @@
             if (tab === 'dia') window.loadCrmToday();
         }
 
+        const closedMenuStages = new Set(['Fechado', 'Encerrado', 'Ganho', 'Perdido']);
+        let blogMenuLoaded = false;
+
+        function setCrmMenuCount(module, count) {
+            const visible = Number.isSafeInteger(count) && count > 0;
+            for (const badge of document.querySelectorAll('[data-crm-count="' + module + '"]')) {
+                badge.textContent = visible ? String(count) : '';
+                badge.hidden = !visible;
+            }
+        }
+
+        function updateCrmLeadMenuCounts(today = todayBR()) {
+            // As três listas do CRM já excluem registros com deleted_at preenchido.
+            const active = leads.filter(lead => !closedMenuStages.has(lead.stage) && !lead.closeResult && !lead.closedAt);
+            const overdue = active.filter(lead => lead.followupAt && lead.followupAt < today);
+            const clientsWithLeads = new Set(active.map(lead => lead.clientId).filter(Boolean));
+            const activeClients = new Set(crcClients.filter(client => clientsWithLeads.has(client.id)).map(client => client.id));
+            setCrmMenuCount('funil', overdue.length);
+            setCrmMenuCount('crc', activeClients.size);
+        }
+
+        function updateCrmPropertyMenuCount() {
+            setCrmMenuCount('imoveis', crmProps.filter(property => ['Disponível', 'Reservado'].includes(property.status)).length);
+        }
+
+        function updateCrmBlogMenuCount(count, fromBlog = false) {
+            // O Meu Dia preenche o menu até que o editor carregue a sua própria lista.
+            if (fromBlog) blogMenuLoaded = true;
+            if (fromBlog || !blogMenuLoaded) setCrmMenuCount('blog', count);
+        }
+
         // 3. KPI CALCULATIONS & CLICKABLE HANDLERS
         function getCommissionBreakdown() {
             const activeInterested = leads.filter(l => l.stage !== 'Fechado' && l.category !== 'Captação');
@@ -61,8 +92,7 @@
             document.getElementById('kpi-visits').textContent = visits.length;
             document.getElementById('kpi-proposals').textContent = proposals.length;
             document.getElementById('kpi-commission').textContent = formatBRL(comm.total);
-            document.getElementById('sidebar-leads-badge').textContent = active.length;
-            document.getElementById('sidebar-crc-badge').textContent = crcClients.length;
+            updateCrmLeadMenuCounts();
         }
 
         function clearFunnelSpecialFilter() {
