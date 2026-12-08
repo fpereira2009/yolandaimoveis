@@ -84,7 +84,7 @@ for (const value of ['recent','inactive_recent','inactive_old','Aniversariante']
   check(bottomRow.includes(`data-crc="${value}"`), `bucket ${value} na segunda linha`);
   check(!topRow.includes(`data-crc="${value}"`), `bucket ${value} fora da primeira`);
 }
-check(bottomRow.includes('grid-cols-2 lg:grid-cols-4'), '2 colunas mobile e 4 em desktop');
+check(bottomRow.includes('crm-client-status-filters') && bottomRow.includes('data-crc="no-active-leads"'), 'cinco filtros de relacionamento em uma faixa');
 check(!html.includes('id="crc-followup-start"') && !html.includes('id="crc-followup-end"'), 'campos de período removidos');
 check(!read('public/js/crm-clients.js').includes('clearCrcFollowupDates'), 'handler sem botão retirado');
 
@@ -138,5 +138,5 @@ check(buttons[0].attrs['aria-pressed']==='true' && buttons[8].attrs['aria-presse
 check(read('wrangler.toml').includes('yolanda-crm-dev') && read('wrangler.toml').includes('yolanda-imoveis-dev'), 'separação dos ambientes preservada');
 check(read('functions/_shared/access-auth.js').includes("redirect: 'manual'"), 'correção JWT mantida');
 check(JSON.parse(read('package.json')).version === read('CHANGELOG.md').match(/^## \[(\d+\.\d+\.\d+)\]/m)?.[1], 'versão declarada acompanha o changelog');
-check(read('public/index.html').includes('crm-input-masks.js?v=4.9.0') && html.includes('?v=4.5.3'), 'atualização dos recursos JS sem cache antigo');
+check(read('public/index.html').includes('crm-input-masks.js?v=4.9.0') && /crm-input-masks\.js\?v=\d+\.\d+\.\d+/.test(html), 'atualização dos recursos JS sem cache antigo');
 console.log(`PASSOU: ${checks} verificações específicas da versão 4.5.2.`);

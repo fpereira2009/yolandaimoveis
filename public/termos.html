@@ -8,25 +8,25 @@
   <link rel="apple-touch-icon" href="/img/logo.png" />
   <meta name="description" content="Termos de Serviço e Condições de Uso do portal Yolanda Transações Imobiliárias - Resende/RJ." />
   <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://yolandaimoveis.com.br/termos" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
       /* Paleta 60-30-10 — Moderno & Acolhedor */
-      --bg-sand: #F5F2EB;          /* 60% Cor Primária: Areia / Cloud Dancer */
-      --bg-card: #FCFBF8;          /* Superfície clara acolhedora */
-      --green-moss: #2C4A3E;       /* 30% Cor Secundária: Verde Musgo / Sálvia */
-      --green-sage: #3B5F50;       /* Variação suave do Verde Musgo */
-      --green-tint: #EBF0ED;       /* Fundo sutil sálvia */
-      --terracotta: #C86D51;       /* 10% Cor de Destaque / CTA: Terracota Suave */
-      --terracotta-hover: #B35B40;
-      --terracotta-soft: #FBF1ED;  /* Fundo suave terracota */
-      --terracotta-border: #ECCBC0;
-      --text-main: #24302B;        /* Grafite esverdeado para leitura confortável */
-      --text-muted: #5A6660;
-      --border-sand: #E4DEC9;
-      --shadow-soft: 0 12px 32px rgba(44, 74, 62, 0.07);
+      --bg-sand: var(--color-sand);          /* 60% Cor Primária: Areia / Cloud Dancer */
+      --bg-card: var(--color-sand-surface);          /* Superfície clara acolhedora */
+      --green-moss: var(--color-moss);       /* 30% Cor Secundária: Verde Musgo / Sálvia */
+      --green-sage: var(--color-moss-hover);       /* Variação suave do Verde Musgo */
+      --green-tint: var(--color-moss-soft);       /* Fundo sutil sálvia */
+      --terracotta: var(--color-terracotta);       /* 10% Cor de Destaque / CTA: Terracota Suave */
+      --terracotta-hover: var(--color-terracotta-hover);
+      --terracotta-soft: var(--color-terracotta-soft);  /* Fundo suave terracota */
+      --terracotta-border: var(--color-terracotta-border);
+      --text-main: var(--color-charcoal);        /* Grafite esverdeado para leitura confortável */
+      --text-muted: var(--color-ink-muted);
+      --border-sand: var(--color-sand-border);
     }
 
     * {
@@ -40,7 +40,7 @@
     }
 
     body {
-      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: var(--font-body);
       background-color: var(--bg-sand);
       color: var(--text-main);
       line-height: 1.75;
@@ -49,7 +49,7 @@
     }
 
     h1, h2, h3, .brand-title, .badge, .toc-title {
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: var(--font-heading);
     }
 
     /* Header (Verde Musgo 30% + Detalhe Terracota 10%) */
@@ -60,7 +60,7 @@
       position: sticky;
       top: 0;
       z-index: 100;
-      box-shadow: 0 4px 16px rgba(44, 74, 62, 0.14);
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--color-moss) 14%, transparent);
     }
 
     .topbar-inner {
@@ -74,13 +74,13 @@
       flex-wrap: wrap;
     }
 
-.brand {
+    .brand {
       display: flex;
       flex-direction: row;
       align-items: center;
       gap: 12px;
       text-decoration: none;
-      color: #FFFFFF;
+      color: var(--color-white);
     }
 
     .brand-logo {
@@ -105,7 +105,7 @@
 
     .brand-sub {
       font-size: 0.74rem;
-      color: #D7D1C3;
+      color: var(--color-sand-quiet);
       letter-spacing: 0.07em;
       text-transform: uppercase;
       margin-top: 2px;
@@ -119,7 +119,7 @@
     }
 
     .nav-link {
-      color: #E8E4DA;
+      color: var(--color-sand-light);
       text-decoration: none;
       font-size: 0.875rem;
       font-weight: 500;
@@ -129,26 +129,26 @@
     }
 
     .nav-link:hover {
-      background-color: rgba(245, 242, 235, 0.12);
-      color: #FFFFFF;
+      background-color: color-mix(in srgb, var(--color-sand) 12%, transparent);
+      color: var(--color-white);
     }
 
     .nav-link.active {
-      background-color: rgba(200, 109, 81, 0.22);
-      color: #FFFFFF;
-      border: 1px solid rgba(200, 109, 81, 0.55);
+      background-color: color-mix(in srgb, var(--color-terracotta) 22%, transparent);
+      color: var(--color-white);
+      border: 1px solid color-mix(in srgb, var(--color-terracotta) 55%, transparent);
     }
 
     .btn-home {
       background-color: var(--terracotta);
-      color: #FFFFFF;
+      color: var(--color-white);
       text-decoration: none;
       font-size: 0.875rem;
       font-weight: 600;
       padding: 8px 18px;
       border-radius: 8px;
       transition: background-color 0.2s, transform 0.15s;
-      box-shadow: 0 2px 8px rgba(200, 109, 81, 0.28);
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--color-terracotta) 28%, transparent);
     }
 
     .btn-home:hover {
@@ -171,9 +171,9 @@
 
     .badge {
       display: inline-block;
-      background-color: rgba(200, 109, 81, 0.22);
-      border: 1px solid rgba(200, 109, 81, 0.6);
-      color: #FBE4DC;
+      background-color: color-mix(in srgb, var(--color-terracotta) 22%, transparent);
+      border: 1px solid color-mix(in srgb, var(--color-terracotta) 60%, transparent);
+      color: var(--color-terracotta-pale);
       font-size: 0.76rem;
       font-weight: 700;
       letter-spacing: 0.08em;
@@ -184,7 +184,7 @@
     }
 
     .hero h1 {
-      color: #FFFFFF;
+      color: var(--color-white);
       font-size: clamp(1.85rem, 4vw, 2.55rem);
       font-weight: 800;
       letter-spacing: -0.02em;
@@ -193,7 +193,7 @@
     }
 
     .hero p {
-      color: #E6E2D8;
+      color: var(--color-sand-faint);
       font-size: 1.02rem;
       max-width: 640px;
       margin: 0 auto;
@@ -322,7 +322,7 @@
     code {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 0.88em;
-      background-color: rgba(44, 74, 62, 0.08);
+      background-color: color-mix(in srgb, var(--color-moss) 8%, transparent);
       color: var(--green-moss);
       padding: 2px 6px;
       border-radius: 5px;
@@ -344,7 +344,7 @@
 
     .contact-box {
       background-color: var(--green-tint);
-      border: 1px solid #CFE0D7;
+      border: 1px solid var(--color-moss-border);
       border-left: 4px solid var(--green-moss);
       border-radius: 12px;
       padding: 22px 24px;
@@ -374,7 +374,7 @@
     /* Footer */
     footer {
       background-color: var(--green-moss);
-      color: #DDD8CC;
+      color: var(--color-sand-muted);
       border-top: 3px solid var(--terracotta);
       padding: 38px 24px;
       font-size: 0.875rem;
@@ -391,8 +391,8 @@
     }
 
     .footer-brand {
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      color: #FFFFFF;
+      font-family: var(--font-heading);
+      color: var(--color-white);
       font-weight: 700;
       font-size: 1rem;
     }
@@ -404,14 +404,14 @@
     }
 
     .footer-links a {
-      color: #F5F2EB;
+      color: var(--color-sand);
       text-decoration: none;
       font-weight: 500;
       transition: color 0.15s;
     }
 
     .footer-links a:hover {
-      color: #F2B5A2;
+      color: var(--color-terracotta-highlight);
       text-decoration: underline;
       text-underline-offset: 3px;
     }
@@ -421,7 +421,7 @@
         display: none;
       }
       body {
-        background: #FFFFFF;
+        background: var(--color-white);
       }
       .container {
         margin: 0;
@@ -435,6 +435,7 @@
       }
     }
   </style>
+  <link rel="stylesheet" href="/css/tokens.css?v=4.13.19">
 </head>
 <body>
   <header class="topbar">
@@ -447,7 +448,7 @@
         </span>
       </a>
       <nav class="nav-actions" aria-label="Navegação Institucional">
-        <a href="/privacidade" class="nav-link ">Política de Privacidade</a>
+        <a href="/privacidade" class="nav-link">Política de Privacidade</a>
         <a href="/termos" class="nav-link active">Termos de Serviço</a>
         <a href="/" class="btn-home">Voltar ao Site</a>
       </nav>
@@ -458,25 +459,26 @@
     <div class="hero-inner">
       <span class="badge">Condições de Uso &bull; Portal Oficial</span>
       <h1>Termos de Serviço</h1>
-      <p>Regras e condições aplicáveis à navegação no portal, consulta de imóveis e serviços de intermediação imobiliária.</p>
+      <p>Regras e condições aplicáveis à navegação no portal, consulta de imóveis, leitura de artigos e serviços de intermediação imobiliária.</p>
     </div>
   </div>
 
   <main class="container">
     <article class="doc-card">
       <div class="meta-bar">
-        <span><strong>Controlador:</strong> Ieda Holanda Ferreira Sousa (CRECI-RJ 112406)</span>
-        <span><strong>Nome Fantasia:</strong> Yolanda Transações Imobiliárias</span>       
-        <span><strong>Última atualização e vigência:</strong> 21 de novembro de 2026 (versão 4.4.0)</span>
+        <span><strong>Controladora:</strong> Iêda Holanda Ferreira Sousa (CRECI-RJ 112406)</span>
+        <span><strong>Nome Fantasia:</strong> Yolanda Transações Imobiliárias</span>
+        <span><strong>Última atualização e vigência:</strong> 04 de dezembro de 2026 (versão 4.13.19)</span>
       </div>
-      
+
       <nav class="toc" aria-label="Sumário dos Termos de Serviço">
         <div class="toc-title">Índice do Documento</div>
         <ol>
-          <li><a href="#aceitacao">Aceitação e Objeto</a></li>
+          <li><a href="#aceitacao">Aceitação, Objeto e Cookies</a></li>
           <li><a href="#catalogo">Catálogo e Disponibilidade de Imóveis</a></li>
           <li><a href="#intermediacao">Intermediação Imobiliária</a></li>
           <li><a href="#formularios">Formulários de Contato e Atendimento</a></li>
+          <li><a href="#blog-depoimentos">Blog Informativo e Depoimentos</a></li>
           <li><a href="#uso-permitido">Regras de Uso do Portal</a></li>
           <li><a href="#area-restrita">Acesso à Área Restrita (CRM)</a></li>
           <li><a href="#propriedade">Propriedade Intelectual</a></li>
@@ -486,12 +488,15 @@
       </nav>
 
       <section id="aceitacao">
-        <h2>1. Aceitação e Objeto</h2>
+        <h2>1. Aceitação, Objeto e Cookies</h2>
         <p>
-          Estes Termos de Serviço regulam o acesso e a utilização do portal eletrônico <strong>Yolanda Transações Imobiliárias</strong> (<a href="https://yolandaimoveis.com.br" class="inline-link">https://yolandaimoveis.com.br</a>) e de seus canais digitais integrados de atendimento.
+          Estes Termos de Serviço regulam o acesso e a utilização do portal eletrônico <strong>Yolanda Transações Imobiliárias</strong> (<a href="https://yolandaimoveis.com.br" class="inline-link">https://yolandaimoveis.com.br</a>), incluindo sua vitrine de imóveis, fichas individuais, seção de artigos informativos (<code>/blog</code>) e canais digitais integrados de atendimento.
         </p>
         <p>
-          Ao navegar pelo site, consultar imóveis, preencher formulários, enviar mensagens ou solicitar atendimento, o usuário declara ter lido, compreendido e concordado com as condições estabelecidas neste documento e na nossa <a href="/privacidade" class="inline-link">Política de Privacidade</a>.
+          Ao navegar pelo site, consultar imóveis, ler artigos, preencher formulários ou iniciar atendimento via WhatsApp, o usuário declara ter lido, compreendido e concordado com as condições estabelecidas neste documento e na nossa <a href="/privacidade" class="inline-link">Política de Privacidade</a>.
+        </p>
+        <p>
+          O portal disponibiliza ferramenta de <strong>Preferências de Cookies</strong> acessível pelo rodapé da página principal, permitindo ao visitante gerenciar ou revogar, a qualquer momento, o consentimento para cookies analíticos e de medição de audiência, sem prejuízo à navegação essencial no catálogo.
         </p>
       </section>
 
@@ -504,9 +509,9 @@
           <strong>Sujeito a Confirmação:</strong> Como os imóveis anunciados pertencem a terceiros proprietários ou construtoras, os preços, condições comerciais e a própria disponibilidade do imóvel podem sofrer alterações ou indisponibilidade a qualquer momento sem aviso prévio. A confirmação definitiva ocorre apenas mediante consulta atualizada com a corretora responsável e formalização por escrito.
         </div>
         <ul>
-          <li>O catálogo é mantido em sistema próprio e atualizado pela equipe. Imóveis marcados como vendidos, alugados, reservados para terceiros ou inativos podem deixar de ser exibidos, e a alteração pode levar alguns instantes para aparecer no site.</li>
-          <li>Cada imóvel é identificado por um código no formato <strong>YTI-0000</strong>. O site pode criar uma URL compartilhável com <strong>?imovel=YTI-0001</strong>, que abre diretamente os detalhes enquanto o anúncio estiver publicado. O endereço compartilhado não garante reserva, preço ou disponibilidade.</li>
-          <li>Se não for possível atualizar o catálogo (por exemplo, por falha de conexão), o site pode exibir a última versão salva no seu navegador, que pode estar desatualizada. Confirme sempre a disponibilidade com a corretora.</li>
+          <li>O catálogo é mantido em sistema próprio e atualizado pela equipe. Imóveis marcados como vendidos, alugados, reservados para terceiros ou inativos deixam de ser ofertados publicamente, podendo a atualização levar alguns instantes para refletir em cache.</li>
+          <li>Cada imóvel é identificado por um código único no formato <strong>YTI-0000</strong> e dispõe de endereço canônico individual no formato <code>/imoveis/{slug}</code> (por exemplo, <code>/imoveis/casa-3-quartos-jardim-jalisco-resende-rj-yti-0001</code>). Links compartilhados no formato legado <code>?imovel=YTI-0001</code> são redirecionados permanentemente (<code>HTTP 301</code>) para a ficha canônica correspondente enquanto o anúncio estiver publicado. O compartilhamento do endereço não garante reserva, preço ou disponibilidade.</li>
+          <li>Se houver falha temporária de conexão durante a navegação, o site pode exibir a última versão armazenada localmente no navegador, que pode estar desatualizada. Confirme sempre a disponibilidade atual diretamente com a corretora.</li>
         </ul>
         <p>
           Eventuais simulações de financiamento bancário apresentadas durante o atendimento constituem estimativas preliminares e dependem de análise cadastral, avaliação de engenharia e aprovação de crédito junto à instituição financeira escolhida.
@@ -516,10 +521,10 @@
       <section id="intermediacao">
         <h2>3. Intermediação Imobiliária</h2>
         <p>
-          Os serviços de consultoria, captação, avaliação comercial e intermediação de compra, venda e locação de imóveis são exercidos em estrita observância à <strong>Lei nº 6.530/1978</strong>, ao <strong>Decreto nº 81.871/1978</strong> e às resoluções do Sistema COFECI/CRECI-RJ (<strong>CRECI-RJ 112406</strong>).
+          Os serviços de consultoria, captação, avaliação comercial e intermediação de compra, venda e locação de imóveis em <strong>Resende, Itatiaia (incluindo Penedo), Quatis e Porto Real</strong> são exercidos em estrita observância à <strong>Lei nº 6.530/1978</strong>, ao <strong>Decreto nº 81.871/1978</strong> e às resoluções do Sistema COFECI/CRECI-RJ (<strong>CRECI-RJ 112406</strong>).
         </p>
         <ul>
-          <li>A realização de visitas presenciais aos imóveis exige agendamento prévio e identificação do interessado, visando à segurança dos proprietários, moradores e da equipe de atendimento.</li>
+          <li>A realização de visitas presenciais aos imóveis exige agendamento prévio com hora marcada e identificação do interessado, visando à segurança dos proprietários, moradores e da equipe de atendimento.</li>
           <li>A formalização de propostas de compra ou locação está sujeita à análise documental das partes e do imóvel (due diligence imobiliária) e à aceitação expressa do proprietário.</li>
         </ul>
       </section>
@@ -527,46 +532,66 @@
       <section id="formularios">
         <h2>4. Formulários de Contato e Atendimento</h2>
         <p>
-          O site oferece o formulário de interesse em imóvel e o formulário &ldquo;Anunciar imóvel&rdquo;. Ao enviá-los, o usuário solicita o contato da corretora e concorda com o seguinte:
+          O atendimento comercial da Yolanda Transações Imobiliárias é conduzido de forma direta e personalizada via <strong>WhatsApp</strong>, complementado pelo formulário de interesse no imóvel (acionado pelo botão <strong>&ldquo;Quero mais detalhes&rdquo;</strong> ou na ficha individual) e pelo formulário de captação <strong>&ldquo;Anunciar imóvel&rdquo;</strong>. Ao utilizá-los, o usuário concorda com o seguinte:
         </p>
         <ul>
-          <li>Ao enviar o formulário de interesse na página de um imóvel, os dados informados (nome, telefone/WhatsApp, mensagem opcional e código do anúncio) são registrados no CRM e o imóvel é associado ao lead correspondente. Um mesmo cadastro de cliente pode ter atendimentos distintos para imóveis diferentes. Em seguida, o WhatsApp da corretora é aberto com uma mensagem pré-preenchida para dar continuidade. O tratamento segue a <a href="/privacidade" class="inline-link">Política de Privacidade</a>.</li>
-          <li>Os dados devem ser verdadeiros e o telefone deve ser informado com DDD, para que o retorno seja possível. Se o mesmo telefone já estiver cadastrado, o novo contato é associado ao cadastro existente. O botão direto de WhatsApp no card não envia automaticamente seus dados ao CRM: o cadastro ocorre quando o formulário é enviado.</li>
-          <li>Se o registro no sistema não puder ser concluído, o WhatsApp abre mesmo assim; nesse caso, o atendimento depende da conversa iniciada pelo próprio usuário.</li>
-          <li>O envio de um formulário <strong>não constitui proposta, reserva, contrato de intermediação nem garantia de disponibilidade do imóvel</strong>, e não obriga nenhuma das partes a comprar, vender ou alugar.</li>
-          <li>A captação de um imóvel enviado por proprietário depende de avaliação, de análise documental e de autorização ou contrato de intermediação formalizado por escrito.</li>
-          <li>Envios abusivos, repetitivos ou automatizados podem ser bloqueados por mecanismos de proteção do site.</li>
+          <li>Ao enviar o formulário de interesse em um imóvel, os dados informados (nome, telefone/WhatsApp, mensagem opcional e código do anúncio) são registrados no sistema interno de atendimento (CRM) e associados ao imóvel consultado. Um mesmo cadastro de cliente pode registrar atendimentos distintos para imóveis diferentes. Em seguida, o WhatsApp da corretora é aberto com mensagem pré-preenchida para continuidade da conversa, conforme a <a href="/privacidade" class="inline-link">Política de Privacidade</a>.</li>
+          <li>Os dados informados devem ser verdadeiros e o telefone deve conter DDD válido para viabilizar o retorno. Caso o telefone já exista na base, o novo contato é vinculado ao cadastro correspondente. O acionamento direto de botões de WhatsApp sem preenchimento de formulário não grava dados automaticamente no CRM; o registro ocorre no envio do formulário ou durante o atendimento iniciado pelo usuário.</li>
+          <li>Caso ocorra indisponibilidade momentânea no registro eletrônico do formulário, o redirecionamento para o WhatsApp permanece ativo para que o usuário conclua o contato diretamente com a corretora.</li>
+          <li>O envio de qualquer formulário ou mensagem <strong>não constitui proposta vinculante, reserva, contrato de intermediação nem garantia de disponibilidade do imóvel</strong>, não obrigando nenhuma das partes a comprar, vender ou alugar.</li>
+          <li>A captação e divulgação de imóvel enviado por proprietário dependem de avaliação presencial ou técnica, conferência documental e autorização ou contrato de intermediação formalizado por escrito.</li>
+          <li>Envios abusivos, repetitivos ou automatizados são bloqueados por mecanismos de proteção contra spam do portal.</li>
+        </ul>
+      </section>
+
+      <section id="blog-depoimentos">
+        <h2>5. Blog Informativo e Depoimentos de Clientes</h2>
+        <h3>5.1 Conteúdo Editorial do Blog (<code>/blog</code>)</h3>
+        <p>
+          Os artigos, guias e orientações publicados na seção <strong>Blog</strong> (<code>/blog</code> e <code>/blog/{slug}</code>) têm finalidade <strong>exclusivamente informativa e educacional</strong> sobre o mercado imobiliário regional, financiamento, documentação e boas práticas de compra, venda e locação.
+        </p>
+        <ul>
+          <li>O conteúdo editorial não constitui parecer jurídico, contábil, tributário ou recomendação financeira individualizada, devendo cada operação ser avaliada conforme suas particularidades documentais e a legislação vigente à época do negócio.</li>
+          <li>Eventuais imóveis vinculados como sugestão de leitura dentro de um artigo seguem as mesmas regras de disponibilidade e confirmação descritas na Seção 2.</li>
+        </ul>
+        <h3>5.2 Depoimentos de Clientes</h3>
+        <p>
+          A seção de depoimentos da vitrine apresenta relatos reais de clientes atendidos pela corretora, publicados <strong>exclusivamente mediante autorização expressa e revogável</strong> registrada no CRM.
+        </p>
+        <ul>
+          <li>Para proteção da privacidade, os depoimentos são exibidos em texto simples contendo apenas o relato autorizado, o nome abreviado do cliente (primeiro nome e inicial do sobrenome) e, quando autorizado, o bairro de referência, sem divulgação de telefone, e-mail ou documentos pessoais.</li>
+          <li>O cliente que autorizou a publicação pode solicitar a atualização ou remoção definitiva de seu depoimento a qualquer momento pelos canais oficiais indicados neste documento.</li>
         </ul>
       </section>
 
       <section id="uso-permitido">
-        <h2>5. Regras de Uso do Portal</h2>
+        <h2>6. Regras de Uso do Portal</h2>
         <p>O usuário compromete-se a utilizar o site de forma lícita, ética e compatível com sua finalidade. É expressamente vedado:</p>
         <ul>
           <li>Fornecer dados cadastrais falsos, incompletos ou de terceiros sem autorização;</li>
-          <li>Enviar os formulários de forma automatizada, repetitiva ou com o objetivo de sobrecarregar o atendimento (spam);</li>
-          <li>Utilizar robôs, crawlers, scrapers ou quaisquer meios automatizados para extrair, copiar ou indexar em massa anúncios, fotografias ou dados do portal;</li>
+          <li>Enviar formulários de forma automatizada, repetitiva ou com o objetivo de sobrecarregar o atendimento (spam);</li>
+          <li>Utilizar robôs, crawlers, scrapers ou quaisquer meios automatizados não autorizados para extrair, copiar ou indexar em massa anúncios, artigos, fotografias ou dados do portal;</li>
           <li>Tentar contornar mecanismos de segurança, testar vulnerabilidades ou interferir na disponibilidade dos servidores da plataforma;</li>
-          <li>Reproduzir anúncios da Yolanda Transações Imobiliárias em portais terceiros ou redes sociais sem autorização expressa por escrito.</li>
+          <li>Reproduzir anúncios, fotografias ou artigos da Yolanda Transações Imobiliárias em portais terceiros ou redes sociais sem autorização expressa por escrito.</li>
         </ul>
       </section>
 
       <section id="area-restrita">
-        <h2>6. Acesso à Área Restrita (CRM)</h2>
+        <h2>7. Acesso à Área Restrita (CRM)</h2>
         <p>
-          O ambiente hospedado em <a href="https://crc.yolandaimoveis.com.br" class="inline-link">https://crc.yolandaimoveis.com.br</a> destina-se <strong>exclusivamente ao uso interno</strong> de corretores, gestores e colaboradores previamente autorizados pela administração da Yolanda Transações Imobiliárias. Nele são gerenciados leads, clientes, imóveis e o histórico de atendimento.
+          O ambiente administrativo hospedado em <a href="https://crc.yolandaimoveis.com.br" class="inline-link">https://crc.yolandaimoveis.com.br</a> destina-se <strong>exclusivamente ao uso interno</strong> de corretores, gestores e colaboradores previamente autorizados pela administração da Yolanda Transações Imobiliárias, onde são gerenciados leads, clientes, imóveis, depoimentos e conteúdos editoriais.
         </p>
         <ul>
-          <li>O acesso é protegido pelo <strong>Cloudflare Access</strong> (login por conta Google ou código de uso único enviado ao e-mail) e restrito aos endereços de e-mail formalmente habilitados na política de segurança. O acesso é revogado quando o vínculo com a Yolanda se encerra.</li>
-          <li>Cada usuário autorizado é pessoalmente responsável pela guarda de suas credenciais de acesso e pelo sigilo profissional absoluto sobre os dados de clientes, leads e negociações registrados na plataforma.</li>
-          <li>Os dados da plataforma só podem ser consultados, alterados ou excluídos para as finalidades do atendimento imobiliário, em conformidade com a Política de Privacidade e com a LGPD.</li>
+          <li>O acesso é protegido pelo <strong>Cloudflare Access</strong> (autenticação por conta Google autorizada ou código de uso único enviado ao e-mail habilitado) e restrito aos endereços formalmente autorizados na política de segurança, sendo imediatamente revogado ao término do vínculo profissional.</li>
+          <li>Cada usuário autorizado é pessoalmente responsável pela guarda de suas credenciais e pelo sigilo profissional absoluto sobre os dados de clientes, proprietários, leads e negociações registrados na plataforma.</li>
+          <li>Os dados da plataforma somente podem ser consultados, alterados ou excluídos para as finalidades legítimas do atendimento imobiliário, em estrita observância à Política de Privacidade e à Lei Geral de Proteção de Dados (Lei nº 13.709/2018 &mdash; LGPD).</li>
         </ul>
       </section>
 
       <section id="propriedade">
-        <h2>7. Propriedade Intelectual</h2>
+        <h2>8. Propriedade Intelectual</h2>
         <p>
-          Todo o conteúdo disponibilizado no site &mdash; incluindo a marca <strong>Yolanda Transações Imobiliárias</strong>, logotipos, identidade visual, textos descritivos, fotografias produzidas pela equipe, layout e código-fonte &mdash; é protegido pela legislação brasileira de direitos autorais e propriedade industrial (Lei nº 9.610/1998 e Lei nº 9.279/1996).
+          Todo o conteúdo disponibilizado no site &mdash; incluindo a marca <strong>Yolanda Transações Imobiliárias</strong>, logotipos, identidade visual, textos descritivos de imóveis, artigos do blog, fotografias produzidas pela equipe, layout e código-fonte &mdash; é protegido pela legislação brasileira de direitos autorais e propriedade industrial (Lei nº 9.610/1998 e Lei nº 9.279/1996).
         </p>
         <p>
           O acesso ao portal não concede ao visitante qualquer licença ou direito de reprodução, distribuição ou exploração comercial do material publicado.
@@ -574,17 +599,17 @@
       </section>
 
       <section id="responsabilidade">
-        <h2>8. Limitação de Responsabilidade e Links Externos</h2>
+        <h2>9. Limitação de Responsabilidade e Links Externos</h2>
         <p>
           A Yolanda Transações Imobiliárias empenha-se para manter o portal disponível, seguro e atualizado, mas não garante operação ininterrupta livre de falhas técnicas externas decorrentes de provedores de internet, redes móveis, serviços de hospedagem e infraestrutura em nuvem ou manutenções programadas.
         </p>
         <p>
-          O site pode conter botões ou links que redirecionam para serviços externos, como <strong>WhatsApp</strong>, serviços de hospedagem de imagens, mapas de localização ou portais bancários. O uso dessas plataformas de terceiros rege-se pelos respectivos termos e políticas de privacidade de cada provedor.
+          O site contém botões ou links que redirecionam para serviços externos, como <strong>WhatsApp</strong>, mapas de localização, compartilhamento social ou portais bancários. O uso dessas plataformas de terceiros rege-se pelos respectivos termos de uso e políticas de privacidade de cada provedor.
         </p>
       </section>
 
       <section id="foro">
-        <h2>9. Alterações e Foro</h2>
+        <h2>10. Alterações e Foro</h2>
         <p>
           Estes Termos de Serviço podem ser modificados a qualquer tempo para adequação legal, operacional ou tecnológica, entrando em vigor na data de sua publicação nesta página.
         </p>
@@ -592,7 +617,7 @@
           Estes Termos são regidos pelas leis da República Federativa do Brasil. Fica eleito o <strong>Foro da Comarca de Resende, Estado do Rio de Janeiro</strong>, com renúncia a qualquer outro, por mais privilegiado que seja, para dirimir quaisquer controvérsias oriundas da utilização deste portal.
         </p>
         <div class="contact-box">
-          <p><strong>Yolanda Transações Imobiliárias</strong> &ndash; CRECI-RJ 112406</p>
+          <p><strong>Yolanda Transações Imobiliárias</strong> &ndash; Iêda Holanda Ferreira Sousa (CRECI-RJ 112406)</p>
           <p><strong>Contato:</strong> <a href="mailto:contato@yolandaimoveis.com.br" class="inline-link">contato@yolandaimoveis.com.br</a></p>
           <p><strong>Site Oficial:</strong> <a href="https://yolandaimoveis.com.br" class="inline-link">https://yolandaimoveis.com.br</a></p>
         </div>
@@ -605,7 +630,7 @@
     <div class="footer-inner">
       <div>
         <span class="footer-brand">Yolanda Transações Imobiliárias</span><br />
-        Atendimento em Resende, Itatiaia, Porto Real e Região Sul Fluminense &ndash; RJ
+        Atendimento em Resende, Itatiaia (incluindo Penedo), Quatis e Porto Real.
       </div>
       <div class="footer-links">
         <a href="/">Início</a>

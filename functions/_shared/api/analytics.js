@@ -31,7 +31,7 @@ function logGoogleError(error) {
   const {stage,httpStatus,code}=diagnostic(error);
   console.warn('[GA4]',stage,httpStatus,code);
 }
-function unquote(value='') {
+export function unquote(value='') {
   const text=value.trim();
   return /^(["'])[\s\S]*\1$/.test(text)?text.slice(1,-1).trim():text;
 }
@@ -147,34 +147,44 @@ const dateKey = () => new Intl.DateTimeFormat('en-CA',{
 }).format(new Date());
 const shiftDate = (date, days) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0,10);
 
-async function fetchReports(env, credentials, start, end, previousStart, previousEnd) {
-  const catalog=(await env.DB.prepare('SELECT id,code,slug,public_url_terms,neighborhood FROM properties WHERE '+published).all()).results;
-  const locations = new Set(catalog.map(row=>row.neighborhood));
-  const codesByPath = new Map(catalog.map(row=>[propertyPath(row),row.code]));
-  const knownCodes=new Set(catalog.map(row=>row.code));
+export async function openGa4Report(credentials) {
   const token = await accessToken(credentials);
   const url = `https://analyticsdata.googleapis.com/v1beta/properties/${credentials.GA4_PROPERTY_ID}:runReport`;
-  async function report(dimensions, metrics, dimensionFilter, from=start, to=end) {
-    const body = {dateRanges:[{startDate:from,endDate:to}], dimensions:dimensions.map(name=>({name})),
-      metrics:metrics.map(name=>({name})), ...(dimensionFilter ? {dimensionFilter} : {})};
+  return async function report(dimensions, metrics, dimensionFilter, from, to, options={}) {
+    const body = {
+      ...(from && to ? {dateRanges:[{startDate:from,endDate:to}]} : {}),
+      dimensions:dimensions.map(name=>({name})), metrics:metrics.map(name=>({name})),
+      ...(dimensionFilter ? {dimensionFilter} : {}), ...options
+    };
     if (dimensions.length) {
       body.limit = '1000';
-      body.orderBys = [{metric:{metricName:metrics[0]},desc:true},
-        ...dimensions.map(dimensionName=>({dimension:{dimensionName}}))];
+      body.orderBys = [{metric:{metricName:metrics[0]},desc:true}, ...dimensions.map(dimensionName=>({dimension:{dimensionName}}))];
     }
     const rows=[];
+    let metadata;
     for (;;) {
       const result=await googlePost(url,{Authorization:'Bearer '+token,'Content-Type':'application/json'},
         JSON.stringify(body),'runReport',8000);
       const {rows:page=[],rowCount=page?.length}=result??{};
       if (!result || !Array.isArray(page)) throw googleError('runReport',null,'GA4_RESPONSE_INVALID');
+      metadata=result.metadata ?? metadata;
       rows.push(...page);
       if (rows.length>=rowCount) break;
-      if (!page.length) throw new Error('Relatório incompleto');
+      if (!page.length || rows.length>=10000) throw googleError('runReport', null, 'GA4_REPORT_INCOMPLETE');
       body.offset=String(rows.length);
     }
-    return rows;
-  }
+    return {rows, metadata};
+  };
+}
+
+async function fetchReports(env, credentials, start, end, previousStart, previousEnd) {
+  const catalog=(await env.DB.prepare('SELECT id,code,slug,public_url_terms,neighborhood FROM properties WHERE '+published).all()).results;
+  const locations = new Set(catalog.map(row=>row.neighborhood));
+  const codesByPath = new Map(catalog.map(row=>[propertyPath(row),row.code]));
+  const knownCodes=new Set(catalog.map(row=>row.code));
+  const connector=await openGa4Report(credentials);
+  const report=async (dimensions,metrics,filter,from=start,to=end) =>
+    (await connector(dimensions,metrics,filter,from,to)).rows;
   const eventCount = ['eventCount'];
   function aggregateEvents(rows) {
     if(!rows)return null;
@@ -260,8 +270,8 @@ async function fetchReports(env, credentials, start, end, previousStart, previou
 
 export async function analyticsData(env, request, start, end, {cacheOnly=false}={}) {
   const url = new URL(request.url);
-  if (env.EXP_GA4_DEMO === '1' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname)) {
-    return {status:'demo',data:demo};
+  if (['localhost','127.0.0.1','[::1]'].includes(url.hostname)) {
+    return env.EXP_GA4_DEMO==='1' ? {status:'demo',data:demo} : {status:'not_configured',data:null};
   }
   const credentials=Object.fromEntries(configuration.map(name=>[name,unquote(env[name]??'')]));
   credentials.GA4_PROPERTY_ID=credentials.GA4_PROPERTY_ID.replace(/^properties\//,'').trim();
@@ -326,7 +336,7 @@ export async function crmAnalytics(env, request) {
     env.DB.prepare('SELECT code,type,neighborhood,purpose,bedrooms,status FROM properties WHERE '+published).all(),
     analyticsData(env,request,start,end),
     crmFunnelStatus(env.DB,start,end),
-    env.DB.prepare(`SELECT l.id,l.name,l.phone,p.code,p.neighborhood,COALESCE(p.title,l.property) AS interest,
+    env.DB.prepare(`SELECT l.id,p.code,p.neighborhood,
       MAX(0,ROUND((julianday('now')-julianday(l.created_at))*1440)) AS elapsedMinutes
       FROM leads l LEFT JOIN properties p ON p.id=l.property_id
       WHERE l.deleted_at IS NULL AND l.stage!='Fechado'

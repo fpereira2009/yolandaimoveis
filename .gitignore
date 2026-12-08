@@ -22,5 +22,3 @@ __pycache__/
 # Quarentena local de arquivos
 junk/
 /junk/
-/tools/__pycache__/
-/migration_output/

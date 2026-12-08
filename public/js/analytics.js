@@ -2,11 +2,12 @@
 (() => {
   const events = new Set(['property_view','whatsapp_click','lead_whatsapp','owner_lead','property_share','phone_click','property_search','property_filter','lead_error','property_nav']);
   const fields = {property_code:'codigo',property_name:'titulo',property_type:'tipo',property_city:'cidade',property_neighborhood:'bairro',property_price:'valor',property_purpose:'finalidade'};
-  const origins = new Set(['card','modal','header','hero','services','broker','footer','floating_button','seo_header','seo_sidebar','seo_form','interest_form','owner_form','filters']);
+  const origins = new Set(['card','modal','header','hero','services','broker','footer','floating_button','seo_header','seo_sidebar','seo_form','interest_form','owner_form','filters','como_funciona','faq','cta_final','blog']);
   const navigationHosts = new Set(['yolandaimoveis.com.br', 'www.yolandaimoveis.com.br', 'dev.yolanda-site.pages.dev', 'teste.yolanda-site.pages.dev']);
   const directions = new Set(['prev', 'next']);
+  const hasConsent = () => window.YTIConsent?.allowsAnalytics() === true;
   function track(event, property, origin, filters) {
-    if (!events.has(event)) return;
+    if (!hasConsent() || !events.has(event)) return;
     const navigation = event === 'property_nav';
     if (navigation && (!navigationHosts.has(window.location?.hostname) || !directions.has(filters?.direction))) return;
     const payload = {event, contact_origin: !navigation && origins.has(origin) ? origin : null};
@@ -34,7 +35,7 @@
     (window.dataLayer = window.dataLayer || []).push(payload);
   }
   function trackTestimonial(event, direction) {
-    if (!navigationHosts.has(window.location?.hostname)) return;
+    if (!hasConsent() || !navigationHosts.has(window.location?.hostname)) return;
     const payload = {event};
     if (event === 'testimonial_nav' && directions.has(direction)) payload.direction = direction;
     else if (event !== 'testimonial_view') return;
@@ -71,9 +72,53 @@
     return schedule;
   }
 
-  window.YTIAnalytics = {track, trackTestimonial, observeHorizontalNavigation};
+  const faqIds = new Set(['tempo-venda','valor-anuncio','documentos-venda','financiamento','fgts-programas','visitas-atendimento','regioes-atendidas','custo-anuncio']);
+  const ctaOrigins = new Set(['cta_final','como_funciona','faq','blog','hero']);
+  const blogSlug = value => typeof value === 'string' && value.length <= 100 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+  const visitedSteps = new Set();
+  function trackEditorial(event, input = {}) {
+    if (!hasConsent() || !navigationHosts.has(window.location?.hostname)) return;
+    const {step_number, direction, faq_id, origin, slug, position, category, channel} = input;
+    let payload;
+    switch (event) {
+      case 'how_it_works_step':
+        if (!Number.isInteger(step_number) || step_number < 1 || step_number > 6 ||
+            !directions.has(direction) || visitedSteps.has(step_number)) return;
+        visitedSteps.add(step_number);
+        payload = {step_number,direction};
+        break;
+      case 'faq_toggle':
+        if (!faqIds.has(faq_id)) return;
+        payload = {faq_id};
+        break;
+      case 'cta_click':
+        if (!ctaOrigins.has(origin)) return;
+        payload = {origin};
+        break;
+      case 'blog_card_click':
+        if (!blogSlug(slug) || !Number.isSafeInteger(position) || position < 1 || !['home','blog','arquivo'].includes(origin)) return;
+        payload = {slug,position,origin};
+        break;
+      case 'blog_view':
+        if (!blogSlug(slug) || typeof category !== 'string' || !/^[\p{L}][\p{L}\p{M}0-9 -]{2,39}$/u.test(category)) return;
+        payload = {slug,category};
+        break;
+      case 'blog_cta_click':
+        if (!blogSlug(slug)) return;
+        payload = {slug};
+        break;
+      case 'blog_share':
+        if (!blogSlug(slug) || !['whatsapp','copy_link'].includes(channel)) return;
+        payload = {slug,channel};
+        break;
+      default: return;
+    }
+    (window.dataLayer = window.dataLayer || []).push({event,...payload});
+  }
+
+  window.YTIAnalytics = {track, trackTestimonial, trackEditorial, observeHorizontalNavigation};
   document.addEventListener('click', e => {
     const link = e.target?.closest?.('a[data-contact-origin]');
-    if (link) track(link.getAttribute('href')?.startsWith('tel:') ? 'phone_click' : 'whatsapp_click', window.YTIProperty || null, link.dataset.contactOrigin);
+    if (link?.getAttribute('href')?.startsWith('https://wa.me/')) track('whatsapp_click', window.YTIProperty || null, link.dataset.contactOrigin);
   });
 })();

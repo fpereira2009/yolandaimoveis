@@ -23,21 +23,18 @@ export function sortMeuDiaQueue(entries) {
 export function classifyMeuDia(lead,today,now=new Date()) {
   const due=lead.followupAt;
   const daysLate=due && due<today ? Math.round((Date.parse(today)-Date.parse(due))/86400000) : 0;
-  if (!due) return {level:6,reason:'Sem próximo retorno definido',daysLate};
   const delayed='Retorno atrasado há '+daysLate+(daysLate===1?' dia':' dias');
-  if (lead.stage==='Visita Agendada' && due && (due===today || (daysLate && !lead.visitResult))) {
-    const reason=due===today?'Visita de hoje · Sem horário':'Visita sem resultado registrado desde '+due.split('-').reverse().join('/');
-    return {level:1,reason,daysLate};
+  if (lead.stage==='Visita Agendada' && daysLate && !lead.visitResult) {
+    return {level:1,reason:'Visita sem resultado registrado desde '+due.split('-').reverse().join('/'),daysLate};
   }
   if (lead.stage==='Novo Lead' && !lead.firstContactAt) {
     const age=Math.max(0,Math.floor((now-Date.parse(lead.createdAt))/60000));
     const ageLabel=age>=1440?Math.floor(age/1440)+' d':age>=60?Math.floor(age/60)+' h':age+' min';
     return {level:2,reason:'Novo lead há '+ageLabel+' sem primeiro contato',daysLate};
   }
-  if (lead.stage==='Proposta Enviada' && due && due<=today) {
-    return {level:3,reason:'Proposta enviada · '+(daysLate?delayed:'Retorno para hoje'),daysLate};
-  }
+  if (!due) return {level:6,reason:'Sem próximo retorno definido',daysLate};
+  if (lead.stage==='Proposta Enviada' && daysLate) return {level:3,reason:'Proposta enviada · '+delayed,daysLate};
   if (daysLate) return {level:4,reason:delayed,daysLate};
-  if (due===today) return {level:5,reason:'Retorno marcado para hoje',daysLate};
+  if (due===today) return {level:5,reason:lead.stage==='Visita Agendada'&&!lead.visitResult?'Visita de hoje · Sem horário cadastrado':'Retorno marcado para hoje',daysLate};
   return null;
 }
