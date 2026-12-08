@@ -124,6 +124,22 @@
             return digits.startsWith('55') ? digits : '55' + digits;
         }
 
+        function crmContactLinks(phone, whatsappUrl) {
+            const number = normPhone(phone);
+            if (!/^55\d{10,11}$/.test(number)) return '';
+            return `<div class="crm-contact-links">
+                <a href="${esc(whatsappUrl)}" target="_blank" rel="noopener noreferrer"
+                   aria-label="Chamar no WhatsApp" title="Chamar no WhatsApp"
+                   class="crm-contact-button crm-whatsapp-action crm-contact-named">
+                    <i data-lucide="message-circle" aria-hidden="true"></i><span>Chamar no WhatsApp</span>
+                </a>
+                <a href="tel:+${number}" aria-label="Ligar" title="Ligar para o contato"
+                   class="crm-contact-button crm-phone-action crm-contact-named">
+                    <i data-lucide="phone" aria-hidden="true"></i><span>Ligar</span>
+                </a>
+            </div>`;
+        }
+
         function findClientForLead(lead) {
             const cid = lead.clientId || lead.client_id;
             if (cid) {

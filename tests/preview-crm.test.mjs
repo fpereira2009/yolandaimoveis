@@ -164,7 +164,7 @@ const detailHtml = uiEl('lead-detail-content').innerHTML;
 const positions = [
   'Imóvel associado ao atendimento',
   'Mover Etapa no Funil (Toque para alterar):',
-  'Abrir conversa no WhatsApp',
+  'Chamar no WhatsApp',
   'Próximo follow-up:',
   'Registrar Nova Interação / Follow-up:',
   'Histórico de Atendimento:',
@@ -182,8 +182,8 @@ for (let i = 1; i < positions.length; i++) {
 assert.ok(detailHtml.includes('>Associar imóvel</button>'));
 assert.equal(detailHtml.includes('Modalidade do Atendimento:'), false);
 assert.equal(detailHtml.includes('changeLeadModality('), false);
-assert.doesNotMatch(detailHtml, /<span>(?:Chamar no WhatsApp|Ligar)<\/span>/);
-assert.doesNotMatch(detailHtml, /href="tel:|Ligar para o contato/);
+assert.match(detailHtml, /<span>Chamar no WhatsApp<\/span>/);
+assert.match(detailHtml, /href="tel:\+5524999999999" aria-label="Ligar"/);
 assert.ok(detailHtml.includes('data-lucide="message-circle"'));
 assert.ok(detailHtml.includes("onsubmit=\"saveLeadProperty(event, 'LD-TEST')\""));
 assert.ok(detailHtml.includes("onclick=\"moveLeadStage('LD-TEST', 'Proposta Enviada')\""));
@@ -450,7 +450,12 @@ db.prepare('UPDATE lead_events SET created_at = ? WHERE lead_id = ?').run(oldTim
 await api('PATCH', `/leads/${l1.id}`, { followup_at: '2099-01-01' });
 const clientAfter = (await api('GET', '/clients')).items.find(x => x.id === newClient.id);
 assert.equal(clientAfter.lastContactAt, oldTime);
-checks++;
+const withNextAction = await api('PATCH', '/clients/' + newClient.id, {next_action:'Retorno sintético'});
+assert.equal(withNextAction.nextAction,'Retorno sintético');
+const withoutNextAction = await api('PATCH', '/clients/' + newClient.id, {next_action:''});
+assert.equal(withoutNextAction.nextAction,'');
+assert.equal((await api('GET','/clients')).items.find(client=>client.id===newClient.id).nextAction,'');
+checks+=4;
 
 // 4.4.0: mesmo telefone, imóveis diferentes e mesmo imóvel novamente.
 const interestPropA = await prop('Site 4.4 - Imóvel A');
@@ -470,4 +475,19 @@ await api('POST','/public/contact',{...fromSite,phone:'24987776655',property_cod
 assert.equal(db.prepare('SELECT property_id FROM leads WHERE phone = ?').get('5524987776655').property_id,Number(interestPropB.code.slice(4))); checks++;
 assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0);
 checks++;
+const ownerDetail = 'a'.repeat(199) + '🏠' + 'b'.repeat(299);
+const ownerMessage = 'c'.repeat(499) + '!';
+const ownerContact = {kind:'proprietario', name:'Proprietário Sintético', phone:'24987001122',
+  purpose:'Venda', what:ownerDetail, message:ownerMessage};
+await api('POST','/public/contact',{...ownerContact,what:ownerDetail+'x'},400);
+await api('POST','/public/contact',{...ownerContact,message:ownerMessage+'x'},400);
+await api('POST','/public/contact',ownerContact,201);
+await api('POST','/public/contact',ownerContact,201);
+const ownerLead = db.prepare('SELECT id,property FROM leads WHERE phone=?').get('5524987001122');
+assert.equal(ownerLead.property,'a'.repeat(199),'o resumo não corta o emoji ao meio');
+assert.equal(db.prepare('SELECT regions FROM clients WHERE phone=?').get('5524987001122').regions,ownerLead.property);
+const ownerHistory = db.prepare('SELECT text FROM lead_events WHERE lead_id=? ORDER BY id').all(ownerLead.id).map(row=>row.text);
+assert.equal(ownerHistory.filter(text=>text.includes(ownerDetail)).length,2,'o histórico preserva o detalhe em cada contato');
+assert.equal(ownerHistory.filter(text=>text.includes(ownerMessage)).length,2,'o histórico preserva a mensagem no cadastro e na repetição');
+checks+=4;
 console.log(`PASSOU: ${checks} verificações. Migrations ${migs.join(', ')}; reservas, disputas, troca, exclusão, reabertura, legado, CRC e sintaxe da UI.`);

@@ -274,22 +274,6 @@ export async function onRequest({ request, env, params }) {
     }
     await authenticate(request, env);
     if (method !== 'GET') verifyWriteOrigin(request);
-    if (parts[0] === 'blog-orphans' && parts.length === 1) {
-      if (method === 'GET') {
-        const {results} = await env.DB.prepare('SELECT object_key,orphaned_at FROM blog_orphan_images ORDER BY orphaned_at DESC LIMIT 100').all();
-        return json({items:results});
-      }
-      if (method === 'DELETE') {
-        const key = new URL(request.url).searchParams.get('key') || '';
-        if (!/^blog\/[1-9]\d*\/[a-f0-9-]{36}\.(?:webp|jpg)$/.test(key)) throw new ApiError(400, 'Chave inválida.');
-        const orphan = await env.DB.prepare('SELECT object_key,thumb_key FROM blog_orphan_images WHERE object_key=?').bind(key).first();
-        if (!orphan) throw new ApiError(404, 'Imagem órfã não encontrada.');
-        await env.MEDIA_BUCKET.delete(orphan.thumb_key);
-        await env.MEDIA_BUCKET.delete(orphan.object_key);
-        await env.DB.prepare('DELETE FROM blog_orphan_images WHERE object_key=?').bind(key).run();
-        return json({ok:true});
-      }
-    }
     if (parts[0] === 'blog' && parts.length === 3 && parts[2] === 'images' && method === 'PUT' && /^[1-9]\d*$/.test(parts[1])) return await uploadBlog(env,Number(parts[1]),request);
     if (parts[0] === 'blog' && parts.length === 4 && parts[2] === 'images' && /^[1-9]\d*$/.test(parts[1]) && /^[1-9]\d*$/.test(parts[3]) && ['PATCH','DELETE'].includes(method)) {
       return await changeBlogImage(env,Number(parts[1]),Number(parts[3]),request);

@@ -76,6 +76,7 @@ export async function getMeuDia(env,request, now=new Date()) {
     if(!priority)return [];
     const total=views.get(lead.propertyCode);
     return [{...lead,...priority,id:leadCode(lead.id),canRecordVisit:lead.stage==='Visita Agendada'&&!visitResult,
+      canReschedule:Boolean(firstContactAt),
       weeklyConversion:total>0&&ga?.propertyContacts ? (contacts.get(lead.propertyCode)??0)/total:null}];
   }));
   const agenda=fila.filter(row=>row.canRecordVisit&&row.followupAt===today);

@@ -5,6 +5,44 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+### EXP · Clientes, Inteligência Web e mídia
+
+- Alinha os cinco filtros de relacionamento de Clientes em uma única faixa, com alvos de toque de pelo menos 44 × 44 px.
+- Recolhe as seções secundárias da Inteligência Web por padrão e preserva os estados de ordenação e de resposta. A ação Expandir tudo fica sempre visível, as seções usam títulos em terracota e Exportar PDF abre diretamente o relatório completo.
+- Remove a ação individual para imagens órfãs. A exclusão de imóveis e artigos limpa mídia sem referência ativa e preserva registros de limpeza quando necessário. O procedimento para TESTE e PRD está em `docs/sanitizacao-de-imagens-orfas.md`.
+
+### Sprint 4.15.7 · Ações do Meu dia
+
+- Remove Reagendar do card prioritário e da fila. Empilha as ações disponíveis à direita, com 8 px de intervalo, ícones Lucide e alvos de toque de pelo menos 44 × 44 px.
+- O Funil e Clientes mostram «Chamar no WhatsApp» e oferecem ligação somente abaixo de 768 px.
+- O filtro «Sem leads ativos» usa os mesmos vínculos do contador de Clientes. O formulário permite salvar Próxima ação em branco.
+- Os rodapés dos cards do Funil e de Clientes alinham WhatsApp, telefone no mobile, ação principal e edição ou detalhes em uma linha. Os atalhos de contato usam ícones nos cards e mantêm os rótulos nos detalhes.
+
+### Sprint 4.15.6 · Ícones e disponibilidade das ações do Meu dia
+
+- Adiciona ícones locais aos botões de visita, retorno, reagendamento e detalhes do lead. A grade mantém os alvos de toque e fica mais compacta à direita no desktop.
+- Oculta ações indisponíveis no card prioritário. Reagendar exige primeiro contato registrado, tanto no Meu dia quanto na API.
+- A Fila de prioridades reutiliza os ícones do card e empilha Retomar e Abrir lead com 8 px de intervalo. Reagendar aparece abaixo quando houver primeiro contato registrado.
+
+### Sprint 4.15.5 · Ações do lead prioritário
+
+- Usa uma grade 2×2 exclusiva no card Comece por aqui. No desktop, as duas linhas mantêm as ações alinhadas na coluna do card.
+- Usa «Registrar visita» no botão, na dica e no título do modal. O topo do Meu dia mantém a saudação, o resumo e a ação de sair no mobile.
+- Valida o card servido pelo simulador local com os arquivos atualizados após reiniciar o Wrangler.
+
+### Sprint 4.15.4 · Captação, Meu dia e carregamento de fontes
+
+- Limita o detalhe do imóvel e a mensagem da captação a 500 caracteres no formulário e na API. O CRM mantém os textos completos no histórico e usa um resumo nos campos com limite de 200 caracteres.
+- Destaca a última ocorrência nos cartões de Imóveis, Blog e Depoimentos com cor, borda e peso tipográfico, preservando os tamanhos de fonte.
+- Corrige a saudação do WhatsApp em Registrar retorno, inclusive para leads sem nome informado.
+- Carrega Google Fonts sem bloquear a inicialização do CRM e usa as fontes de fallback dos tokens quando a rede externa falha.
+- Organiza as quatro ações do lead prioritário em grade 2×2 no mobile, encurta o botão para «Registrar visita» e remove o rótulo profissional duplicado do topo do Meu dia.
+
+### Sprint 4.15.3 · Vitrine e Meu dia
+
+- Após registrar interesse e encaminhar ao WhatsApp, a Vitrine fecha os detalhes do imóvel e volta à raiz.
+- Meu dia mantém Retomar e Registrar retorno acessíveis ao toque e abre os detalhes do lead sobre a própria tela. O Acervo prioriza os indicadores, a fila atualiza o texto de qualificação e a agenda ocupa a coluna antes compartilhada com o resumo do funil.
+
 ### Sprint 4.15.2 · Contadores operacionais do menu
 
 - O menu mostra retornos vencidos de leads ativos no Funil, clientes únicos com lead ativo no CRM, imóveis disponíveis ou reservados e artigos publicados fora do arquivo.

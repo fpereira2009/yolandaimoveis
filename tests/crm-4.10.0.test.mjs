@@ -154,10 +154,11 @@ test('Meu dia apresenta saudação, ações de retorno e status do funil com lay
   }
   assert.match(css,/font:700 var\(--text-crm-card-title\)\/1\.375 var\(--font-heading\)/);
   assert.match(today,/whatsapp\.href='https:\/\/wa\.me\/'.*?encodeURIComponent\(message\)/);
-  assert.match(today,/'Olá '\+name\+', aqui é a Iêda, gostaria de retomar o contato '/);
+  assert.match(today,/const greeting=name\?'Olá '\+name:'Olá';/);
+  assert.match(today,/greeting\+', aqui é a Iêda, gostaria de retomar o contato '/);
   assert.match(today,/'sobre o imóvel '\+row\.propertyCode\+'\.\.\.':'para\.\.\.'/);
-  assert.match(today,/Status no Funil \/ CRM/);
-  assert.match(today,/side\.append\(agenda\(panel\.agenda,returns\),funnel\(panel\.commercial\)\)/);
+  assert.doesNotMatch(today,/Status no Funil \/ CRM/);
+  assert.match(today,/work\.append\(priorities\(panel\.fila,limit\),agenda\(panel\.agenda,returns\)\)/);
   assert.match(css,/#view-dia \.meu-dia-work\s*\{\s*grid-template-columns:/);
   assert.match(css,/\.crm-web-kpis > div > span\s*\{[^}]*white-space:nowrap/);
 });

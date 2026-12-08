@@ -55,12 +55,24 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
   const blogBaseline = file => execFileSync('git',['show','5d38698:'+file],{encoding:'utf8'});
   let baselineBlog;
   const dayWrites=[];
+  const publicContacts=[];
+  let priorityUpdated=false;
   let menuCountsEnabled=true;
-  const dayVisit={id:'LD-9102',name:'Visita Sintética',propertyCode:'YTI-9002',propertyTitle:'Apartamento sintético',
-    stage:'Visita Agendada',level:1,daysLate:2,reason:'Visita sem resultado desde 02/12/2026',canRecordVisit:true};
+  const contactWrites=[];
+  const contactClients=['Ativo','Encerrado','Sem vínculo'].map((name,index)=>({
+    id:'CRC-920'+(index+1),name:'Cliente sintético '+name,phone:'552499999920'+(index+1),
+    modality:'Compra',regions:'Centro',budget:'A definir',preferences:'Casa',nextAction:'Retorno sintético'
+  }));
+  const contactLeads=contactClients.slice(0,2).map((client,index)=>({
+    id:'LD-920'+(index+1),name:client.name,phone:client.phone,clientId:client.id,
+    property:'Imóvel sintético',value:100000,modality:'Compra',category:'Interessado',temp:'Morno',
+    stage:index===0?'Novo Lead':'Fechado',closeResult:index===0?null:'Perdido',history:[]
+  }));
+  const dayVisit={id:'LD-9102',name:'Visita Sintética',phone:'5524999900010',propertyCode:'YTI-9002',propertyTitle:'Apartamento sintético',
+    stage:'Visita Agendada',level:1,daysLate:2,reason:'Visita sem resultado desde 02/12/2026',canRecordVisit:true,canReschedule:true};
   const dayLead={id:'LD-9101',name:'Cliente sintético',propertyId:'YTI-9001',propertyCode:'YTI-9001',
-    stage:'Novo Lead',level:2,daysLate:0,reason:'Novo lead sem primeiro contato'};
-  const dayLate={id:'LD-9103',name:'Retorno sintético',stage:'Qualificação',level:4,daysLate:1,reason:'Retorno atrasado há 1 dia'};
+    stage:'Novo Lead',level:2,daysLate:0,reason:'Novo lead sem primeiro contato',canRecordVisit:false,canReschedule:false};
+  const dayLate={id:'LD-9103',name:'Retorno sintético',stage:'Qualificação',level:4,daysLate:1,reason:'Retorno atrasado há 1 dia',canReschedule:true};
   const todayVisit={...dayVisit,id:'LD-9104',name:'Compromisso sintético',level:5,daysLate:0};
   const dayModel={today:'2026-12-04',geradoEm:'2026-12-04T12:00:00Z',resumo:{atrasados:2,abertos:4,novos:1,novos24h:0,visitas:1},
     fila:[dayVisit,dayLead,dayLate,todayVisit],proximaAcao:dayVisit,agenda:[todayVisit],limits:{mobile:3,desktop:5},
@@ -104,6 +116,20 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         const {width,height,rgb}=socialPhoto;
         res.setHeader('Content-Type','image/svg+xml');
         return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'"><rect width="100%" height="100%" fill="rgb('+rgb.join(',')+')"/></svg>');
+      }
+      if (req.method==='POST' && url.pathname==='/api/public/contact') {
+        const chunks=[];
+        for await (const chunk of req)chunks.push(chunk);
+        const payload=JSON.parse(Buffer.concat(chunks).toString());
+        publicContacts.push(payload);
+        res.setHeader('Content-Type','application/json');
+        res.statusCode=payload.name==='Contato inválido'?400:201;
+        return res.end(JSON.stringify(res.statusCode===400?{error:'Contato inválido no teste.'}:{ok:true}));
+      }
+      if (req.method==='PATCH' && url.pathname==='/api/leads/LD-9101') {
+        priorityUpdated=true;
+        res.setHeader('Content-Type','application/json');
+        return res.end(JSON.stringify({...dayLead,followupAt:'2026-12-09',category:'Interessado',modality:'Compra'}));
       }
       if (url.pathname.startsWith('/api/media/file/')) {
         res.setHeader('Content-Type','image/webp');
@@ -188,8 +214,10 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           return res.end(JSON.stringify({...dayModel,agenda:[...dayModel.agenda,{...dayLead,canRecordVisit:true}]}));
         }
         const empty=req.headers.referer.includes('empty=1');
+        if(req.headers.referer.includes('pending=1'))return res.end(JSON.stringify({...dayModel,proximaAcao:dayLead}));
         return res.end(JSON.stringify(empty?{...dayModel,proximaAcao:null,fila:[],agenda:[],acervo:null,
-          resumo:{atrasados:0,abertos:0,novos:0,visitas:0}}:dayModel));
+          resumo:{atrasados:0,abertos:0,novos:0,visitas:0}}:priorityUpdated?
+            {...dayModel,fila:dayModel.fila.map(row=>row.id===dayLead.id?{...row,reason:'Retorno atualizado no teste'}:row)}:dayModel));
       } else if (req.headers.referer?.includes('menu=counts') && ['/api/crm/meu-dia','/api/leads','/api/clients','/api/properties','/api/blog-posts'].includes(url.pathname)) {
         res.setHeader('Content-Type','application/json');
         const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -221,6 +249,17 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           return res.end(JSON.stringify({error:'Blog indisponível no teste.'}));
         }
         return res.end(JSON.stringify({items:menuCountsEnabled?positive[url.pathname]:[]}));
+      } else if (req.headers.referer?.includes('contact-mode=1') && url.pathname==='/api/clients/CRC-9202' && req.method==='PATCH') {
+        const chunks=[];
+        for await(const chunk of req)chunks.push(chunk);
+        const body=JSON.parse(Buffer.concat(chunks).toString());
+        contactWrites.push(body);
+        contactClients[1].nextAction=body.next_action;
+        res.setHeader('Content-Type','application/json');
+        return res.end(JSON.stringify(contactClients[1]));
+      } else if (req.headers.referer?.includes('contact-mode=1') && ['/api/clients','/api/leads'].includes(url.pathname)) {
+        res.setHeader('Content-Type','application/json');
+        return res.end(JSON.stringify({items:url.pathname==='/api/clients'?contactClients:contactLeads}));
       } else if (url.pathname === '/api/crm/meu-dia') {
         res.setHeader('Content-Type','application/json');
         res.end(JSON.stringify({today:'2026-12-04',geradoEm:'2026-12-04T12:00:00Z',resumo:{atrasados:0,abertos:0,novos:0,visitas:0},fila:[],agenda:[],insights:[],limits:{mobile:4,desktop:7}}));
@@ -375,9 +414,99 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       menuTest.diagnostic(width+'×'+height+' · contagens 1/2/2/1 e quatro zeros ocultos');
     }
   });
+  if (!auditExp) await t.test('Contatos no Funil e Clientes, filtro de vínculos e próxima ação opcional', async () => {
+    const expectedCards=['crc-card-CRC-9202','crc-card-CRC-9203'];
+    for(const [width,height] of [[360,800],[390,844],[430,900],[768,1024],[1280,900]]){
+      const mobile=width<768;
+      await viewport(width,mobile,height);
+      const url=origin+'/app/?contact-mode=1';
+      await command('Page.navigate',{url});
+      await until(()=>evaluate("location.href==="+JSON.stringify(url)+" && !!document.querySelector('#lead-card-LD-9201')"));
+      const select=tab=>evaluate("switchMainTab("+JSON.stringify(tab)+")");
+      const checkContact=async selector=>{
+        const contact=await evaluate(`(() => {
+          const root=document.querySelector(${JSON.stringify(selector)});
+          const whatsapp=root.querySelector('.crm-contact-links .crm-whatsapp-action');
+          const phone=root.querySelector('.crm-phone-action');
+          const size=element=>[element.offsetWidth,element.offsetHeight];
+          const footer=root.querySelector('.crm-card-actions');
+          const controls=footer?[...footer.querySelectorAll('a,button')].filter(el=>el.offsetWidth):[];
+          const boxes=controls.map(el=>el.getBoundingClientRect());
+          const color=getComputedStyle(whatsapp);
+          return {text:whatsapp.textContent.trim(),label:whatsapp.getAttribute('aria-label'),
+            textVisible:getComputedStyle(whatsapp.querySelector('span')).display!=='none',
+            bar:footer?{
+              labels:controls.map(el=>el.getAttribute('aria-label')),
+              accessible:controls.every(el=>el.title&&el.getAttribute('aria-label')&&el.offsetHeight>=44&&el.offsetWidth>=44),
+              row:boxes.every(box=>Math.abs(box.top-boxes[0].top)<1),
+              gaps:boxes.slice(1).map((box,i)=>Math.round(box.left-boxes[i].right)),
+              fills:Math.abs(boxes.at(-1).right-footer.getBoundingClientRect().right)<1,
+              center:getComputedStyle(footer.querySelector('.crm-nowrap-action')).whiteSpace,
+              fixedControls:controls.filter(el=>!el.classList.contains('crm-nowrap-action')).every(el=>el.offsetWidth===44),
+              colors:[color.backgroundColor,color.color],
+              rounded:parseFloat(color.borderTopLeftRadius)>=22
+            }:null,
+            wa:new URL(whatsapp.href).hostname,phone:phone.getAttribute('href'),
+            visible:getComputedStyle(phone).display!=='none',whatsappSize:size(whatsapp),phoneSize:size(phone),
+            fits:root.scrollWidth<=root.clientWidth&&document.documentElement.scrollWidth<=innerWidth};
+        })()`);
+        assert.deepEqual([contact.text,contact.label,contact.wa],['Chamar no WhatsApp','Chamar no WhatsApp','wa.me']);
+        assert.match(contact.phone,/^tel:\+55\d{10,11}$/);
+        assert.equal(contact.visible,mobile);
+        assert.ok(contact.whatsappSize.every(size=>size>=44) && contact.fits,JSON.stringify({width,selector,...contact}));
+        if(mobile)assert.ok(contact.phoneSize.every(size=>size>=44));
+        if(contact.bar){
+          const isLead=selector.startsWith('#lead-card-');
+          assert.equal(contact.textVisible,false);
+          assert.deepEqual(contact.bar.labels,[
+            'Chamar no WhatsApp',...(mobile?['Ligar']:[]),...(isLead?['Mover Etapa','Detalhes do Lead']:['Contato Feito','Editar cliente'])
+          ]);
+          assert.ok(contact.bar.accessible&&contact.bar.row&&contact.bar.fills&&contact.bar.fixedControls&&contact.bar.rounded);
+          assert.ok(contact.bar.gaps.every(gap=>gap===8));
+          assert.equal(contact.bar.center,'nowrap');
+          assert.deepEqual(contact.bar.colors,['rgb(37, 211, 102)','rgb(255, 255, 255)']);
+        }else assert.equal(contact.textVisible,true);
+      };
+      await select('funil');
+      await checkContact('#lead-card-LD-9201');
+      await evaluate("openLeadDetail('LD-9201')");
+      await checkContact('#lead-detail-modal');
+      await evaluate("closeModal('lead-detail-modal')");
+      await select('crc');
+      assert.ok(await evaluate(`(() => {
+        const row=document.querySelector('.crm-client-status-filters');
+        const buttons=[...row.querySelectorAll('button')];
+        return buttons.length===5 && row.scrollWidth<=row.clientWidth &&
+          buttons.every(button=>button.offsetWidth>=44&&button.offsetHeight>=44&&button.scrollWidth<=button.clientWidth&&button.offsetTop===buttons[0].offsetTop);
+      })()`));
+      await checkContact('#crc-card-CRC-9202');
+      await evaluate("document.querySelector('[data-crc=no-active-leads]').click()");
+      assert.deepEqual(await evaluate("[...document.querySelectorAll('#crc-cards-grid article')].map(card=>card.id).sort()"),expectedCards);
+      assert.equal(await evaluate("document.querySelector('[data-crc=no-active-leads]').getAttribute('aria-pressed')"),'true');
+      await evaluate("openEditClient('CRC-9202')");
+      await checkContact('#new-crc-modal');
+      assert.equal(await evaluate("document.getElementById('crc-next-action').required"),false);
+      if(width===360){
+        await evaluate("(() => {const field=document.getElementById('crc-next-action');field.value='';field.form.requestSubmit();})()");
+        await until(()=>contactWrites.length===1);
+        await until(()=>evaluate("document.getElementById('new-crc-modal').classList.contains('hidden')"));
+        assert.equal(contactWrites[0].next_action,'');
+      }else{
+        assert.equal(await evaluate("document.getElementById('crc-next-action').value"),'');
+        await evaluate("closeModal('new-crc-modal')");
+      }
+      await evaluate("leads=[]; renderCrc()");
+      assert.equal(await evaluate("document.querySelectorAll('#crc-cards-grid article').length"),3);
+      await evaluate("document.querySelector('[data-crc=Todos]').click()");
+      assert.equal(await evaluate("document.querySelectorAll('#crc-cards-grid article').length"),3);
+      assert.deepEqual(await evaluate('window.crmConsoleErrors'),[]);
+    }
+  });
   if (!auditExp) await t.test('Meu Dia: sete blocos, ações e isolamento', async dayTest => {
-    for (const [width,height] of [[360,800],[390,844],[768,1024],[1440,900]]) {
-      await viewport(width,false,height);
+    for (const [width,height] of [[360,800],[390,844],[430,900],[1280,900]]) {
+      const touch=width<768;
+      await viewport(width,touch,height);
+      await command('Emulation.setTouchEmulationEnabled',{enabled:touch});
       const url=origin+'/app/?meu-dia=redesign';
       await command('Page.navigate',{url});
       await until(()=>evaluate("location.href==="+JSON.stringify(url)+" && !!document.querySelector('[data-dia-block=depoimentos]')"));
@@ -390,13 +519,44 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
           cols:[columns('.meu-dia-indicators'),columns('.meu-dia-work'),columns('.meu-dia-portfolio-grid')],
           kpis:[...view.querySelectorAll('.meu-dia-indicator strong')].map(el=>el.textContent),
           hero:view.querySelector('.meu-dia-start').innerText, agenda:view.querySelector('[data-dia-block=agenda]').innerText,
-          funnel:view.querySelector('.meu-dia-funnel-status').innerText, top:view.querySelector('.meu-dia-heading').innerText,
+          funnel:!!view.querySelector('.meu-dia-funnel-status'), top:view.querySelector('.meu-dia-heading').innerText,
+          priorityCopy:view.querySelector('[data-dia-block=fila] > p').textContent,
           caption:[...view.querySelectorAll('.meu-dia-indicator small')].map(el=>el.textContent),
           heroBorder:getComputedStyle(view.querySelector('.meu-dia-start')).borderInlineStartWidth,
           heroFlow:columns('.meu-dia-hero-body'),
+          actions:(()=>{
+            const group=view.querySelector('[data-dia-priority-actions]');
+            const css=getComputedStyle(group);
+            const bounds=group.getBoundingClientRect();
+            const buttons=[...group.querySelectorAll('button')];
+            const luminance=color=>color.match(/[\\d.]+/g).slice(0,3).map(Number).map(c=>c/255)
+              .map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4)
+              .reduce((sum,channel,index)=>sum+channel*[.2126,.7152,.0722][index],0);
+            return {display:css.display,gap:css.gap,columns:css.gridTemplateColumns.split(' ').length,
+              labels:buttons.map(button=>button.textContent),
+              icons:buttons.map(button=>[button.querySelector('svg')?.getAttribute('class'),button.querySelector('svg')?.getAttribute('aria-hidden')]),
+              rightAligned:Math.abs(bounds.right-group.parentElement.getBoundingClientRect().right)<1,
+              stacked:buttons.every((button,i)=>i===0||Math.abs(button.getBoundingClientRect().top-buttons[i-1].getBoundingClientRect().bottom-8)<1),
+              allEnabled:buttons.every(button=>!button.disabled),
+              visit:[buttons[0].getAttribute('aria-label'),buttons[0].title],
+              equalWidths:new Set(buttons.map(button=>Math.round(button.getBoundingClientRect().width))).size===1,
+              rows:new Set(buttons.map(button=>button.getBoundingClientRect().top)).size,
+              fits:buttons.every(button=>{
+                const box=button.getBoundingClientRect();
+                return box.width>=44&&box.height>=44&&box.left>=bounds.left&&box.right<=bounds.right&&button.scrollWidth<=button.clientWidth;
+              }),
+              contrast:buttons.every(button=>{
+                const style=getComputedStyle(button);
+                const [dark,light]=[luminance(style.color),luminance(style.backgroundColor)].sort((a,b)=>a-b);
+                return (light+.05)/(dark+.05)>=4.5;
+              })};
+          })(),
+          mobileLogout:getComputedStyle(view.querySelector('.meu-dia-lock')).display!=='none',
           filterButtons:[...view.querySelectorAll('.meu-dia-filters button')].map(el=>[el.textContent,el.getAttribute('aria-pressed')]),
           filterGap:getComputedStyle(view.querySelector('.meu-dia-filters')).gap,
-          rightStack:view.querySelector('.meu-dia-side').children[1].classList.contains('meu-dia-funnel-status'),
+          agendaOnly:view.querySelector('.meu-dia-work').lastElementChild.dataset.diaBlock==='agenda',
+          portfolioOrder:[...view.querySelectorAll('.meu-dia-collection')].every(card=>
+            card.querySelector('dl').nextElementSibling.classList.contains('meu-dia-latest')),
           nowrap:getComputedStyle(view.querySelector('.meu-dia-row-title')).overflowWrap==='normal',
           acervo:view.querySelector('.meu-dia-portfolio').innerText,
           views:[...view.querySelectorAll('.meu-dia-views strong')].map(el=>el.textContent),
@@ -412,11 +572,22 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       assert.deepEqual(view.filterButtons,[['Todos','true'],['Visitas','false'],['Retornos','false']]);
       assert.equal(view.filterGap,'8px');
       assert.equal(view.heroBorder,'4px');
-      assert.equal(view.heroFlow,width>=1024?2:1);
-      assert.ok(view.nowrap&&view.rightStack);
-      assert.match(view.top,/Resende e Região[\s\S]*Olá, Iêda\. Hoje o foco é recuperar 2 retornos[\s\S]*CRECI-RJ 112406/);
+      assert.equal(view.heroFlow,2);
+      assert.ok(view.nowrap&&view.agendaOnly&&view.portfolioOrder);
+      assert.match(view.top,/Resende e Região[\s\S]*Olá, Iêda\. Hoje o foco é recuperar 2 retornos/);
+      assert.doesNotMatch(view.top,/Corretora de Imóveis|CRECI-RJ 112406/);
+      assert.equal(view.mobileLogout,width<1024);
+      assert.deepEqual(view.actions.labels,['Registrar visita','Registrar retorno','Abrir lead']);
+      assert.deepEqual(view.actions.visit,['Registrar visita','Registrar visita']);
+      assert.deepEqual(view.actions.icons,['clipboard-pen','message-square-quote','book-user']
+        .map(icon=>['lucide lucide-'+icon,'true']));
+      assert.ok(view.actions.rightAligned&&view.actions.allEnabled&&view.actions.stacked);
+      assert.ok(view.actions.fits && view.actions.contrast && view.actions.equalWidths);
+      assert.equal(view.actions.gap,'8px');
+      assert.deepEqual([view.actions.display,view.actions.columns,view.actions.rows],['grid',1,3]);
       assert.match(view.hero,/COMECE POR AQUI • LEAD #1 EM PRIORIDADE/);
-      assert.match(view.funnel,/Status no Funil \/ CRM[\s\S]*Atualizado agora[\s\S]*Tempo médio até a primeira nota/);
+      assert.equal(view.funnel,false);
+      assert.equal(view.priorityCopy,'Ordenada por risco de perda: 1º Visita sem desfecho – 2º Lead Aguardando qualificação – 3º Follow-up atrasado.');
       assert.deepEqual(view.queue.slice(0,3),['LD-9102','LD-9101','LD-9103']);
       assert.ok(view.queue.length===view.reasons.length && view.reasons.every(reason=>reason.startsWith('Critério: ')));
       assert.match(view.hero,/Atrasado[\s\S]*Visita pendente[\s\S]*Visita Sintética · YTI-9002/);
@@ -435,9 +606,71 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       assert.equal(await evaluate("document.activeElement.dataset.diaId"),'returns');
       assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-dia-block=fila] .meu-dia-order')].map(el=>el.textContent)"),['#2','#3']);
       await filter('all');
+      const queueActions=await evaluate(`['LD-9102','LD-9101','LD-9103'].map(id=>{
+        const group=document.querySelector('[data-dia-block=fila] li[data-dia-id='+id+'] .meu-dia-row-actions');
+        const buttons=[...group.querySelectorAll('button')];
+        const boxes=buttons.map(button=>button.getBoundingClientRect());
+        return {
+          labels:buttons.map(button=>button.getAttribute('aria-label')),
+          icons:buttons.map(button=>[button.querySelector('svg').getAttribute('class'),button.querySelector('svg').getAttribute('aria-hidden')]),
+          stacked:boxes.every((box,i)=>i===0||Math.abs(box.top-boxes[i-1].bottom-8)<1),
+          rightAligned:Math.abs(group.getBoundingClientRect().right-group.parentElement.getBoundingClientRect().right)<1,
+          touch:buttons.every(button=>button.offsetWidth>=44&&button.offsetHeight>=44&&button.scrollWidth<=button.clientWidth&&!button.disabled)
+        };
+      })`);
+      for(const [i,labels,icons] of [
+        [0,['Registrar visita','Abrir lead'],['clipboard-pen','book-user']],
+        [1,['Retomar','Abrir lead'],['message-square-quote','book-user']],
+        [2,['Retomar','Abrir lead'],['message-square-quote','book-user']]
+      ]){
+        assert.deepEqual(queueActions[i],{labels,icons:icons.map(icon=>['lucide lucide-'+icon,'true']),stacked:true,rightAligned:true,touch:true});
+      }
+      const activate=async selector=>{
+        const box=await evaluate(`(() => {
+          const target=document.querySelector(${JSON.stringify(selector)});
+          target.scrollIntoView({block:'center'});
+          const rect=target.getBoundingClientRect();
+          const x=Math.round(rect.x+rect.width/2),y=Math.round(rect.y+rect.height/2);
+          return {x,y,hit:target.contains(document.elementFromPoint(x,y)),label:target.textContent};
+        })()`);
+        assert.ok(box.hit,width+'px · '+box.label);
+        const {x,y}=box;
+        if(touch){
+          await command('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+          await command('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        }else{
+          for(const type of ['mousePressed','mouseReleased'])await command('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});
+        }
+      };
+      const actionChecks=[
+        ['.meu-dia-start [data-dia-action=registrar-visita]','Registrar visita'],
+        ['.meu-dia-start [data-dia-action=registrar-retorno]','Registrar retorno'],
+        ['[data-dia-block=fila] [data-dia-action=registrar-retorno][data-dia-id=LD-9101]','Registrar retorno']
+      ];
+      for(const [selector,title] of actionChecks){
+        await activate(selector);
+        await until(()=>evaluate("document.getElementById('meu-dia-sheet').open"));
+        assert.equal(await evaluate("document.getElementById('meu-dia-sheet-title').textContent"),title);
+        if(selector==='.meu-dia-start [data-dia-action=registrar-retorno]'){
+          const message=await evaluate("new URL(document.querySelector('#meu-dia-contact-actions a').href).searchParams.get('text')");
+          assert.match(message,/^Olá Visita, aqui é a Iêda/);
+        }
+        await evaluate("document.querySelector('#meu-dia-sheet [data-meu-dia-close]').click()");
+        await until(()=>evaluate("!document.getElementById('meu-dia-sheet').open"));
+      }
+      await activate('[data-dia-block=fila] [data-dia-action=abrir-lead][data-dia-id=LD-9101]');
+      await until(()=>evaluate("!document.getElementById('lead-detail-modal').classList.contains('hidden')"));
+      assert.equal(await evaluate("document.body.dataset.crmTab"),'dia');
+      assert.match(await evaluate("document.getElementById('lead-detail-content').innerText"),/Cliente sintético/);
+      if(width===360)await evaluate("saveLeadFollowup('LD-9101','2026-12-09')");
+      await key('keyDown','Escape','Escape',27);
+      await key('keyUp','Escape','Escape',27);
+      await until(()=>evaluate("document.getElementById('lead-detail-modal').classList.contains('hidden') && !document.getElementById('app-shell').inert && document.getElementById('crm-today-status').textContent===''"));
       if(width===360) {
+        assert.ok(priorityUpdated);
+        assert.match(await evaluate("document.querySelector('[data-dia-block=fila]').innerText"),/Retorno atualizado no teste/);
         await until(()=>evaluate("leads.some(lead=>lead.id==='LD-9101')"));
-        for(const [route,title] of [['registrar-visita','Registrar resultado da visita'],['registrar-retorno','Registrar retorno'],['reagendar','Reagendar']]){
+        for(const [route,title] of [['registrar-visita','Registrar visita'],['registrar-retorno','Registrar retorno']]){
           await evaluate("document.querySelector('.meu-dia-start [data-dia-action="+route+"]').click()");
           assert.equal(await evaluate("document.getElementById('meu-dia-sheet-title').textContent"),title);
           await evaluate("document.querySelector('#meu-dia-sheet [data-meu-dia-close]').click()");
@@ -465,13 +698,90 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       }
       await until(()=>evaluate("document.getElementById('crm-report-status').dataset.state==='valid'"));
       assert.deepEqual(await evaluate('window.crmConsoleErrors'),[]);
-      dayTest.diagnostic(width+'×'+height+' · 7 blocos, logos e navegação sem rolagem horizontal no Meu Dia');
+      const pendingUrl=url+'&pending=1';
+      await command('Page.navigate',{url:pendingUrl});
+      await until(()=>evaluate("location.href==="+JSON.stringify(pendingUrl)+" && !!document.querySelector('[data-dia-priority-actions]')"));
+      const pending=await evaluate(`(() => {
+        const group=document.querySelector('[data-dia-priority-actions]');
+        const buttons=[...group.querySelectorAll('button')];
+        const actions=buttons.map(control=>control.textContent);
+        const fits=buttons.every(control=>!control.disabled&&control.offsetWidth>=44&&control.offsetHeight>=44&&control.scrollWidth<=control.clientWidth);
+        const forged=document.createElement('button');
+        forged.dataset.diaAction='reagendar';
+        forged.dataset.diaId='LD-9101';
+        group.append(forged);
+        forged.click();
+        forged.remove();
+        return {actions,fits,overflow:document.documentElement.scrollWidth>innerWidth,opened:document.getElementById('meu-dia-sheet').open};
+      })()`);
+      assert.deepEqual(pending,{actions:['Registrar retorno','Abrir lead'],fits:true,overflow:false,opened:false});
+      assert.deepEqual(await evaluate('window.crmConsoleErrors'),[]);
+      dayTest.diagnostic(width+'×'+height+' · ações com 1º contato e pendente, sem rolagem horizontal');
     }
+    await command('Emulation.setTouchEmulationEnabled',{enabled:false});
     await command('Page.navigate',{url:origin+'/app/?meu-dia=redesign&empty=1'});
     await until(()=>evaluate("location.search.includes('empty=1') && !!document.querySelector('[data-dia-block=agenda] .meu-dia-empty')"));
     assert.match(await evaluate("document.querySelector('[data-dia-block=critico]').innerText"),/Sem pendências críticas/);
     assert.match(await evaluate("document.querySelector('[data-dia-block=agenda] .meu-dia-empty').innerText"),/Sem visitas marcadas hoje/);
     assert.equal(await evaluate("document.querySelector('[data-dia-block=blog] .meu-dia-views strong').textContent"),'0');
+  });
+  if (!auditExp) await t.test('Vitrine: contato confirmado fecha os detalhes e preserva os eventos', async () => {
+    await viewport(390,true);
+    const home=origin+'/?properties=1';
+    await command('Page.navigate',{url:home});
+    await until(()=>evaluate("location.href==="+JSON.stringify(home)+" && !!document.querySelector('[data-property-modal-code]')"));
+    const code=await evaluate("document.querySelector('[data-property-modal-code]').dataset.propertyModalCode");
+    const submit=async name=>evaluate(`(() => {
+      const form=document.getElementById('interest-form');
+      document.getElementById('interest-name').value=${JSON.stringify(name)};
+      document.getElementById('interest-phone').value='(24) 99999-0000';
+      return submitInterest({preventDefault(){}},${JSON.stringify(code)});
+    })()`);
+    await evaluate(`(() => {
+      window.interestEvents=[];
+      window.YTIAnalytics.track=(event,property,origin)=>interestEvents.push([event,property.codigo,origin]);
+      window.fakeWhatsApp={closed:false,location:{},close(){this.closed=true}};
+      window.open=()=>fakeWhatsApp;
+      openPropertyModal(${JSON.stringify(code)});
+    })()`);
+    assert.notEqual(await evaluate('location.href'),origin+'/');
+    await submit('Contato inválido');
+    assert.equal(await evaluate("document.getElementById('property-modal').classList.contains('hidden')"),false);
+    assert.equal(await evaluate('fakeWhatsApp.closed'),true);
+    await evaluate("interestEvents.length=0; fakeWhatsApp.closed=false;");
+    await submit('Contato sintético');
+    assert.equal(await evaluate('location.href'),origin+'/');
+    assert.deepEqual(await evaluate("interestEvents"),[['lead_whatsapp',code,'interest_form'],['whatsapp_click',code,'interest_form']]);
+    assert.equal(publicContacts.at(-1).property_code,code);
+    assert.equal(publicContacts.length,2);
+    assert.match(await evaluate("fakeWhatsApp.location.href"),/^https:\/\/wa\.me\//);
+    assert.ok(await evaluate("document.getElementById('property-modal').classList.contains('hidden') && document.body.style.overflow!=='hidden' && !history.state?.yolandaProperty && document.documentElement.scrollWidth<=innerWidth"));
+    assert.deepEqual(await evaluate('window.crmConsoleErrors'),[]);
+  });
+  if (!auditExp) await t.test('Vitrine: captação limita ambos os campos a 500 caracteres', async () => {
+    const url=origin+'/?cap=154';
+    await command('Page.navigate',{url});
+    await until(()=>evaluate("location.href==="+JSON.stringify(url)+" && typeof handleOwnerSubmit==='function'"));
+    const submitOwner=async(field,length)=>evaluate(`(() => {
+      document.getElementById('owner-name').value='Proprietário Sintético';
+      document.getElementById('owner-phone').value='(24) 99999-0000';
+      for(const id of ['owner-type','owner-notes'])document.getElementById(id).value='x'.repeat(id===${JSON.stringify(field)}?${length}:500);
+      window.open=()=>({closed:false,location:{}});
+      const form=document.getElementById('owner-type').form;
+      return handleOwnerSubmit({target:form,preventDefault(){}});
+    })()`);
+    assert.deepEqual(await evaluate("['owner-type','owner-notes'].map(id=>document.getElementById(id).maxLength)"),[500,500]);
+    const before=publicContacts.length;
+    for(const field of ['owner-type','owner-notes']){
+      await submitOwner(field,501);
+      assert.equal(await evaluate('document.activeElement.id'),field);
+      assert.equal(publicContacts.length,before);
+    }
+    await submitOwner('owner-notes',500);
+    assert.equal(publicContacts.length,before+1);
+    const owner=publicContacts.at(-1);
+    assert.deepEqual([owner.kind,owner.what.length,owner.message.length],['proprietario',500,500]);
+    assert.deepEqual(await evaluate('window.crmConsoleErrors'),[]);
   });
   if (!auditExp) await t.test('Inteligência Web: tendências responsivas na tela e no A4', async webTest => {
   const assertPublicReport = async selector => {
@@ -479,14 +789,43 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     for(const content of report) assert.doesNotMatch(content,/\bRF-\d+\b/i,selector);
   };
   const webUrl=(process.env.YTI_CHECK_EXP_WEB==='1'?exp:origin)+'/app/?web=414';
-  for (const [width,height] of [[360,800],[390,844],[768,1024],[1280,850],[1440,900]]) {
+  for (const [width,height] of [[360,800],[390,844],[430,900],[768,1024],[1280,850],[1440,900]]) {
     await viewport(width,false,height);
     await command('Page.navigate',{url:webUrl});
     await until(()=>evaluate("location.href === "+JSON.stringify(webUrl)+" && typeof window.loadCrmReport === 'function'"));
     await evaluate("document.querySelector('[data-crm-module=inteligencia]').click()");
     await until(()=>evaluate("document.getElementById('crm-report-status').dataset.state === 'valid'"));
     assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth && document.querySelector('#view-analytics').scrollWidth <= innerWidth"),width+'px Inteligência Web');
-    assert.ok(await evaluate("[...document.querySelectorAll('#view-analytics button, #view-analytics select')].every(control=>control.getBoundingClientRect().height >= 44)"));
+    assert.ok(await evaluate("[...document.querySelectorAll('#view-analytics button, #view-analytics select')].filter(control=>control.getClientRects().length).every(control=>control.getBoundingClientRect().height >= 44)"));
+    const collapseState=()=>evaluate("([document.querySelectorAll('[data-web-section][open]').length, document.getElementById('crm-glossary').hidden, document.getElementById('crm-report-expand').hidden])");
+    assert.deepEqual(await collapseState(),[0,true,false]);
+    const toolbar=await evaluate(`(() => {
+      const controls=document.querySelector('.crm-export-actions');
+      const expand=document.getElementById('crm-report-expand');
+      const titles=[...document.querySelectorAll('[data-web-section] > summary, #crm-glossary-eyebrow')];
+      const luminance=value=>value.match(/[\\d.]+/g).slice(0,3).map(Number).map(channel=>channel/255)
+        .map(channel=>channel<=.04045?channel/12.92:((channel+.055)/1.055)**2.4)
+        .reduce((sum,channel,index)=>sum+channel*[.2126,.7152,.0722][index],0);
+      return {onlyButtons:controls.children.length===2&&[...controls.children].every(el=>el.tagName==='BUTTON'),
+        icon:!!expand.querySelector('.lucide-chevrons-up-down'),
+        touch:[...controls.children].every(el=>el.offsetWidth>=44&&el.offsetHeight>=44),
+        label:expand.textContent.trim(),
+        colors:titles.map(title=>getComputedStyle(title).color),
+        contrast:titles.every(title=>{
+          const styles=getComputedStyle(title);
+          const background=title.closest('.web-glossary')??title;
+          return (luminance(getComputedStyle(background).backgroundColor)+.05)/(luminance(styles.color)+.05)>=4.5;
+        })};
+    })()`);
+    assert.deepEqual(toolbar,{onlyButtons:true,icon:true,touch:true,label:'Expandir tudo',
+      colors:Array(5).fill('rgb(147, 62, 41)'),contrast:true});
+    await evaluate("document.getElementById('crm-report-expand').click()");
+    assert.deepEqual(await collapseState(),[4,false,false]);
+    await evaluate("document.getElementById('crm-report-expand').click()");
+    assert.deepEqual(await collapseState(),[0,true,false]);
+    await evaluate("document.getElementById('crm-report-expand').click()");
+    assert.deepEqual(await collapseState(),[4,false,false]);
+    assert.ok(await evaluate("!!document.querySelector('#crm-report-refresh .lucide-refresh-cw') && !!document.querySelector('#crm-report-pdf .lucide-file-chart-column')"));
     assert.match(await evaluate("document.getElementById('crm-environment').textContent"),/EXP.*4\.14\.0.*GA4 sintético/);
     assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Estoque baixo/);
     const executive=await evaluate("(() => { const section=document.querySelector('.crm-week-summary'); const grid=document.querySelector('.web-executive-kpis'); return {title:section.querySelector('h2').textContent, eyebrow:section.querySelector('.web-executive-eyebrow').textContent, period:section.querySelector('.web-executive-period').textContent, scope:section.querySelector('.web-executive-scope').textContent, reading:[...section.querySelectorAll('ol strong')].map(el=>el.textContent), labels:[...grid.querySelectorAll('dt')].map(el=>el.textContent), sources:[...grid.querySelectorAll('.web-executive-source')].map(el=>el.textContent), deltas:grid.querySelectorAll('.web-executive-delta').length, cols:getComputedStyle(grid).gridTemplateColumns.split(' ').length, boxes:getComputedStyle(section.querySelector('.web-executive-overview')).gridTemplateColumns.split(' ').length, contact:grid.querySelector('.web-executive-kpi-contact dt').textContent, looks:[getComputedStyle(section.querySelector('.web-executive-eyebrow')).color,getComputedStyle(section.querySelector('h2')).color,getComputedStyle(section.querySelector('.web-executive-card')).backgroundColor,getComputedStyle(section.querySelector('.web-executive-card')).borderColor]}; })()");
@@ -537,7 +876,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.doesNotMatch(commercial.text,/Imóveis encerrados ou inativos|Códigos sem correspondência no estoque/);
     assert.match(commercial.text,/REGRA R2: ≥ 10 VIEWS E ≤ 1 LEAD/);
     const prototype=await evaluate("(() => { const s=document.querySelector('.web-commercial'); const list=selector=>[...s.querySelectorAll(selector)].map(el=>el.textContent); const row=[...s.querySelectorAll('.web-commercial-efficiency tbody tr')].find(el=>el.cells[0].textContent==='YTI-9001'); return {assets:['link[href*=hub]','script[src*=hub]'].map(sel=>{ const el=document.querySelector(sel);return el.href??el.src; }),eyebrow:s.querySelector('.web-executive-eyebrow').textContent,labels:list('.web-commercial-operation-metrics dt'),sla:list('.web-commercial-response-metrics dt'),pills:list('.web-commercial-efficiency .web-commercial-pill'),reviews:list('.web-commercial-alert li strong'),leadHeaders:list('.web-commercial-leads th'),row:row?[...row.cells].map(el=>el.textContent):[]}; })()");
-    assert.deepEqual(prototype.assets.map(url=>new URL(url).searchParams.get('rev')),['13','11']);
+    assert.deepEqual(prototype.assets.map(url=>new URL(url).searchParams.get('rev')),['24','13']);
     assert.equal(prototype.eyebrow,'5. PORTFÓLIO & OPERAÇÃO COMERCIAL');
     assert.deepEqual(prototype.labels,['Recebidos (Fluxo)','Abertos (Estoque)','Sem 1º Contato','Pendentes Follow-up','Ganhos / Perdidos','Captações (Fluxo)']);
     assert.deepEqual(prototype.sla,['Média','Mediana','Cobertura']);
@@ -618,6 +957,41 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.ok(await evaluate("document.querySelector('.web-read-link').getBoundingClientRect().height >= 44 && !!document.getElementById('web-crm')"));
     assert.doesNotMatch(await evaluate("document.getElementById('crm-report-data').textContent"),/5500000000|Cliente Sintético|Fila de retorno/);
   }
+  await evaluate(`(async () => {
+    const original=api;
+    api=async path=>{
+      const model=await original(path);
+      model.ga4.channels=[
+        {name:'Canal Z',sessions:20,users:10,leads:1,rate:.05},
+        {name:'Canal A',sessions:10,users:5,leads:2,rate:.2},
+        {name:'Canal B',sessions:20,users:12,leads:2,rate:.1}
+      ];
+      model.d1.metrics.latest=[
+        {code:'YTI-9001',type:'Interessado',stage:'Novo Lead',day:'2026-12-04',firstContactMissing:true},
+        {code:'YTI-9002',type:'Interessado',stage:'Qualificação',day:'2026-12-03',firstContactMissing:false}
+      ];
+      return model;
+    };
+    try{await window.loadCrmReport()}finally{api=original}
+  })()`);
+  const selection=async(id,value)=>evaluate(`(() => {
+    const control=document.getElementById(${JSON.stringify(id)});
+    control.value=${JSON.stringify(value)};
+    control.dispatchEvent(new Event('change',{bubbles:true}));
+    return [document.activeElement.id,document.getElementById(${JSON.stringify(id)}).value,
+      document.querySelectorAll('[data-web-section][open]').length];
+  })()`);
+  const readSort=()=>evaluate("[...document.querySelectorAll('.web-acquisition tbody tr')].map(row=>row.cells[0].textContent)");
+  for(const [mode,first] of [['rate','Canal A'],['sessions','Canal B'],['leads','Canal B']]){
+    assert.deepEqual(await selection('web-sort',mode),['web-sort',mode,4]);
+    const channels=await readSort();
+    assert.equal(channels[0],first);
+    assert.equal(channels.at(-1),'Não atribuído (D1)');
+  }
+  for(const [mode,expected] of [['pending',['YTI-9001']],['responded',['YTI-9002']],['all',['YTI-9001','YTI-9002']]]){
+    assert.deepEqual(await selection('web-response-filter',mode),['web-response-filter',mode,4]);
+    assert.deepEqual(await evaluate("[...document.querySelectorAll('.web-commercial-leads tbody tr')].map(row=>row.cells[0].textContent)"),expected);
+  }
   await evaluate("document.getElementById('crm-report-period').value='30';document.getElementById('crm-report-period').dispatchEvent(new Event('change'))");
   await until(()=>evaluate("document.querySelector('#crm-report-status').dataset.state==='valid'"));
   assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.web-retention-grid > div:nth-child(2) th'), th=>th.textContent)"),
@@ -640,10 +1014,11 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     assert.match(await evaluate("document.querySelector('.web-executive-signal-title').textContent"),new RegExp(label));
   }
   await evaluate("window.loadCrmReport()");
-  await evaluate("document.getElementById('crm-glossary-toggle').click()");
-  for(const [width,height] of [[360,800],[390,844],[768,1024],[1440,900]]) for(const mode of ['summary','full']) {
+  await evaluate("document.getElementById('crm-report-expand').click()");
+  for(const [width,height] of [[360,800],[390,844],[768,1024],[1440,900]]) {
     await viewport(width,false,height);
-    await evaluate("document.getElementById('crm-print-mode').value="+JSON.stringify(mode)+";document.getElementById('crm-report-pdf').click()");
+    await evaluate("document.getElementById('crm-report-pdf').click()");
+    assert.match(await evaluate("document.getElementById('crm-print-title').textContent"),/Relatório completo/);
     assert.ok(await evaluate("document.getElementById('app-shell').inert && !document.getElementById('crm-print').hidden"));
     const printGlossary=await evaluate(`(() => {
       const glossary=document.querySelector('#crm-print .web-print-glossary');
@@ -655,8 +1030,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     await assertPublicReport('#crm-print');
     assert.ok(await evaluate("document.getElementById('crm-print').scrollWidth <= innerWidth"));
     assert.equal(await evaluate("document.querySelectorAll('#crm-print .web-executive-kpi').length"),10);
-    assert.equal(await evaluate("!!document.querySelector('#crm-print .web-acquisition-table')"),mode==='full');
-    assert.equal(await evaluate("!!document.querySelector('#crm-print .web-retention')"),mode==='full');
+    assert.ok(await evaluate("!!document.querySelector('#crm-print .web-acquisition-table') && !!document.querySelector('#crm-print .web-retention')"));
     assert.equal(await evaluate("document.querySelectorAll('#crm-print .web-market-card').length"),3);
     if (process.env.YTI_CHECK_EXP_WEB!=='1') {
       await command('Emulation.setEmulatedMedia',{media:'print'});
@@ -668,8 +1042,8 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     const pdf=Buffer.from(printed.data,'base64').toString('latin1');
     const pages=[...pdf.matchAll(/\/Type\s*\/Page\b/g)].length;
     assert.match(pdf,/\/MediaBox\s*\[0 0 59[45][.\d]* 84[12][.\d]*\]/);
-    assert.ok(mode==='summary'?pages>=2&&pages<=3:pages>=3,mode+' A4 · '+pages+' páginas');
-    webTest.diagnostic('Inteligência Web · '+width+'px · '+mode+' A4 '+pages+' páginas · sem referências internas');
+    assert.ok(pages>=3,'PDF completo A4 · '+pages+' páginas');
+    webTest.diagnostic('Inteligência Web · '+width+'px · PDF completo A4 '+pages+' páginas · sem referências internas');
     await evaluate("document.getElementById('crm-print-close').click()");
   }
 

@@ -46,11 +46,19 @@
             }
         }
 
+        function activeCrmLeads() {
+            // As listas do CRM já excluem registros com deleted_at preenchido.
+            return leads.filter(lead => !closedMenuStages.has(lead.stage) && !lead.closeResult && !lead.closedAt);
+        }
+
+        function crmClientIdsWithActiveLeads(active = activeCrmLeads()) {
+            return new Set(active.map(lead => lead.clientId).filter(Boolean));
+        }
+
         function updateCrmLeadMenuCounts(today = todayBR()) {
-            // As três listas do CRM já excluem registros com deleted_at preenchido.
-            const active = leads.filter(lead => !closedMenuStages.has(lead.stage) && !lead.closeResult && !lead.closedAt);
+            const active = activeCrmLeads();
             const overdue = active.filter(lead => lead.followupAt && lead.followupAt < today);
-            const clientsWithLeads = new Set(active.map(lead => lead.clientId).filter(Boolean));
+            const clientsWithLeads = crmClientIdsWithActiveLeads(active);
             const activeClients = new Set(crcClients.filter(client => clientsWithLeads.has(client.id)).map(client => client.id));
             setCrmMenuCount('funil', overdue.length);
             setCrmMenuCount('crc', activeClients.size);

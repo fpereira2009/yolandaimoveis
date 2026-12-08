@@ -322,16 +322,42 @@ assert.ok(!detached.corpo_md.includes(upload.item.url) && !detached.corpo_html.i
 assert.equal((await changeImage('DELETE')).status,404);
 assert.equal((await articlePage({env,params:{slug:draft.slug}})).status,404);
 assert.doesNotMatch(await (await sitemap({env:production})).text(), new RegExp('/blog/'+draft.slug));
+const sharedBlogKey=upload.item.url.slice('/api/media/file/'.length);
+db.prepare('UPDATE properties SET photo_url=? WHERE id=2').run(upload.item.url);
 const keysBefore = bucket.size;
 await call(main,'DELETE','blog-posts/'+draft.id);
-assert.equal(bucket.size,keysBefore);
+assert.equal(bucket.size,keysBefore-1);
+assert.ok(bucket.has(sharedBlogKey),'referência de imóvel ativo preservada');
 assert.equal(db.prepare('SELECT COUNT(*) AS n FROM blog_orphan_images').get().n,1);
-const orphanResponse = await media({env,params:{path:['blog-orphans']},request:new Request(
-  'https://preview.example.test/api/media/blog-orphans?key=' + encodeURIComponent(upload.item.url.slice('/api/media/file/'.length)),
-  {method:'DELETE',headers:authHeaders()})});
-assert.equal(orphanResponse.status,200);
+await call(media,'DELETE','media/blog-orphans',null,404);
+db.prepare("UPDATE properties SET photo_url='' WHERE id=2").run();
+R2.delete=async()=>{throw new Error('Falha sintética no R2');};
+await call(main,'DELETE','blog-posts/'+draft.id,null,503);
+assert.equal(db.prepare('SELECT COUNT(*) AS n FROM blog_orphan_images').get().n,1);
+R2.delete=oldDelete;
+await call(main,'DELETE','blog-posts/'+draft.id);
 assert.equal(bucket.size,keysBefore-2);
 assert.equal(db.prepare('SELECT COUNT(*) AS n FROM blog_orphan_images').get().n,0);
+
+const attached=await call(main,'POST','blog-posts',{titulo:'Artigo sintético com mídia anexada',categoria_id:1},201);
+const attachedUpload=await media({env,params:{path:['blog',String(attached.id),'images']},request:new Request(
+  'https://preview.example.test/api/media/blog/'+attached.id+'/images?alt=Imagem+sint%C3%A9tica',
+  {method:'PUT',headers:authHeaders(),body})});
+assert.equal(attachedUpload.status,201);
+const attachedImage=(await attachedUpload.json()).item;
+const attachedKey=attachedImage.url.slice('/api/media/file/'.length);
+const attachedThumb=attachedImage.thumb_url.slice('/api/media/file/'.length);
+assert.ok(bucket.has(attachedKey)&&bucket.has(attachedThumb));
+await call(main,'DELETE','blog-posts/'+attached.id);
+assert.ok(!bucket.has(attachedKey)&&!bucket.has(attachedThumb));
+assert.equal(db.prepare('SELECT COUNT(*) AS n FROM blog_orphan_images').get().n,0);
+
+const owned=await call(main,'POST','properties',{title:'Imóvel com mídia reutilizada',purpose:'Comprar',neighborhood:'Centro'},201);
+const ownedImage=await call(media,'PUT','media/properties/'+owned.code+'/images',tinyWebp,201,{binary:true});
+const ownedUrl=ownedImage.images[0].url;
+db.prepare('UPDATE properties SET photo_url=? WHERE id=2').run(ownedUrl);
+await call(main,'DELETE','properties/'+owned.code);
+assert.ok(bucket.has(ownedUrl.slice('/api/media/file/'.length)),'a referência ao objeto por outro imóvel o protegeu');
 assert.equal(db.prepare('PRAGMA quick_check').get().quick_check,'ok');
 assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
 

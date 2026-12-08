@@ -18,7 +18,7 @@
     <!-- Google Fonts: Plus Jakarta Sans & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 
     <link rel="stylesheet" href="/css/tokens.css?v=4.14.0">
     <link rel="stylesheet" href="/css/tailwind.min.css">
@@ -67,7 +67,7 @@
         #new-crc-modal > div > div { min-height: 100dvh; }
         @media (min-width: 640px) { #new-crc-modal > div > div { min-height: 0; } }
     </style>
-    <link rel="stylesheet" href="/app/hub.css?v=4.14.0&amp;rev=13">
+    <link rel="stylesheet" href="/app/hub.css?v=4.14.0&amp;rev=24">
 <link rel="stylesheet" href="/css/editorial.css?v=4.13.0">
 <style>.crm-blog-dialog {width:min(48rem,calc(100% - 2rem));max-height:calc(100% - 2rem);margin:auto;padding:1.5rem;border:1px solid var(--color-sand-border);border-radius:var(--radius-card);color:var(--color-charcoal);background:var(--color-white)}.crm-blog-dialog::backdrop{background:color-mix(in srgb, var(--color-charcoal) 55.00000000000001%, transparent)}</style>
 </head>
@@ -190,10 +190,7 @@
                         <h1 id="meu-dia-focus" tabindex="-1">Olá, Iêda.</h1>
                         <p id="meu-dia-summary" class="meu-dia-summary"></p>
                     </div>
-                    <div class="meu-dia-header-aside">
-                        <p class="meu-dia-broker">Iêda Holanda • Corretora de Imóveis • CRECI-RJ 112406</p>
-                        <button title="Sair da sessão do CRM" type="button" class="crm-action meu-dia-lock" onclick="logoutApp()">Sair</button>
-                    </div>
+                    <button title="Sair da sessão do CRM" type="button" class="crm-action meu-dia-lock" onclick="logoutApp()">Sair</button>
                 </header>
                 <p id="crm-today-status" role="status"></p>
                 <div id="crm-today-data" class="meu-dia-content"></div>
@@ -212,10 +209,11 @@
                     <div class="crm-report-toolbar">
                         <label for="crm-report-period">Período</label>
                         <select title="Selecionar período dos indicadores" id="crm-report-period" class="crm-action"><option value="7">7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option></select>
-                        <button title="Atualizar indicadores do painel" type="button" id="crm-report-refresh" class="crm-action">Atualizar</button>
+                        <button title="Atualizar indicadores do painel" type="button" id="crm-report-refresh" class="crm-action"><i data-lucide="refresh-cw" aria-hidden="true"></i><span id="crm-report-refresh-label">Atualizar</span></button>
                     </div>
                     <div class="crm-report-toolbar crm-export-actions">
-                        <label for="crm-print-mode">PDF</label><select title="Selecionar o conteúdo do PDF" id="crm-print-mode" class="crm-action"><option value="summary">Resumo</option><option value="full">Completo</option></select><button title="Exportar relatório em PDF" type="button" id="crm-report-pdf" class="crm-action crm-action-primary" disabled>Exportar PDF</button>
+                        <button title="Exportar relatório em PDF" type="button" id="crm-report-pdf" class="crm-action crm-action-primary" disabled><i data-lucide="file-chart-column" aria-hidden="true"></i><span>Exportar PDF</span></button>
+                        <button title="Expandir ou recolher as seções do relatório" type="button" id="crm-report-expand" class="crm-action" aria-expanded="false" aria-controls="crm-report-data crm-glossary" disabled><i data-lucide="chevrons-up-down" aria-hidden="true"></i><span id="crm-report-expand-label">Expandir tudo</span></button>
                     </div>
                     <p id="crm-report-status" class="crm-note" role="status"></p>
                 </header>
@@ -224,13 +222,13 @@
                     <div class="web-glossary-heading">
                         <p id="crm-glossary-eyebrow" class="web-executive-eyebrow">TRANSPARÊNCIA ANALÍTICA</p>
                         <h2 id="crm-glossary-title">
-                            <button type="button" id="crm-glossary-toggle" class="web-glossary-toggle" title="Recolher ou expandir o glossário" aria-expanded="true" aria-controls="crm-glossary">
+                            <button type="button" id="crm-glossary-toggle" class="web-glossary-toggle" title="Recolher ou expandir o glossário" aria-expanded="false" aria-controls="crm-glossary">
                                 <span>Glossário de Indicadores, Fórmulas e Limitações de Dados</span>
                                 <span class="web-glossary-icon" aria-hidden="true"></span>
                             </button>
                         </h2>
                     </div>
-                    <div id="crm-glossary" class="web-glossary-grid">
+                    <div id="crm-glossary" class="web-glossary-grid" hidden>
                         <div class="web-glossary-card">
                             <h3>1. Diferença entre Eventos GA4 e Leads D1</h3>
                             <p>Eventos GA4 (<code>property_view</code>, <code>whatsapp_click</code>) contam interações de navegação anonimizadas. Leads D1 contam registros comerciais confirmados no banco relacional do CRM, deduplicados por ID.</p>
@@ -369,12 +367,13 @@
                             <button title="Filtrar clientes com depoimento no site" type="button" onclick="setCrcFilter('Depoimento')" data-crc="Depoimento" aria-pressed="false" class="crc-filter-btn px-3.5 min-h-[44px] rounded-xl text-xs font-semibold bg-sand text-moss shrink-0">Depoimento no site</button>
                         </div>
                     </div>
-                    <!-- Linha 2: grupos de relacionamento por recência e aniversariantes. -->
-                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 items-stretch border-t border-sand-border pt-3">
+                    <!-- Linha 2: grupos de relacionamento e vínculos com leads. -->
+                    <div class="crm-client-status-filters border-t border-sand-border pt-3">
                         <button title="Filtrar clientes recentes ou ativos" onclick="setCrcFilter('recent')" data-crc="recent" aria-pressed="false" class="crc-filter-btn w-full min-w-0 min-h-[46px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs leading-tight text-center font-semibold bg-sand text-charcoal/80">Recentes / Ativos</button>
                         <button title="Filtrar clientes inativos há mais de 30 dias" onclick="setCrcFilter('inactive_recent')" data-crc="inactive_recent" aria-pressed="false" class="crc-filter-btn w-full min-w-0 min-h-[46px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs leading-tight text-center font-semibold bg-sand text-charcoal/80">Inativos Recentes (+30d)</button>
                         <button title="Filtrar clientes inativos há mais de um ano" onclick="setCrcFilter('inactive_old')" data-crc="inactive_old" aria-pressed="false" class="crc-filter-btn w-full min-w-0 min-h-[46px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs leading-tight text-center font-semibold bg-sand text-charcoal/80">Inativos Antigos (+1 ano)</button>
                         <button title="Filtrar aniversariantes" onclick="setCrcFilter('Aniversariante')" data-crc="Aniversariante" aria-pressed="false" class="crc-filter-btn w-full min-w-0 min-h-[46px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs leading-tight text-center font-semibold bg-sand text-charcoal/80">Aniversariantes</button>
+                        <button title="Filtrar clientes sem leads ativos" type="button" onclick="setCrcFilter('no-active-leads')" data-crc="no-active-leads" aria-pressed="false" class="crc-filter-btn w-full min-w-0 min-h-[46px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs leading-tight text-center font-semibold bg-sand text-charcoal/80">Sem leads ativos</button>
                     </div>
                 </div>
 
@@ -415,7 +414,7 @@
 <div data-blog-errors hidden role="alert" class="lg:col-span-12 bg-terracotta-soft border border-terracotta/40 rounded-xl p-4"></div><footer class="flex flex-wrap gap-2 lg:col-span-12"><button title="Salvar como Rascunho" type="button" data-blog-draft class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss">Salvar como Rascunho</button><button type="submit" value="save" class="min-h-[44px] rounded-xl bg-terracotta px-4 font-heading font-bold text-white hover:bg-terracotta-hover" title="Salvar Artigo">Salvar Artigo</button><button type="submit" data-blog-publish value="publish" class="min-h-[44px] rounded-xl bg-moss px-4 font-heading font-bold text-white" title="Publicar">Validar e Publicar no Site</button><button type="button" data-blog-delete hidden class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-terracotta hover:bg-terracotta-soft" title="Excluir">Excluir</button><button type="button" data-blog-dialog-close class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white" title="Fechar">Fechar</button></footer>
 </form></section>
 
-<details class="bg-white rounded-2xl border border-sand-border p-4"><summary title="Gerenciar imagens órfãs" class="min-h-[44px] font-bold text-moss">Imagens órfãs</summary><div data-blog-orphans></div></details></div>
+</div>
 <section id="blog-categories-dialog" hidden class="bg-white rounded-2xl border border-sand-border p-4 shadow-card space-y-4" aria-labelledby="blog-categories-title">
 <h2 id="blog-categories-title" class="font-heading text-sm sm:text-base font-bold text-moss">Categorias</h2>
 <form class="flex flex-wrap items-end gap-3"><label class="block">Nova categoria (3–40 caracteres)<input name="nome" title="Nova categoria" required minlength="3" maxlength="40" class="block w-full min-h-[44px] rounded-xl border border-sand-border px-3"></label><button title="Adicionar categoria" type="submit" class="min-h-[44px] bg-terracotta hover:bg-terracotta-hover text-white rounded-xl px-4 font-heading font-bold">+ Nova categoria</button></form>
@@ -684,6 +683,7 @@
                     </button>
                 </div>
 
+                <div id="crc-edit-contact"></div>
                 <form onsubmit="handleCreateCrc(event)" class="mt-4 space-y-3.5">
                     <input type="hidden" id="crc-edit-id">
                     <div>
@@ -731,8 +731,8 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-moss mb-1">Próxima Ação Agendada *</label>
-                        <input title="Informar próxima ação agendada" type="text" id="crc-next-action" required placeholder="Ex: Enviar novas captações do Manejo na sexta-feira" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
+                        <label for="crc-next-action" class="block text-xs font-bold text-moss mb-1">Próxima ação agendada (opcional)</label>
+                        <input title="Informar próxima ação agendada" type="text" id="crc-next-action" maxlength="300" placeholder="Ex: Enviar novas captações do Manejo na sexta-feira" class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                     </div>
 
                     <button title="Mostrar ou recolher os campos de depoimento" id="crc-testimonial-toggle" type="button" aria-controls="crc-testimonial" aria-expanded="false" hidden disabled
@@ -779,12 +779,12 @@
     <!-- ==================== JAVASCRIPT LOGIC ==================== -->
     <script src="/js/property-description.js?v=4.13.19"></script>
     <script src="/js/crm-input-masks.js?v=4.13.19"></script>
-    <script src="/js/crm-core.js?v=4.13.19"></script>
-    <script src="/js/crm-navigation.js?v=4.15.2"></script>
-    <script src="/js/crm-funnel.js?v=4.13.19"></script>
-    <script src="/js/crm-lead-detail.js?v=4.13.19"></script>
+    <script src="/js/crm-core.js?v=4.15.7&amp;rev=2"></script>
+    <script src="/js/crm-navigation.js?v=4.15.7&amp;rev=2"></script>
+    <script src="/js/crm-funnel.js?v=4.15.7&amp;rev=3"></script>
+    <script src="/js/crm-lead-detail.js?v=4.15.7&amp;rev=2"></script>
     <script src="/js/crm-lead-actions.js?v=4.13.19"></script>
-    <script src="/js/crm-clients.js?v=4.13.19"></script>
+    <script src="/js/crm-clients.js?v=4.15.7&amp;rev=3"></script>
     <script src="/js/crm-properties.js?v=4.15.2"></script>
     <script src="/js/crm-social-card.js?v=4.15.1"></script>
     <script src="/js/crm-lifecycle.js?v=4.15.2"></script>
@@ -803,8 +803,8 @@
             </footer>
         </form>
     </dialog>
-    <script src="/app/meu-dia.js?v=4.15.2"></script>
-    <script src="/app/hub.js?v=4.14.0&amp;rev=11"></script>
+    <script src="/app/meu-dia.js?v=4.15.7"></script>
+    <script src="/app/hub.js?v=4.14.0&amp;rev=13"></script>
 <dialog id="blog-image-draft-dialog" class="crm-blog-dialog" aria-labelledby="blog-image-draft-title" aria-describedby="blog-image-draft-message">
 <h2 id="blog-image-draft-title" class="font-heading text-base font-bold text-moss">Salvar rascunho</h2>
 <p id="blog-image-draft-message" class="my-3">Para seguir com o carregamento de imagens precisamos salvar um rascunho do texto. Deseja salvar o rascunho agora?</p>
@@ -824,6 +824,6 @@
 <ul class="mt-4 space-y-2 break-words" data-blog-library aria-label="Fotos do artigo"></ul>
 <footer class="mt-4"><button type="button" data-blog-dialog-close title="Concluir" class="min-h-[44px] rounded-xl border border-sand-border px-4 font-heading font-bold text-moss hover:bg-moss hover:text-white">Concluir</button></footer>
 </dialog>
-<script type="module" src="/js/crm-blog.js?v=4.15.2"></script>
+<script type="module" src="/js/crm-blog.js?v=4.15.2&amp;rev=2"></script>
 </body>
 </html>

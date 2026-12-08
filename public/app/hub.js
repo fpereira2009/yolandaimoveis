@@ -6,6 +6,9 @@
     const title = element('crm-report-title');
     const refresh = element('crm-report-refresh');
     const pdf = element('crm-report-pdf');
+    const expand = element('crm-report-expand');
+    const expandLabel = element('crm-report-expand-label');
+    const refreshLabel = element('crm-report-refresh-label');
     const print = element('crm-print');
     const glossary = element('crm-glossary');
     const glossaryToggle = element('crm-glossary-toggle');
@@ -15,7 +18,14 @@
     const requests = new Map();
     const environmentInfo = element('crm-environment');
     const unverifiedVersions = environmentInfo.textContent.trim();
-    let report, order='leads', returnFocus, nextRefresh=0, timer;
+    let report, order='leads', responseFilter='all', returnFocus, nextRefresh=0, timer;
+    const openSections=new Set();
+    const reportSections=[
+        ['behavior','2. COMPORTAMENTO & ORIGEM',journey],
+        ['retention','3. RETENÇÃO & ENGAJAMENTO EDITORIAL',engagement],
+        ['market','4. INTELIGÊNCIA DE MERCADO & OFERTA',demand],
+        ['commercial','5. PORTFÓLIO & OPERAÇÃO COMERCIAL',commercial]
+    ];
 
     const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
     const num = value => Number.isFinite(value) ? format.format(value) : 'N/D';
@@ -195,14 +205,14 @@
             note('Propagação orgânica de fichas entre familiares/cônjuges fora da sequência linear de conversão.')+'</div></div>';
         return '<section class="web-behavior" aria-label="Comportamento e origem"><header class="web-behavior-heading">'+
             '<p class="web-executive-eyebrow">2. COMPORTAMENTO &amp; ORIGEM</p><h2>Jornada do Cliente, Conversão e Aquisição</h2></header>'+
-            '<div class="web-behavior-grid">'+left+right+'</div>'+(printing==='summary'?'':acquisition(ga4,d1,printing))+'</section>';
+            '<div class="web-behavior-grid">'+left+right+'</div>'+acquisition(ga4,d1,printing)+'</section>';
     }
     function acquisition(ga4,d1,printing) {
         const channels=ga4.channels;
-        const rows=channels ? [...channels].sort((a,b)=>{
-            const key=order==='rate'?'rate':order==='sessions'?'sessions':'leads';
-            return (b[key]??-1)-(a[key]??-1)||b.sessions-a.sessions||a.name.localeCompare(b.name,'pt-BR');
-        }) : [];
+        const rows=channels ? [...channels].sort((a,b)=>
+            (b[order]??-1)-(a[order]??-1) || (b.leads??-1)-(a.leads??-1) ||
+            b.sessions-a.sessions || a.name.localeCompare(b.name,'pt-BR')
+        ) : [];
         const orderControl=printing?'':'<div class="crm-report-toolbar web-sort"><label for="web-sort">Ordenar tabela:</label>'+
             '<select title="Ordenar tabela de aquisição por canal" class="crm-action" id="web-sort">'+
             [['leads','Leads Atribuídos'],['rate','Taxa (%)'],['sessions','Sessões']].map(([value,label])=>
@@ -300,7 +310,7 @@
             '<dl class="web-market-stock">'+statuses.map(label=>'<div><dt>'+label+'</dt>'+
                 '<dd class="web-executive-value">'+num(stock?.[label])+'</dd></div>').join('')+'</dl></div>';
     }
-    function demandProfile(ga4,rows,brief) {
+    function demandProfile(ga4,rows) {
         const searches=rows?.reduce((total,row)=>total+row.searches,0);
         const purposes={Comprar:'Comprar / Venda',Alugar:'Alugar / Locação',Todos:'Todos'};
         const dimensions=[
@@ -317,12 +327,10 @@
                 counts.set(key,(counts.get(key)??0)+row.searches);
             }
             const categories=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'pt-BR'));
-            const shown=brief?categories.slice(0,3):categories;
-            return '<div><h4>'+heading+'</h4>'+(shown.length?
-                '<dl>'+shown.map(([label,count])=>'<div><dt>'+escape(label)+'</dt><dd>'+num(count)+
+            return '<div><h4>'+heading+'</h4>'+(categories.length?
+                '<dl>'+categories.map(([label,count])=>'<div><dt>'+escape(label)+'</dt><dd>'+num(count)+
                     ' · '+percent(ratio(count,searches))+'</dd></div>').join('')+'</dl>':
-                note(rows?'Sem buscas no período.':'Dados indisponíveis.'))+
-                (shown.length<categories.length?note('Mais categorias no relatório completo.'):'')+'</div>';
+                note(rows?'Sem buscas no período.':'Dados indisponíveis.'))+'</div>';
         }).join('');
         return '<div class="web-panel web-market-card"><h3>Perfil da Demanda Buscada</h3>'+
             note('Base de property_search: '+num(ga4.events?.property_search)+' buscas no período. Penedo é distrito de Itatiaia e aparece em separado das buscas genéricas pela cidade. Comprar equivale a Venda, e Alugar a Locação.')+
@@ -331,7 +339,7 @@
             '<div class="web-market-profile">'+breakdown+'</div>'+
             note('Os percentuais usam '+num(searches)+' buscas do relatório por perfil. Cada busca aparece uma vez em cada dimensão, por isso os percentuais de dimensões diferentes não são aditivos. Faixa de preço não é coletada no evento canônico.')+'</div>';
     }
-    function suppressedDemand(rows,metrics,brief) {
+    function suppressedDemand(rows,metrics) {
         const known=rows?.reduce((total,row)=>total+row.known,0);
         const zero=Number.isFinite(known)&&known>0 ? rows.reduce((total,row)=>total+row.noResults,0) : null;
         const indicators=[
@@ -341,7 +349,7 @@
             ['Fórmula Score Demanda Reprimida (0–100)','50×min(sem_res/10,1) + 30×taxa + 20×zero_oferta',
                 'Taxa em proporção. Zero_oferta vale 1 quando nenhuma oferta elegível está disponível.']
         ];
-        const tableRows=rows?.slice(0,brief?4:undefined).map(row=>[profile(row),num(row.searches),num(row.known),
+        const tableRows=rows?.map(row=>[profile(row),num(row.searches),num(row.known),
             num(row.known>0?row.noResults:null),percent(row.rate),num(row.active),num(row.score),
             [row.review?'Gatilho R2 (≥3/sem & 0 disp.)':'Monitorar',row.small?'Amostra pequena (<10)':null,
                 row.known===0?'0 buscas com contagem conhecida':row.noResults<3?'Menos de 3 buscas sem resultado':null].filter(Boolean).join(' · ')]);
@@ -356,12 +364,12 @@
                 tableRows,'Demanda reprimida','web-market-table')+
             '<p class="web-behavior-note"><strong>Critérios da demanda reprimida:</strong> R2 sinaliza perfis com pelo menos 3 buscas sem resultado no período e 0 imóveis disponíveis elegíveis. Menos de 10 buscas indica amostra pequena. Score fica N/D quando faltam dados do perfil, da contagem de resultados ou da oferta.</p></div>';
     }
-    function demand({ga4,demand,d1},brief=false) {
+    function demand({ga4,demand,d1}) {
         return '<section class="web-market" aria-label="Inteligência de mercado e oferta"><header class="web-market-heading">'+
             '<p class="web-executive-eyebrow">4. INTELIGÊNCIA DE MERCADO &amp; OFERTA</p>'+
             '<h2>Perfil de Demanda, Demanda Reprimida e Estoque Atual</h2>'+
             note('Unidade canônica: property_search (property_filter separado como diagnóstico)')+'</header>'+
-            portfolio(d1)+demandProfile(ga4,demand,brief)+suppressedDemand(demand,d1.metrics,brief)+'</section>';
+            portfolio(d1)+demandProfile(ga4,demand)+suppressedDemand(demand,d1.metrics)+'</section>';
     }
     const commercialPill = (label,tone='neutral') => ({label,tone});
     function commercialTable(columns,rows,label,classes='') {
@@ -384,11 +392,11 @@
         return '<div class="web-commercial-card-header"><div><h3>'+escape(title)+'</h3>'+note(subtitle)+
             '</div><span class="web-commercial-pill">'+escape(badge)+'</span></div>';
     }
-    function efficiency({performance},brief) {
+    function efficiency({performance}) {
         const labels={Alta:'Alta (> mediana)',Média:'Média (= mediana)',Baixa:'Baixa (< mediana)'};
         const columns=['Código YTI','Imóvel (Título Público)','Status','Views (GA4)','Cliques WhatsApp','Leads D1 (Vínculo Atual)',
             'Razão Leads/Views','Classificação / Alerta'];
-        const rows=performance?.top.slice(0,brief?4:10).map(row=>{
+        const rows=performance?.top.slice(0,10).map(row=>{
             const flags=[];
             if(row.small) flags.push(commercialPill('Amostra pequena (<20 views)','warning'));
             if(row.level) flags.push(commercialPill(labels[row.level],row.level==='Alta'?'high':'neutral'));
@@ -398,7 +406,7 @@
                 num(row.views_ga4),num(row.cliques_whatsapp),num(row.leads_d1),
                 Number.isFinite(row.razao)?propertyRatioFormat.format(row.razao):'N/D',flags.length?flags:'N/D'];
         });
-        const reviews=performance?.review.slice(0,brief?1:undefined)??[];
+        const reviews=performance?.review??[];
         const banner=reviews.length?'<div class="web-commercial-alert">'+
             '<p><span class="web-commercial-pill web-commercial-pill-review">REVISAR ANÚNCIO (REGRA R2: ≥ 10 VIEWS E ≤ 1 LEAD)</span></p>'+
             '<ul>'+reviews.map(row=>'<li><strong>'+escape(row.code+' — '+publicPropertyTitle(row.title,row.code))+' ('+
@@ -420,7 +428,9 @@
         const m=d1.metrics;
         const stock=m?.operation;
         const stageLabels={'Qualificação':'Em Atendimento','Proposta Enviada':'Proposta'};
-        const latest=m?.latest.map(row=>{
+        const selected=m?.latest?.filter(row=>printing || responseFilter==='all' ||
+            row.firstContactMissing===(responseFilter==='pending'));
+        const latest=selected?.map(row=>{
             const stage=row.stage==='Novo Lead' && row.firstContactMissing?'Novo (Sem 1º contato)':stageLabels[row.stage]??text(row.stage);
             const tone=row.stage==='Novo Lead' && row.firstContactMissing?'warning':row.stage==='Visita Agendada'?'high':'neutral';
             return [row.code??row.source??'Sem vínculo',text(row.type),[commercialPill(stage,tone)],date(row.day)];
@@ -438,7 +448,12 @@
                 ['Captações (Fluxo)',num(m?.captureAll),'Proprietários no período']
             ],'web-commercial-operation-metrics')+
             '<div class="web-commercial-subheading"><h4>ÚLTIMOS LEADS RECEBIDOS (SOMENTE LEITURA • ZERO PII)</h4>'+
-            note('Apenas código YTI, etapa e data')+'</div>'+
+            note('Apenas código YTI, etapa e data. A resposta considera o primeiro contato registrado.')+
+            (printing?'':'<div class="crm-report-toolbar"><label for="web-response-filter">Resposta:</label>'+
+                '<select id="web-response-filter" title="Filtrar últimos leads por resposta" class="crm-action">'+
+                [['all','Todos'],['pending','Aguardando resposta'],['responded','Respondidos']].map(([value,label])=>
+                    '<option value="'+value+'"'+(responseFilter===value?' selected':'')+'>'+label+'</option>').join('')+
+                '</select></div>')+'</div>'+
             commercialTable(['Imóvel / Origem','Tipo','Etapa Atual','Data de Criação'],latest,'Últimos leads recebidos','web-commercial-leads')+'</div>';
     }
     function responseSla({d1}) {
@@ -464,12 +479,11 @@
                 'web-commercial-pending-metrics')+
             '<p class="web-behavior-note">Regra de cálculo: Limites 24h e 48h exatos entram na faixa intermediária 24–48h. Registros sem first_contact_at válido ou negativos ficam marcados como Desconhecidos.</p></div>';
     }
-    function commercial(model,mode='screen') {
-        const brief=mode==='summary';
+    function commercial(model,printing=false) {
         return '<section class="web-commercial" aria-label="Portfólio e operação comercial"><header class="web-commercial-heading">'+
             '<p class="web-executive-eyebrow">5. PORTFÓLIO &amp; OPERAÇÃO COMERCIAL</p>'+
-            '<h2>Eficiência dos Imóveis e Operação CRM Agregada</h2></header>'+efficiency(model,brief)+
-            (brief?'':'<div class="web-commercial-grid">'+operations(model,mode!=='screen')+responseSla(model)+'</div>')+'</section>';
+            '<h2>Eficiência dos Imóveis e Operação CRM Agregada</h2></header>'+efficiency(model)+
+            '<div class="web-commercial-grid">'+operations(model,printing)+responseSla(model)+'</div></section>';
     }
     function metadata({version,environment,dates,ga4,d1,zone},state) {
         const display=environment??'Ambiente não identificado';
@@ -482,18 +496,40 @@
             '<p>GA4 '+escape(datetime(ga4.fetchedAt))+' · D1 '+escape(datetime(d1.fetchedAt))+'</p>'+difference+
             (state?'<p>'+escape(captions[state])+'</p>':'');
     }
+    const sectionsInView=()=>[...target.querySelectorAll('details[data-web-section]')];
+    function updateExpand() {
+        const sections=sectionsInView();
+        const allOpen=sections.length===reportSections.length && sections.every(section=>section.open) && !glossary.hidden;
+        expand.disabled=sections.length!==reportSections.length;
+        expandLabel.textContent=allOpen?'Recolher tudo':'Expandir tudo';
+        expand.setAttribute('aria-expanded',String(allOpen));
+    }
+    function setGlossary(open) {
+        glossary.hidden=!open;
+        glossaryToggle.setAttribute('aria-expanded',String(open));
+    }
+    function rememberSections() {
+        for(const section of sectionsInView()){
+            if(section.open)openSections.add(section.dataset.webSection);
+            else openSections.delete(section.dataset.webSection);
+        }
+    }
     function render(model) {
+        rememberSections();
         environmentInfo.innerHTML=metadata(model);
-        target.innerHTML=summary(model)+indicators(model)+journey(model)+engagement(model)+
-            demand(model)+commercial(model);
+        target.innerHTML=summary(model)+indicators(model)+reportSections.map(([id,label,build])=>
+            '<details class="web-report-section" data-web-section="'+id+'"'+(openSections.has(id)?' open':'')+
+            '><summary title="Expandir ou recolher '+escape(label)+'">'+escape(label)+'</summary>'+build(model)+'</details>'
+        ).join('');
         describe(model.state);
         pdf.disabled=model.status==='indisponível';
+        updateExpand();
     }
     function updateRefresh() {
         clearTimeout(timer);
         const remaining=Math.max(0,Math.ceil((nextRefresh-Date.now())/1000));
         refresh.disabled=remaining>0||requests.has(period.value);
-        refresh.textContent=remaining?'Atualizar em '+remaining+' s':'Atualizar';
+        refreshLabel.textContent=remaining?'Atualizar em '+remaining+' s':'Atualizar';
         if(remaining) timer=setTimeout(updateRefresh,1000);
     }
 
@@ -504,7 +540,9 @@
         if(force) nextRefresh=Date.now()+60_000;
         if(report?.period!==Number(selection)) {
             report=null;
+            rememberSections();
             target.innerHTML='';
+            updateExpand();
             environmentInfo.textContent=unverifiedVersions;
             pdf.disabled=true;
         }
@@ -535,16 +573,33 @@
     period.addEventListener('change',()=>window.loadCrmReport());
     refresh.addEventListener('click',()=>window.loadCrmReport(true));
     target.addEventListener('change',event=>{
-        if(event.target.id==='web-sort'&&report) {
-            order=event.target.value;
-            render(report);
-            element('web-sort')?.focus();
+        if(!report)return;
+        const {id,value}=event.target;
+        if(id==='web-sort'&&['leads','rate','sessions'].includes(value)){
+            order=value;
+            target.querySelector('.web-acquisition').outerHTML=acquisition(report.ga4,report.d1,false);
+        }else if(id==='web-response-filter'&&['all','pending','responded'].includes(value)){
+            responseFilter=value;
+            target.querySelector('.web-commercial-grid > .web-commercial-card').outerHTML=operations(report,false);
+        }else return;
+        element(id)?.focus({preventScroll:true});
+    });
+    target.addEventListener('toggle',updateExpand,true);
+    target.addEventListener('click',event=>{
+        if(event.target.closest('a[href="#web-crm"]')){
+            const section=target.querySelector('[data-web-section="commercial"]');
+            if(section)section.open=true;
         }
     });
-
+    expand.addEventListener('click',()=>{
+        const open=expand.getAttribute('aria-expanded')!=='true';
+        for(const section of sectionsInView())section.open=open;
+        setGlossary(open);
+        updateExpand();
+    });
     glossaryToggle.addEventListener('click',()=>{
-        glossary.hidden=glossaryToggle.getAttribute('aria-expanded')==='true';
-        glossaryToggle.setAttribute('aria-expanded',String(!glossary.hidden));
+        setGlossary(glossary.hidden);
+        updateExpand();
     });
 
     function closePrint() {
@@ -555,17 +610,14 @@
     }
     pdf.addEventListener('click',()=>{
         if(!report) return;
-        const brief=element('crm-print-mode').value==='summary';
         returnFocus=document.activeElement;
         print.setAttribute('role','dialog');
         print.setAttribute('aria-modal','true');
         print.setAttribute('aria-labelledby','crm-print-title');
-        print.innerHTML='<article class="crm-print-paper'+(brief?' web-print-brief':'')+'">'+
-            '<header><span class="crm-print-brand">Yolanda Imóveis</span><h1 id="crm-print-title">Inteligência Web · '+
-            (brief?'Resumo':'Relatório completo')+'</h1>'+metadata(report,report.state)+'</header>'+
-            summary(report,true)+indicators(report)+journey(report,brief?'summary':'full')+
-            (brief?'':engagement(report))+
-            demand(report,brief)+commercial(report,brief?'summary':'full')+
+        print.innerHTML='<article class="crm-print-paper">'+
+            '<header><span class="crm-print-brand">Yolanda Imóveis</span><h1 id="crm-print-title">Inteligência Web · Relatório completo</h1>'+
+            metadata(report,report.state)+'</header>'+
+            summary(report,true)+indicators(report)+journey(report,true)+engagement(report)+demand(report)+commercial(report,true)+
             '<section class="web-glossary web-print-glossary"><p class="web-executive-eyebrow">'+
             escape(element('crm-glossary-eyebrow').textContent)+'</p><h2>'+escape(glossaryToggle.textContent.trim())+'</h2>'+
             '<div class="web-glossary-grid">'+glossary.innerHTML+'</div></section>'+

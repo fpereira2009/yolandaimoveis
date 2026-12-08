@@ -404,6 +404,13 @@
                 else if (!res.ok) window.YTIAnalytics?.track('lead_error', prop, 'interest_form');
                 window.YTIAnalytics?.track('whatsapp_click', prop, 'interest_form');
                 goToWhatsApp(getWhatsAppPropertyLink(prop, name), w);
+                if (res.ok) {
+                    closePropertyModal(true);
+                    propertyHistoryEntry = false;
+                    const state = { ...history.state };
+                    delete state.yolandaProperty;
+                    history.replaceState(state, '', '/');
+                }
                 showToast(res.ok ? "Contato registrado! Abrindo o WhatsApp da Iêda Holanda..." : "Abrindo o WhatsApp (não foi possível registrar o contato agora).");
             }
 
@@ -1123,8 +1130,16 @@
                 const name = document.getElementById("owner-name").value.trim();
                 const phone = document.getElementById("owner-phone").value.trim();
                 const purpose = document.getElementById("owner-purpose").value;
-                const typeLoc = document.getElementById("owner-type").value.trim();
-                const notes = document.getElementById("owner-notes").value.trim();
+                const detailField = document.getElementById("owner-type");
+                const notesField = document.getElementById("owner-notes");
+                const tooLong = [detailField, notesField].find(field => field.value.length > field.maxLength);
+                if (tooLong) {
+                    showToast("Use até 500 caracteres no detalhe do imóvel e na mensagem.");
+                    tooLong.focus();
+                    return;
+                }
+                const typeLoc = detailField.value.trim();
+                const notes = notesField.value.trim();
 
                 let msg = "Olá Iêda Holanda! Gostaria de anunciar um imóvel com a Yolanda Transações Imobiliárias.\n\n";
                 msg += "• *Proprietário:* " + name + "\n";

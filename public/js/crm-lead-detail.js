@@ -99,13 +99,7 @@
                 </div>
 
                 <!-- Ações de contato rápido -->
-                <div class="flex items-center gap-2.5">
-                    <a href="${esc(getLeadWhatsAppUrl(lead))}" target="_blank" rel="noopener noreferrer"
-                       aria-label="Abrir conversa no WhatsApp" title="Abrir conversa no WhatsApp"
-                       class="crm-contact-button crm-whatsapp-action">
-                        <i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>
-                    </a>
-                </div>
+                ${crmContactLinks(lead.phone, getLeadWhatsAppUrl(lead))}
 
                 <!-- Próximo follow-up + atalhos de 1 toque -->
                 <div class="bg-sand/60 px-4 py-3 rounded-2xl border border-sand-border space-y-2.5">

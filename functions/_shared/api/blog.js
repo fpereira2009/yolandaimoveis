@@ -1,4 +1,5 @@
 import {HttpError, json} from './common.js';
+import {deletePhysicalImages} from '../property-media.js';
 import {articleText,renderMarkdown} from '../../../public/js/blog-markdown.js';
 
 export const MIN_ARTICLES = 1;
@@ -148,12 +149,27 @@ async function postRoute(env, method, id, body) {
     return json({items:results,active_limit:BLOG_ACTIVE_LIMIT});
   }
   const current = id ? await env.DB.prepare('SELECT * FROM blog_posts WHERE id=?').bind(id).first() : null;
-  if (id && !current) throw new HttpError(404, 'Artigo não encontrado.');
-  if (method === 'GET' && current) return json({...current, images:await postImages(env, id)});
-  if (method === 'DELETE' && current) {
-    await env.DB.prepare('DELETE FROM blog_posts WHERE id=?').bind(id).run();
+  if (method === 'DELETE' && id) {
+    // O gatilho da exclusão mantém as chaves para retry mesmo sem o artigo.
+    if (current) await env.DB.prepare('DELETE FROM blog_posts WHERE id=?').bind(id).run();
+    const {results:images} = await env.DB.prepare(
+      'SELECT object_key,thumb_key FROM blog_orphan_images WHERE object_key GLOB ?'
+    ).bind('blog/'+id+'/*').all();
+    if (!current && !images.length) return json({ok:true});
+    try {
+      const retained = await deletePhysicalImages(env,images);
+      const removed = images.filter(row=>!retained.has(row.object_key)&&!retained.has(row.thumb_key));
+      if (removed.length) await env.DB.batch(removed.map(row=>
+        env.DB.prepare('DELETE FROM blog_orphan_images WHERE object_key=?').bind(row.object_key)
+      ));
+    } catch (error) {
+      console.error('[blog] IMAGE_CLEANUP_PENDING',id,error.name);
+      throw new HttpError(503,'Artigo removido, mas a limpeza de imagens não terminou. Repita a exclusão para concluir.');
+    }
     return json({ok:true});
   }
+  if (id && !current) throw new HttpError(404, 'Artigo não encontrado.');
+  if (method === 'GET' && current) return json({...current, images:await postImages(env, id)});
   if (!(method === 'POST' && !id) && !(method === 'PATCH' && id)) throw new HttpError(405, 'Método não permitido.');
   if (Object.hasOwn(body,'acao')) {
     if (method !== 'PATCH' || !id) throw new HttpError(400,'Use PATCH para alterar a fila.');

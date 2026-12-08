@@ -3,6 +3,7 @@
     const view=byId('view-dia'), data=byId('crm-today-data'), status=byId('crm-today-status');
     const sheet=byId('meu-dia-sheet'), form=byId('meu-dia-sheet-form'), fields=byId('meu-dia-sheet-fields');
     const error=byId('meu-dia-sheet-error');
+    const leadModal=byId('lead-detail-modal'), leadEditor=byId('new-lead-modal'), shell=byId('app-shell');
     const contactActions=byId('meu-dia-contact-actions');
     const whatsapp=contactActions.querySelector('a');
     const submit=form.querySelector('[type=submit]');
@@ -19,8 +20,10 @@
     const countLabel=(count,singular,plural)=>count+' '+(count===1?singular:plural);
     const count=value=>Number.isFinite(value)?numbers.format(value):'—';
     const agendaEmpty='Sem visitas marcadas hoje. Use o dia para concluir os retornos acima e deixe uma visita agendada para amanhã.';
+    const crmFirstName=name=>String(name??'').trim().split(/\s+/,1)[0];
     const nameAndProperty=row=>[row.name||row.id,row.propertyCode].filter(Boolean).join(' · ');
     let panel, selected, action, offline=false, loading, saving=false, gestureStart, queueFilter='all';
+    let viewingLead=false;
 
     function remember(value) {
         const safe=row=>row&&Object.fromEntries(Object.entries(row).filter(([key])=>!['name','phone','propertyTitle'].includes(key)));
@@ -45,16 +48,34 @@
         element.append(node('h2','',title));
         return element;
     }
-    function button(label,kind,id='',primary=false,disabled=false) {
+    function button(label,kind,id='',primary=false) {
         const element=node('button','crm-action'+(primary?' crm-action-primary':''),label);
         element.type='button';
         element.title=label;
         element.dataset.diaAction=kind;
         element.dataset.diaId=id;
-        element.disabled=disabled||(offline&&kind!=='queue-filter');
+        element.disabled=offline&&kind!=='queue-filter';
         return element;
     }
     const isVisit=row=>row.canRecordVisit??row.level===1;
+    const priorityIcons={
+        'registrar-visita':['clipboard-pen','ClipboardPen'],
+        'registrar-retorno':['message-square-quote','MessageSquareQuote'],
+        'abrir-lead':['book-user','BookUser']
+    };
+    function priorityButton(label,kind,id,primary) {
+        const control=button(label,kind,id,primary);
+        control.setAttribute('aria-label',label);
+        const icons=window.lucide;
+        const [name,icon]=priorityIcons[kind];
+        const shape=icons?.[icon];
+        if(!shape||!icons.createElement)return control;
+        const glyph=icons.createElement(shape);
+        glyph.classList.add('lucide','lucide-'+name);
+        glyph.setAttribute('aria-hidden','true');
+        control.prepend(glyph);
+        return control;
+    }
 
     function badges(row,includeType=true) {
         const list=node('span','meu-dia-badges');
@@ -90,13 +111,18 @@
         const detail=node('div','meu-dia-hero-detail');
         detail.append(node('h3','meu-dia-lead-title',nameAndProperty(first)),
             node('p','meu-dia-context-line',leadContext(first)),criterion(first,'Por que está aqui'));
-        const actions=node('div','meu-dia-actions');
-        const visitAvailable=isVisit(first);
-        const visit=button('Registrar resultado da visita','registrar-visita',first.id,visitAvailable,!visitAvailable);
-        if(!visitAvailable)visit.title='Disponível para leads com visita pendente';
-        actions.append(visit,button('Registrar retorno','registrar-retorno',first.id,!visitAvailable),
-            button('Reagendar','reagendar',first.id));
-        body.append(detail,actions);
+        body.append(detail);
+        if(!offline&&navigator.onLine){
+            const actions=node('div');
+            actions.dataset.diaPriorityActions='';
+            actions.setAttribute('role','group');
+            actions.setAttribute('aria-label','Ações do lead prioritário');
+            const visitAvailable=isVisit(first);
+            if(visitAvailable)actions.append(priorityButton('Registrar visita','registrar-visita',first.id,true));
+            actions.append(priorityButton('Registrar retorno','registrar-retorno',first.id,!visitAvailable));
+            actions.append(priorityButton('Abrir lead','abrir-lead',first.id));
+            body.append(actions);
+        }
         element.append(top,body);
         return element;
     }
@@ -118,7 +144,7 @@
     }
     function priorities(rows,limit) {
         const element=card('fila','Fila de prioridades com explicação');
-        element.append(node('p','crm-note','Ordenada por risco de perda: 1º Visita sem desfecho – 2º Lead sem 1º contato – 3º Follow-up atrasado.'));
+        element.append(node('p','crm-note','Ordenada por risco de perda: 1º Visita sem desfecho – 2º Lead Aguardando qualificação – 3º Follow-up atrasado.'));
         const toolbar=node('div','meu-dia-filters');
         toolbar.setAttribute('role','group');
         toolbar.setAttribute('aria-label','Filtrar fila de prioridades');
@@ -145,8 +171,14 @@
             const heading=node('p','meu-dia-row-title');
             heading.append(node('span','meu-dia-order','#'+rank),node('strong','',nameAndProperty(row)),badges(row,false));
             details.append(heading,node('p','crm-note',leadContext(row)),criterion(row,'Critério'));
-            const visit=isVisit(row);
-            entry.append(details,button(visit?'Registrar visita':'Retomar',visit?'registrar-visita':'registrar-retorno',row.id));
+            entry.append(details);
+            if(!offline&&navigator.onLine){
+                const actions=node('div','meu-dia-row-actions');
+                const visit=isVisit(row);
+                actions.append(priorityButton(visit?'Registrar visita':'Retomar',visit?'registrar-visita':'registrar-retorno',row.id),
+                    priorityButton('Abrir lead','abrir-lead',row.id));
+                entry.append(actions);
+            }
             list.append(entry);
         }
         results.append(list);
@@ -160,23 +192,6 @@
             list.append(row);
         }
         return list;
-    }
-    function funnel(commercial) {
-        const section=node('section','meu-dia-card meu-dia-funnel-status');
-        const header=node('header','meu-dia-section-head');
-        const heading=node('div');
-        heading.append(node('h2','','Status no Funil / CRM'),node('p','crm-note','Leads do site • últimos 7 dias'));
-        header.append(heading,node('span','meu-dia-freshness',offline?'Consulta em cache':commercial?'Atualizado agora':'Dados indisponíveis'));
-        const minutes=commercial?.responseMinutes;
-        const time=Number.isFinite(minutes)
-            ? (minutes>=60?new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(minutes/60)+' h':Math.round(minutes)+' min')
-            : '—';
-        const note=node('p','meu-dia-funnel-note');
-        note.append(document.createTextNode('Tempo médio até a primeira nota: '),node('strong','',time),
-            document.createTextNode(' • Retornado inclui qualificação ou 1ª nota registrada.'));
-        section.append(header,definitionList([['Novo',commercial?.newCount],['Retornado',commercial?.returned],
-            ['Visita',commercial?.visits],['Proposta',commercial?.proposals]],'meu-dia-pulse'),note);
-        return section;
     }
     function agenda(visits,returns) {
         const element=card('agenda','Agenda de Visitas');
@@ -219,7 +234,7 @@
         highlight.append(node('h3','',latestLabel),node('p','',latest||'Nenhum registro disponível.'));
         const traffic=node('div','meu-dia-views');
         traffic.append(node('span','','Total de Visualizações'),node('strong','',count(value?.views??0)));
-        element.append(highlight,traffic,definitionList(items,'meu-dia-totals'));
+        element.append(traffic,definitionList(items,'meu-dia-totals'),highlight);
         return element;
     }
     function collection(model) {
@@ -263,10 +278,8 @@
         status.textContent=offline?'Modo offline · atualizado às '+clock.format(new Date(panel.geradoEm))+'. Gravações indisponíveis.':'';
         const work=node('div','meu-dia-work');
         const limit=mobile.matches?panel.limits.mobile:panel.limits.desktop;
-        const side=node('div','meu-dia-side');
         const returns=panel.fila.filter(row=>row.followupAt===panel.today&&!isVisit(row));
-        side.append(agenda(panel.agenda,returns),funnel(panel.commercial));
-        work.append(priorities(panel.fila,limit),side);
+        work.append(priorities(panel.fila,limit),agenda(panel.agenda,returns));
         data.replaceChildren(hero(first),indicators(panel.resumo),work,collection(panel.acervo));
         window.lucide?.createIcons();
     }
@@ -305,7 +318,8 @@
         return date.toISOString().slice(0,10);
     };
     function openSheet(kind,row) {
-        if(!row||offline||!navigator.onLine)return;
+        if(!row||offline||!navigator.onLine||sheet.open)return;
+        if(kind!=='registrar-retorno'&&kind!=='registrar-visita')return;
         action=kind;
         selected=row;
         sheet.classList.toggle('crm-overdue-card',Boolean(row.daysLate));
@@ -318,26 +332,26 @@
         if(!contactActions.hidden){
             const name=crmFirstName(row.name);
             const subject=row.propertyCode?'sobre o imóvel '+row.propertyCode+'...':'para...';
-            const message='Olá '+name+', aqui é a Iêda, gostaria de retomar o contato '+subject;
+            const greeting=name?'Olá '+name:'Olá';
+            const message=greeting+', aqui é a Iêda, gostaria de retomar o contato '+subject;
             whatsapp.href='https://wa.me/'+phone+'?text='+encodeURIComponent(message);
         }
-        const title={'registrar-retorno':'Registrar retorno','registrar-visita':'Registrar resultado da visita',
-            reagendar:'Reagendar'}[kind];
+        const title=kind==='registrar-retorno'?'Registrar retorno':'Registrar visita';
         byId('meu-dia-sheet-title').textContent=title;
         const options=kind==='registrar-retorno'?['falou com o cliente','sem resposta','agendou visita','desistiu']:
-            kind==='registrar-visita'?['concluida','desistiu']:[];
+            ['concluida','desistiu'];
         const resultLabel=value=>value==='concluida'?'Concluída':value==='desistiu'?'Desistiu':value;
         const results=kind==='registrar-retorno'
             ?'<label>Resultado<select name="result" required title="Selecionar resultado do retorno"><option value="" selected></option>'+
                 options.map(value=>'<option value="'+value+'">'+resultLabel(value)+'</option>').join('')+'</select></label>'
-            :options.length?'<fieldset><legend>Resultado</legend>'+options.map(value=>
+            :'<fieldset><legend>Resultado</legend>'+options.map(value=>
             '<label class="meu-dia-radio"><input required type="radio" name="result" title="'+escape(resultLabel(value))+'" value="'+value+'"'+
-            (kind==='registrar-visita'&&value==='concluida'?' checked':'')+'> '+
-            resultLabel(value)+'</label>').join('')+'</fieldset>':'';
+            (value==='concluida'?' checked':'')+'> '+
+            resultLabel(value)+'</label>').join('')+'</fieldset>';
         const dates='<div id="meu-dia-date-fields"><label>Próximo follow-up<select name="shortcut" title="Selecionar prazo para o próximo retorno">'+
             '<option value="1">Amanhã</option><option value="3">Em 3 dias</option><option value="7">Em 1 semana</option>'+
             '<option value="custom">Escolher data</option></select></label><label>Data<input type="date" name="date" title="Escolher data do próximo retorno"></label></div>';
-        fields.innerHTML=results+(options.length?'<label>Observação<textarea name="note" title="Escrever observação do atendimento" maxlength="800" rows="2"></textarea></label>':'')+
+        fields.innerHTML=results+'<label>Observação<textarea name="note" title="Escrever observação do atendimento" maxlength="800" rows="2"></textarea></label>'+
             (kind==='registrar-visita'?'':dates);
         const values=form.elements;
         if(values.date){
@@ -464,9 +478,49 @@
             error.textContent=err.message||'A ação não foi salva. Tente novamente.';
         } finally {saving=false;submit.disabled=false;}
     });
+    async function openPriorityLead(opener) {
+        if(viewingLead)return;
+        viewingLead=true;
+        const id=opener.dataset.diaId;
+        if(!leads.some(lead=>lead.id===id))await loadAll();
+        if(view.classList.contains('hidden')||!leads.some(lead=>lead.id===id)){
+            viewingLead=false;
+            if(!view.classList.contains('hidden'))showToast('Lead indisponível. Atualize o Meu dia e tente novamente.');
+            return;
+        }
+        openLeadDetail(id);
+        shell.inert=true;
+        leadModal.dataset.meuDiaContext='';
+        leadModal.setAttribute('role','dialog');
+        leadModal.setAttribute('aria-modal','true');
+        leadModal.setAttribute('aria-label','Detalhes do lead');
+        const close=leadModal.querySelector('[title="Fechar detalhes do lead"]');
+        close?.focus();
+        const observer=new MutationObserver(async ()=>{
+            if(!leadModal.classList.contains('hidden')||!leadEditor.classList.contains('hidden'))return;
+            observer.disconnect();
+            shell.inert=false;
+            delete leadModal.dataset.meuDiaContext;
+            for(const attr of ['role','aria-modal','aria-label'])leadModal.removeAttribute(attr);
+            viewingLead=false;
+            if(view.classList.contains('hidden'))return;
+            await window.loadCrmToday();
+            const replacement=[...data.querySelectorAll('[data-dia-action="abrir-lead"]')]
+                .find(button=>button.dataset.diaId===id);
+            (replacement??data.querySelector('[data-dia-action="queue-filter"]'))?.focus({preventScroll:true});
+        });
+        for(const modal of [leadModal,leadEditor])observer.observe(modal,{attributes:true,attributeFilter:['class']});
+    }
+    document.addEventListener('keydown',event=>{
+        if(event.key==='Escape'&&viewingLead&&!leadModal.classList.contains('hidden')&&
+            [leadEditor,byId('lead-close-modal')].every(modal=>modal.classList.contains('hidden'))){
+            event.preventDefault();
+            closeModal('lead-detail-modal');
+        }
+    });
     data.addEventListener('click',event=>{
         const target=event.target.closest('[data-dia-action]');
-        if(!target||!panel)return;
+        if(!target||target.disabled||!panel)return;
         const {diaAction,diaId}=target.dataset;
         if(diaAction==='queue-filter'){
             queueFilter=diaId;
@@ -475,18 +529,24 @@
             return;
         }
         if(offline)return;
-        if(diaAction==='manage'){
+        if(diaAction==='abrir-lead')openPriorityLead(target);
+        else if(diaAction==='manage'){
             switchMainTab(diaId==='depoimentos'?'crc':diaId);
             if(diaId==='depoimentos')setCrcFilter('Depoimento');
         }else if(diaAction==='agendar')openSchedule();
         else if(diaAction==='indicator'){
             switchMainTab('funil');
-        }else openSheet(diaAction,panel.fila.find(row=>row.id===diaId)??panel.agenda.find(row=>row.id===diaId));
+        }else{
+            const row=[panel.proximaAcao,...panel.fila,...panel.agenda].find(row=>row?.id===diaId);
+            openSheet(diaAction,row);
+        }
     });
     mobile.addEventListener('change',render);
     window.addEventListener('online',()=>{if(!view.classList.contains('hidden'))load();});
     window.addEventListener('offline',()=>{if(!view.classList.contains('hidden'))load();});
-    view.addEventListener('touchstart',event=>{gestureStart=window.scrollY===0?event.touches[0].clientY:null;},{passive:true});
+    view.addEventListener('touchstart',event=>{
+        gestureStart=window.scrollY===0&&!event.target.closest('[data-dia-action]')?event.touches[0].clientY:null;
+    },{passive:true});
     view.addEventListener('touchend',event=>{
         if(gestureStart!=null&&event.changedTouches[0].clientY-gestureStart>75)load();
         gestureStart=null;

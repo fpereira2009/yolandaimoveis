@@ -488,7 +488,7 @@ async function saveArticle(mode, {keepOpen = false} = {}) {
   } finally { saving = false; }
 }
 deleteButton.addEventListener('click',safely(async () => {
-  if (!id || saving || !confirm('Excluir artigo? As imagens ficam registradas para remoção manual.')) return;
+  if (!id || saving || !confirm('Excluir artigo? As imagens vinculadas serão removidas quando não estiverem em uso.')) return;
   const deletingId = id;
   saving = true;
   try {
@@ -657,26 +657,6 @@ categoriesDialog.querySelector('form').addEventListener('submit',safely(async ev
   input.value = '';
   await load();
   renderCategories();
-}));
-view.querySelector('[data-blog-orphans]').closest('details').addEventListener('toggle', safely(async function refresh() {
-  const list = view.querySelector('[data-blog-orphans]');
-  if (!list.closest('details').open) return;
-  const {items} = await api('/media/blog-orphans');
-  list.replaceChildren();
-  if (!items.length) list.textContent = 'Nenhuma imagem órfã.';
-  for (const image of items) {
-    const row = document.createElement('div');
-    row.className = 'flex flex-wrap items-center gap-2 border-b border-sand-border py-2';
-    const label = document.createElement('span');
-    label.className = 'break-all';
-    label.textContent = image.object_key;
-    row.append(label,button('Remover do armazenamento',safely(async () => {
-      if (!confirm('Remover permanentemente a imagem órfã do armazenamento?')) return;
-      await api('/media/blog-orphans?key=' + encodeURIComponent(image.object_key),{method:'DELETE'});
-      await refresh();
-    })));
-    list.append(row);
-  }
 }));
 view.querySelector('#blog-status').addEventListener('change',renderList);
 view.querySelectorAll('[data-blog-tab]').forEach(control =>

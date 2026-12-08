@@ -84,7 +84,7 @@ for (const value of ['recent','inactive_recent','inactive_old','Aniversariante']
   check(bottomRow.includes(`data-crc="${value}"`), `bucket ${value} na segunda linha`);
   check(!topRow.includes(`data-crc="${value}"`), `bucket ${value} fora da primeira`);
 }
-check(bottomRow.includes('grid-cols-2 lg:grid-cols-4'), '2 colunas mobile e 4 em desktop');
+check(bottomRow.includes('crm-client-status-filters') && bottomRow.includes('data-crc="no-active-leads"'), 'cinco filtros de relacionamento em uma faixa');
 check(!html.includes('id="crc-followup-start"') && !html.includes('id="crc-followup-end"'), 'campos de período removidos');
 check(!read('public/js/crm-clients.js').includes('clearCrcFollowupDates'), 'handler sem botão retirado');
 

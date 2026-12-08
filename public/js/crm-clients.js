@@ -125,6 +125,7 @@
             if (testimonialTotal) testimonialTotal.textContent = crcClients.filter(client => client.depoimento_autorizado).length;
             const query = document.getElementById('crc-search').value.trim().toLowerCase();
             const grid = document.getElementById('crc-cards-grid');
+            const clientsWithActiveLeads = activeCrcFilter === 'no-active-leads' ? crmClientIdsWithActiveLeads() : null;
 
             const filtered = crcClients.filter(c => {
                 const bucket = getCrcContactBucket(c);
@@ -141,6 +142,7 @@
                 else if (activeCrcFilter === 'Aluguel') matchFilter = c.modality === 'Aluguel';
                 else if (activeCrcFilter === 'Follow-up') matchFilter = c.pendingFollowup;
                 else if (activeCrcFilter === 'Depoimento') matchFilter = c.depoimento_autorizado;
+                else if (clientsWithActiveLeads) matchFilter = !clientsWithActiveLeads.has(c.id);
                 else if (activeCrcFilter === 'recent' || activeCrcFilter === 'inactive_recent' || activeCrcFilter === 'inactive_old') {
                     matchFilter = bucket.key === activeCrcFilter;
                 }
@@ -200,17 +202,13 @@
                         </div>
                     </div>
 
-                    <div class="pt-3 border-t border-sand-border flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                        <a href="${esc(getCrcWhatsAppUrl(c))}" target="_blank" rel="noopener noreferrer"
-                           aria-label="Abrir conversa no WhatsApp" title="Abrir conversa no WhatsApp"
-                           class="crm-contact-button crm-whatsapp-action">
-                            <i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>
-                        </a>
-                        <button onclick="markCrcContactDone('${esc(c.id)}')" title="Marcar contato como feito"
+                    <div class="crm-card-actions pt-3 border-t border-sand-border">
+                        ${crmContactLinks(c.phone, getCrcWhatsAppUrl(c))}
+                        <button type="button" onclick="markCrcContactDone('${esc(c.id)}')" aria-label="Contato Feito" title="Marcar contato como feito"
                                 class="crm-contrast-action crm-nowrap-action crm-contact-done">
                             <i data-lucide="check" class="w-4 h-4" aria-hidden="true"></i><span>Contato Feito</span>
                         </button>
-                        <button onclick="openEditClient('${esc(c.id)}')" title="Editar dados do cliente" aria-label="Editar cliente" class="crm-contrast-action crm-icon-action ml-auto"><i data-lucide="pencil" class="w-4 h-4" aria-hidden="true"></i></button>
+                        <button type="button" onclick="openEditClient('${esc(c.id)}')" title="Editar dados do cliente" aria-label="Editar cliente" class="crm-contrast-action crm-icon-action ml-auto"><i data-lucide="pencil" class="w-4 h-4" aria-hidden="true"></i></button>
                     </div>
                 </article>
             `}).join('');
@@ -235,6 +233,7 @@
             const f = document.getElementById('crc-name').closest('form');
             f.reset();
             setCrcTestimonial();
+            document.getElementById('crc-edit-contact').replaceChildren();
             document.getElementById('crc-edit-id').value = '';
             document.getElementById('crc-modal-title').textContent = 'Novo Contato no CRM';
             document.getElementById('crc-delete-btn').classList.add('hidden');
@@ -244,6 +243,7 @@
 
         function openEditClient(clientId) {
             const c = crcClients.find(x => x.id === clientId); if (!c) return;
+            document.getElementById('crc-edit-contact').innerHTML = crmContactLinks(c.phone, getCrcWhatsAppUrl(c));
             document.getElementById('crc-edit-id').value = c.id;
             document.getElementById('crc-modal-title').textContent = 'Editar Cliente ' + c.id;
             document.getElementById('crc-delete-btn').classList.remove('hidden');
@@ -253,7 +253,7 @@
             document.getElementById('crc-regions').value = c.regions;
             document.getElementById('crc-budget').value = c.budget === 'A definir' ? '' : c.budget;
             document.getElementById('crc-preferences').value = c.preferences;
-            document.getElementById('crc-next-action').value = c.nextAction;
+            document.getElementById('crc-next-action').value = c.nextAction ?? '';
             document.getElementById('crc-birthday').value = c.birthdayMonth ? 'true' : 'false';
             setCrcTestimonial(c);
             document.getElementById('new-crc-modal').classList.remove('hidden');

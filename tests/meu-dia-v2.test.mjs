@@ -85,6 +85,14 @@ test('0014 é incremental e as ações preservam rollback e integridade',async t
   assert.deepEqual(initial.fila.map(row=>row.level),[1,2,4,4,5]);
   assert.deepEqual(initial.fila.map(row=>row.id),['LD-9102','LD-9110','LD-9101','LD-9103','LD-9104']);
   assert.equal(initial.fila[1].propertyCode,null);
+  assert.equal(initial.fila.find(row=>row.id==='LD-9102').canReschedule,true);
+  assert.equal(initial.fila.find(row=>row.id==='LD-9110').canReschedule,false);
+  const pendingFollowup=row(9010).followup_at;
+  const pendingHistory=()=>db.prepare('SELECT count(*) AS n FROM lead_events WHERE lead_id=9010').get().n;
+  const beforeRejectedReschedule=pendingHistory();
+  await assert.rejects(recordMeuDiaAction(env,9010,'reagendar',{date:meuDiaDates().today}),/primeiro contato/);
+  assert.equal(row(9010).followup_at,pendingFollowup);
+  assert.equal(pendingHistory(),beforeRejectedReschedule);
   assert.ok(initial.fila.every(row=>row.reason));
   assert.deepEqual((await getMeuDia(env,request)).fila.map(row=>row.id),initial.fila.map(row=>row.id));
   assert.equal(initial.acervo.blog,null);

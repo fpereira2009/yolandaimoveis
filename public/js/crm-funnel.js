@@ -180,20 +180,16 @@
                     </div>
 
                     <!-- Touch-friendly Action Footer -->
-                    <div class="pt-2 border-t border-sand-border flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                        <a href="${esc(getLeadWhatsAppUrl(lead))}" target="_blank" rel="noopener noreferrer"
-                           aria-label="Abrir conversa no WhatsApp" title="Abrir conversa no WhatsApp"
-                           class="crm-contact-button crm-whatsapp-action">
-                            <i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>
-                        </a>
+                    <div class="crm-card-actions pt-2 border-t border-sand-border">
+                        ${crmContactLinks(lead.phone, getLeadWhatsAppUrl(lead))}
 
-                        <button onclick="openLeadDetail('${esc(lead.id)}', true)" title="Abrir opções para mover lead de etapa" class="crm-contrast-action crm-nowrap-action flex-1">
-                            <i data-lucide="arrow-right-left" class="w-3.5 h-3.5"></i>
+                        <button type="button" onclick="openLeadDetail('${esc(lead.id)}', true)" aria-label="Mover Etapa" title="Abrir opções para mover lead de etapa" class="crm-contrast-action crm-nowrap-action">
+                            <i data-lucide="arrow-right-left" class="w-3.5 h-3.5" aria-hidden="true"></i>
                             <span>Mover Etapa</span>
                         </button>
 
-                        <button onclick="openLeadDetail('${esc(lead.id)}', false)" aria-label="Detalhes do Lead" title="Abrir detalhes e histórico do lead" class="crm-contrast-action">
-                            <i data-lucide="file-text" class="w-4 h-4"></i>
+                        <button type="button" onclick="openLeadDetail('${esc(lead.id)}', false)" aria-label="Detalhes do Lead" title="Abrir detalhes e histórico do lead" class="crm-contrast-action crm-icon-action">
+                            <i data-lucide="file-text" class="w-4 h-4" aria-hidden="true"></i>
                         </button>
                     </div>
                 </div>

@@ -16,13 +16,20 @@ async function publicContact(env, b) {
   if (recent.n >= 40) throw new HttpError(429, 'Muitas solicitações. Tente novamente em instantes.');
   const name = str(b.name, 'nome', { min: 2, max: 120, required: true });
   const phone = normPhone(b.phone);
-  const msg = str(b.message, 'mensagem', { max: 600 });
+  const msg = str(b.message, 'mensagem', { max: b.kind === 'proprietario' ? 500 : 600 });
   let v;
   if (b.kind === 'proprietario') {
     const purpose = oneOf(b.purpose, ['Venda', 'Locação', 'Venda ou Locação'], 'finalidade');
-    const what = str(b.what, 'imóvel', { min: 2, max: 200, required: true });
-    v = { category: 'Captação', modality: purpose === 'Locação' ? 'Aluguel' : 'Venda', clientModality: purpose === 'Locação' ? 'Aluguel' : 'Venda', regions: what, property: what, value: 0, temp: 'Morno',
-      note: `Contato pelo site (anunciar imóvel — ${purpose}): ${what}.${msg ? ' Detalhes: ' + msg : ''}` };
+    const what = str(b.what, 'imóvel', { min: 2, max: 500, required: true });
+    // Os campos resumidos do CRM têm limite de 200. A nota preserva o texto completo.
+    const summary = what.slice(0, 200).replace(/[\uD800-\uDBFF]$/u, '').trimEnd();
+    const detail = `Contato pelo site (anunciar imóvel — ${purpose}): ${what}.`;
+    const message = msg ? 'Detalhes: ' + msg : '';
+    const combined = [detail, message].filter(Boolean).join(' ');
+    // O histórico limita cada nota a mil caracteres, incluindo o prefixo de contato repetido.
+    const splitNote = ('Novo contato pelo site. ' + combined).length > 1000;
+    v = { category: 'Captação', modality: purpose === 'Locação' ? 'Aluguel' : 'Venda', clientModality: purpose === 'Locação' ? 'Aluguel' : 'Venda', regions: summary, property: summary, value: 0, temp: 'Morno',
+      note: splitNote ? detail : combined, additionalNote: splitNote ? message : null };
   } else {
     const code = String(b.property_code || '').trim();
     const p = code ? await env.DB.prepare("SELECT * FROM properties WHERE id = ? AND deleted_at IS NULL").bind(parseId(code, 0, 'YTI')).first() : null;
@@ -44,8 +51,8 @@ async function publicContact(env, b) {
         AND category = 'Interessado' AND property_id = ? AND stage != 'Fechado'
         AND deleted_at IS NULL LIMIT 1`).bind(phone, v.modality, v.propertyId).first()
     : await openLeadFor(env, phone, v.modality, v.category);
-  if (open) await addEvent(env, open.id, 'nota', 'Novo contato pelo site. ' + v.note);
-  else await insertLead(env, { name, phone, modality: v.modality, stage: 'Novo Lead', temp: v.temp, property: v.property, value: v.value, followup: todayBR(), clientId: client.id, source: 'Site', category: v.category, propertyId: v.propertyId ?? null, note: v.note });
+  if (open) await addEvent(env, open.id, 'nota', 'Novo contato pelo site. ' + v.note, v.additionalNote);
+  else await insertLead(env, { name, phone, modality: v.modality, stage: 'Novo Lead', temp: v.temp, property: v.property, value: v.value, followup: todayBR(), clientId: client.id, source: 'Site', category: v.category, propertyId: v.propertyId ?? null, note: v.note, additionalNote: v.additionalNote });
   return json({ ok: true }, 201);
 }
 

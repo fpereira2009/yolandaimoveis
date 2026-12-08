@@ -79,6 +79,6 @@ for (const file of ['public/privacidade.html','public/termos.html']) {
  check(page.includes('?imovel=YTI-0001'),'link público explicado '+file);
 }
 for (const file of ['public/js/crm-funnel.js','public/js/crm-clients.js','public/js/crm-lead-detail.js']) {
- check(read(file).includes('aria-label=')&&!read(file).includes('tel:+'),'atalho acessível sem ligação '+file);
+ check(read(file).includes('crmContactLinks('),'atalhos de contato compartilhados '+file);
 }
 console.log(`PASSOU: ${checks} verificações específicas de funcionalidades 4.4.0.`);
