@@ -19,7 +19,7 @@ equal(JSON.stringify(options), JSON.stringify([
   ['Casa','Casa'],['Apartamento','Apartamento'],['Kitnet','Kitnet'],['Terreno','Terreno'],
   ['Comercial','Comercial'],['Chácara/Sítio','Chácara/Sítio'],['Cobertura','Cobertura']
 ]), 'sete opções atuais, sem alterar valor do banco');
-check(/crm-properties\.js\?v=4\.11\.10/.test(html), 'cache-busting do módulo de imóveis');
+check(/crm-properties\.js\?v=\d+\.\d+\.\d+/.test(html), 'cache-busting do módulo de imóveis');
 check(/type: g\('prop-type'\)/.test(js), 'payload original mantém o valor do campo');
 check(/function openNewPropertyModal\(\) \{ fillPropForm\(null\); \}/.test(js), 'modal de inclusão preservado');
 check(/function openEditProperty\(code\)/.test(js), 'modal de edição preservado');

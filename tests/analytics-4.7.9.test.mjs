@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const read = p => fs.readFileSync(p,'utf8');
-const window = {};
+const window = {YTIConsent:{allowsAnalytics:()=>true}};
 const context = {window,document:{addEventListener(){}}};
 vm.runInNewContext(read('public/js/analytics.js'),context);
 const track = window.YTIAnalytics.track;

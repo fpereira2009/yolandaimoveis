@@ -46,7 +46,8 @@ export async function recordMeuDiaAction(env, id, action, body) {
     throw new HttpError(404,'Ação não encontrada.');
   }
   const predicate = "id=? AND deleted_at IS NULL AND stage!='Fechado' AND close_result IS NULL"+
-    (visited?" AND stage='Visita Agendada' AND visit_result IS NULL":"");
+    (visited?" AND stage='Visita Agendada' AND visit_result IS NULL":"")+
+    (action==='reagendar'?' AND first_contact_at IS NOT NULL':'');
   const writes = [
     env.DB.prepare(`INSERT INTO lead_events(lead_id,kind,text,created_at)
       SELECT id,?,?,? FROM leads WHERE ${predicate}`).bind(eventKind,eventText+(note?' '+note:''),now,id),
@@ -58,5 +59,7 @@ export async function recordMeuDiaAction(env, id, action, body) {
       AND (last_contact_at IS NULL OR julianday(last_contact_at)<julianday(?))`).bind(now,id,now));
   }
   const results=await env.DB.batch(writes);
-  if (!results[0].meta.changes) throw new HttpError(409,'O lead não está disponível para esta ação.');
+  if (!results[0].meta.changes) throw new HttpError(409,action==='reagendar'
+    ? 'Reagendamento indisponível. Confirme que o lead está aberto e tem primeiro contato registrado.'
+    : 'O lead não está disponível para esta ação.');
 }

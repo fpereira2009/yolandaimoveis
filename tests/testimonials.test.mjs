@@ -3,6 +3,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import test from 'node:test';
 import vm from 'node:vm';
+import {onRequestGet as home} from '../functions/index.js';
 import {onRequest as crm} from '../functions/_shared/api/router.js';
 import {onRequest as publicApi} from '../functions/api/depoimentos.js';
 import {authHeaders, configureTestAuth} from './helpers/access-fixture.mjs';
@@ -57,7 +58,7 @@ function fixture(t) {
   const publicRequest = (method = 'GET', bindings = env) => publicApi({
     request: new Request('http://localhost/api/depoimentos', {method}), env: bindings,
   });
-  return {db, add, privateRequest, publicRequest};
+  return {db, env, add, privateRequest, publicRequest};
 }
 
 test('CRM valida e normaliza o depoimento, mantém consentimento na edição e limpa na revogação/exclusão', async t => {
@@ -144,6 +145,24 @@ test('API pública aceita só GET e projeta até 12 depoimentos atuais e autoriz
   assert.deepEqual(await failure.json(), {items: []});
 });
 
+test('SSR oculta a prateleira e seus links com dois autorizados sem filtrar a API pública', async t => {
+  const {env,add,publicRequest} = fixture(t);
+  const addAuthorized = id => add(id,'Pessoa Sintética',text,1,'2026-12-01');
+  addAuthorized(1);
+  addAuthorized(2);
+  const request = new Request('http://localhost/');
+  const render = async () => (await home({request,env,next:async() => new Response(read('public/index.html'),{
+    headers:{'content-type':'text/html'}})})).text();
+  const hidden = await render();
+  assert.match(hidden,/id="testimonials-initial-data">\[\]/);
+  assert.equal((hidden.match(/data-testimonials-link hidden/g) || []).length,2);
+  assert.equal((await (await publicRequest()).json()).items.length,2);
+  addAuthorized(3);
+  const visible = await render();
+  assert.doesNotMatch(visible,/data-testimonials-link hidden/);
+  assert.equal(JSON.parse(visible.match(/id="testimonials-initial-data">([^<]+)/)[1]).length,3);
+});
+
 test('Controle do depoimento fica no modal e alterna rótulos ao editar e recolher', async () => {
   const app = read('public/app/index.html');
   const modalStart = app.indexOf('id="new-crc-modal"');
@@ -212,7 +231,7 @@ test('Controle do depoimento fica no modal e alterna rótulos ao editar e recolh
 
 test('Analytics envia somente evento e direção permitida e fica bloqueado em EXP', () => {
   function tracker(hostname) {
-    const window = {location: {hostname}};
+    const window = {location: {hostname},YTIConsent:{allowsAnalytics:()=>true}};
     vm.runInNewContext(read('public/js/analytics.js'), {window, document: {addEventListener() {}}});
     return window;
   }

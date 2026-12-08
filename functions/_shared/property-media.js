@@ -53,12 +53,30 @@ export function withGallery(property, list = [], env) {
     coverImageId: images.length ? images[0].id : null,
   };
 }
-// Se uma remoção no R2 falhar, a exclusão no D1 é interrompida e pode ser reexecutada.
-// R2 e D1 não suportam transação distribuída: documentamos e testamos o retry idempotente.
+// Executar após desativar ou remover o registro proprietário. Metadados dos
+// demais registros e URLs ainda referenciadas protegem ambos os tamanhos da imagem.
 export async function deletePhysicalImages(env, rows) {
-  if (!mediaEnabled(env)) return;
-  for (const row of rows) {
-    if (row.thumb_key) await env.MEDIA_BUCKET.delete(row.thumb_key);
-    await env.MEDIA_BUCKET.delete(row.object_key);
+  const keys = new Set(rows.flatMap(row => [row.thumb_key, row.object_key]).filter(Boolean));
+  const retained = new Set();
+  if (!keys.size) return retained;
+  if (!mediaEnabled(env)) throw new Error('Armazenamento de mídia indisponível.');
+  const reference = env.DB.prepare(`
+    SELECT 1 FROM property_images i JOIN properties p ON p.id=i.property_id
+    WHERE p.deleted_at IS NULL AND (i.object_key=?1 OR i.thumb_key=?1)
+    UNION ALL
+    SELECT 1 FROM image_url_aliases a JOIN property_images i ON i.id=a.image_id
+      JOIN properties p ON p.id=i.property_id WHERE p.deleted_at IS NULL AND a.old_key=?1
+    UNION ALL
+    SELECT 1 FROM properties WHERE deleted_at IS NULL AND instr(photo_url,?1)>0
+    UNION ALL
+    SELECT 1 FROM blog_post_images i JOIN blog_posts p ON p.id=i.post_id WHERE i.object_key=?1 OR i.thumb_key=?1
+    UNION ALL
+    SELECT 1 FROM blog_posts WHERE instr(corpo_md,?1)>0 OR instr(corpo_html,?1)>0
+    LIMIT 1
+  `);
+  for (const key of keys) {
+    if (await reference.bind(key).first()) retained.add(key);
+    else await env.MEDIA_BUCKET.delete(key);
   }
+  return retained;
 }

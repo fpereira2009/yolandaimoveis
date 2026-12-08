@@ -4,6 +4,7 @@
         const normTxt = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
         function renderProps() {
+            updateCrmPropertyMenuCount();
             const q = normTxt(document.getElementById('prop-search').value);
             const st = document.getElementById('prop-status-filter').value;
             const list = crmProps.filter(p => (!st || p.status === st) &&
@@ -164,52 +165,15 @@
                 showToast('Foto removida.');
             } catch (error) { showToast(error.message); }
         }
-        // Converte fotos JPG, PNG, WebP e HEIC legíveis pelo navegador para JPG.
-        // 1600 px principal / 480 px miniatura; nunca amplia a foto original.
         async function optimizePropertyPhoto(file) {
-            let objectUrl;
-            try {
-                objectUrl = URL.createObjectURL(file);
-                const img = await new Promise((resolve, reject) => {
-                    const el = new Image();
-                    el.onload = () => resolve(el);
-                    el.onerror = () => reject(new Error(
-                        'Não foi possível abrir esta foto. Se for HEIC, exporte como JPG ou use o Safari atualizado.'
-                    ));
-                    el.src = objectUrl;
-                });
-                const w = img.naturalWidth || img.width;
-                const h = img.naturalHeight || img.height;
-                if (!w || !h || w * h > 60_000_000)
-                    throw new Error('Imagem muito grande ou inválida.');
-                const make = async (maxSide) => {
-                    const ratio = Math.min(1, maxSide / Math.max(w, h));
-                    const canvas = document.createElement('canvas');
-                    canvas.width = Math.max(1, Math.round(w * ratio));
-                    canvas.height = Math.max(1, Math.round(h * ratio));
-                    const ctx = canvas.getContext('2d', {alpha:false});
-                    if (!ctx) throw new Error('Canvas indisponível.');
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fillRect(0, 0, canvas.width, canvas.height);
-                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.80));
-                    if (!blob || blob.type !== 'image/jpeg')
-                        throw new Error('Navegador não conseguiu gerar JPG.');
-                    return {blob, width:canvas.width, height:canvas.height};
-                };
-                const full = await make(1600);
-                const thumb = await make(480);
-                if (full.blob.size > 6 * 1024 * 1024 || thumb.blob.size > 2 * 1024 * 1024)
-                    throw new Error('Foto muito grande após otimização.');
-                return {full, thumb};
-            } finally {
-                if (objectUrl) URL.revokeObjectURL(objectUrl);
-            }
+            const {optimizeImage} = await import('./image-optimizer.js?v=4.13.0');
+            return optimizeImage(file);
         }
         async function sendPropertyImage(code, optimized) {
             const form = new FormData();
-            form.append('main', optimized.full.blob, 'full.jpg');
-            form.append('thumb', optimized.thumb.blob, 'thumb.jpg');
+            const extension = optimized.full.blob.type === 'image/webp' ? 'webp' : 'jpg';
+            form.append('main', optimized.full.blob, 'full.' + extension);
+            form.append('thumb', optimized.thumb.blob, 'thumb.' + extension);
             form.append('width', String(optimized.full.width));
             form.append('height', String(optimized.full.height));
             form.append('thumbWidth', String(optimized.thumb.width));
