@@ -22,7 +22,7 @@ APP_PATH = ROOT / 'public/js/vitrine-app.js'
 MINI_ICON_PATH = ROOT / 'public/js/lucide-vitrine-472.js'
 CSS_PATH = ROOT / 'public/css/tailwind.min.css'
 ICON_SET = {
-    'lock', 'message-circle', 'menu', 'search', 'arrow-right', 'refresh-cw',
+    'lock', 'message-circle', 'menu', 'search', 'arrow-down', 'arrow-right', 'refresh-cw',
     'shield-check', 'map-pin', 'send', 'phone', 'check-circle-2', 'image-off',
     'share-2', 'chevron-left', 'chevron-right', 'x',
 }

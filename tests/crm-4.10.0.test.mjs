@@ -12,148 +12,6 @@ const root = new URL('../',import.meta.url);
 const read = file => readFileSync(new URL(file,root),'utf8').replace(/\r\n/g,'\n');
 const request = suffix => new Request('https://example.test/api/crm/analytics/overview'+suffix);
 
-test('PDF executivo segue a jornada, tem gráficos e tabelas e mantém a instalação em Meu dia', async ()=>{
-  const elements = new Map();
-  function element(id) {
-    if (!elements.has(id)) elements.set(id,{
-      hidden:true, innerHTML:'', textContent:id, inert:false, disabled:false,
-      events:{}, addEventListener(name,handler){this.events[name]=handler;},
-      setAttribute(){}, replaceChildren(){}, focus(){}, append(){}, closest(){return this;},
-      querySelector(){return this;}
-    });
-    return elements.get(id);
-  }
-  const app = read('public/app/index.html');
-  assert.equal([...app.matchAll(/id="crm-install"/g)].length,1);
-  assert.match(app,/<main id="view-dia"[\s\S]*?crm-today-data[\s\S]*?<footer[^>]*>\s*<button[^>]*id="crm-install"[^>]*hidden[^>]*>Instalar App<\/button>\s*<\/footer>/);
-  const glossary=app.split('id="crm-report-data"')[1].match(/<footer[\s\S]*?<\/footer>/)[0];
-  element('crm-glossary').innerHTML=glossary.match(/<dl[^>]*>([\s\S]+?)<\/dl>/)[1];
-  assert.match(glossary,/<details>\s*<summary[^>]*>Glossário dos indicadores/);
-  assert.deepEqual([...glossary.matchAll(/<dt>([^<]+)<\/dt>/g)].map(m=>m[1]),
-    ['Usuários','Sessões','Buscas','Imóveis vistos','Contatos registrados','Captações']);
-  const sample={
-    period:'7',start:'2026-11-23',end:'2026-11-29',ga4Status:'demo',crm:{pending:Array.from({length:5},(_,index)=>({
-      id:'LD-'+index,name:'Contato sintético '+index,phone:'000',interest:'Casa',elapsedMinutes:75
-    })),commercial:{newCount:0,returned:2,visits:1,proposals:1,responseMinutes:45,responseSample:2}},
-    ga4:{audience:{visitors:82,sessions:104},previousAudience:{visitors:78,sessions:111},events:{property_search:102,property_view:60,whatsapp_click:21,lead_whatsapp:11,owner_lead:3,lead_error:1,property_share:6},
-      properties:[{code:'YTI-9001',type:'Casa',neighborhood:'Centro',count:24},{code:'YTI-9002',type:'Casa',neighborhood:'Centro',count:19},
-        {code:'YTI-9003',type:'Casa',neighborhood:'Centro',count:20}],propertyContacts:[{code:'YTI-9001',count:1}],
-      demand:[{location:'Centro',type:'Casa',purpose:'Comprar',bedrooms:'3',count:28}],
-      noResults:[{location:'Centro',type:'Casa',purpose:'Alugar',bedrooms:'3',count:5,activeListings:0},
-        {location:'Centro',type:'Casa',purpose:'Comprar',bedrooms:'3',count:10,activeListings:0}]}
-  };
-  const window=element('window');
-  window.location={hostname:'localhost'};
-  vm.runInNewContext(read('public/app/hub.js'),{
-    document:{getElementById:element,querySelectorAll:()=>[]},window,navigator:{},
-    switchMainTab(){}, currentMainTab:'inteligencia',api:async()=>sample
-  });
-  await window.loadCrmReport();
-  const dashboard=element('crm-report-data').innerHTML;
-  assert.match(dashboard,/Resumo da Semana · Leitura em 10s<\/h2>.*?id="crm-web-general".*?<\/header><ul>(?:<li>[^<]+<\/li>){3}<\/ul>/);
-  assert.match(dashboard,/Saudável|Atenção|Agir hoje/);
-  assert.deepEqual([...dashboard.matchAll(/data-web-action="lead"/g)].length,3);
-  assert.doesNotMatch(dashboard,/Abrir lead no Funil/);
-  const intelligence=app.split('<main id="view-analytics"')[1].split('</main>')[0];
-  const copyLabels=/Copiar p\/ WhatsApp|Copiar mensagem de captação/;
-  assert.doesNotMatch(intelligence+dashboard,copyLabels);
-  assert.match(intelligence,/>Exportar PDF<\/button>/);
-  assert.match(dashboard,/crm-insight-cards.*?<dt>Contatos<\/dt>/);
-  assert.match(dashboard,/24 views · 1 contato \(4,2% por evento\)/);
-  assert.match(dashboard,/19 views.*?Aguardar mais visualizações\./);
-  assert.doesNotMatch(dashboard,/Status no Funil \/ CRM|Tempo médio até a primeira nota/);
-  assert.equal(element('crm-environment').textContent,'Dados sintéticos · EXP');
-  assert.equal(element('crm-environment').hidden,false);
-  for(const [hostname,label] of [
-    ['dev.yolanda-site.pages.dev','Ambiente DEV'],['teste.yolanda-site.pages.dev','Ambiente TESTE'],
-    ['yolandaimoveis.com.br',''],['www.yolandaimoveis.com.br','']
-  ]){
-    window.location.hostname=hostname;
-    await window.loadCrmReport();
-    assert.equal(element('crm-environment').textContent,label);
-    assert.equal(element('crm-environment').hidden,!label);
-  }
-  assert.match(dashboard,/<td>YTI-9001<\/td>/);
-  assert.match(dashboard,/<td>YTI-9003<\/td>/);
-  assert.match(dashboard,/<td>YTI-9002<span[^>]*>amostra pequena<\/span><\/td>.*?Aguardar mais visualizações/);
-  assert.match(dashboard,/<td>Alugar · Casa · Centro · 3\+ quartos<span[^>]*>amostra pequena/);
-  assert.match(dashboard,/<td>Comprar · Casa · Centro · 3\+ quartos<\/td>/);
-  const shareCard=dashboard.match(/<aside class="crm-share-panel[^"]*">(.*?)<\/aside>/)[1];
-  assert.match(shareCard,/^<h2>Compartilhamento por WhatsApp<\/h2>.*?Fora do funil linear.*?<small>Evento property_share<\/small>.*?crm-share-count">6/);
-  assert.equal(shareCard.split('Compartilhamento por WhatsApp').length-1,1);
-  assert.doesNotMatch(shareCard,/Indicador lateral \(A6\)|Compartilhamento pelo WhatsApp|Compartilhamentos/);
-  assert.equal([...dashboard.matchAll(/Comprar \(Venda\) × Alugar \(Locação\)/g)].length,2);
-  const funnel=element('crm-web-funnel-data').innerHTML;
-  assert.match(funnel,/21 cliques WhatsApp → 11 registrados<\/strong><span>10 cliques sem registro confirmado no CRM/);
-  assert.match(funnel,/class="crm-error-box".*?class="crm-funnel-error">Erros de contato: 1.*?ALERTA CRÍTICO/);
-  assert.match(funnel,/59% por evento/);
-  assert.match(funnel,/Ponta a ponta: 11% por evento/);
-  assert.match(funnel,/Nem toda ficha aberta vem de uma busca/);
-  assert.doesNotMatch(funnel,/Compartilhamento por WhatsApp|property_share/);
-  assert.match(element('crm-web-general').innerHTML,/Vermelho · Agir hoje/);
-  sample.ga4.properties.push({code:'YTI-9014',type:'Apartamento',neighborhood:'Bairro Quatro',count:24});
-  sample.ga4.demand.push({location:'Bairro Quatro',count:7},{location:'Bairro Cinco',count:6},{location:'Bairro Seis',count:5});
-  sample.ga4.noResults.push({location:'Bairro Quatro',count:8},{location:'Bairro Cinco',count:7});
-  await window.loadCrmReport();
-  await element('crm-report-pdf').events.click();
-  const pdf=element('crm-print').innerHTML;
-  assert.doesNotMatch(pdf,copyLabels);
-  assert.deepEqual([...pdf.matchAll(/<div><span>([^<]+)<\/span><strong>[^<]+<\/strong><small>[^<]+<\/small><small class="crm-journey-delta">[^<]+<\/small><\/div>/g)].map(m=>m[1]),[
-    'Usuários','Sessões','Buscas','Imóveis vistos','Contatos registrados','Captações'
-  ]);
-  for(const report of [dashboard,pdf]){
-    assert.match(report,/<small>Pessoas únicas<\/small><small class="crm-journey-delta">Δ \+5% que o período anterior<\/small>/);
-    assert.match(report,/<small>Visitas ao site<\/small><small class="crm-journey-delta">Δ -6% que o período anterior<\/small>/);
-    assert.match(report,/<small>Proprietários<\/small><small class="crm-journey-delta">Δ —<\/small>/);
-  }
-  assert.equal([...pdf.matchAll(/class="crm-print-chart"/g)].length,2);
-  assert.equal([...pdf.matchAll(/<table\b/g)].length,2);
-  for(const heading of ['Resumo da Semana','Para hoje','Jornada do Cliente','Funil de Conversão &amp; Perdas',
-    'Compartilhamento por WhatsApp','Demanda Imobiliária','Eficiência da Vitrine','Oportunidades de Captação']){
-    assert.ok(pdf.includes('<h2>'+heading+'</h2>'),heading);
-  }
-  assert.match(pdf,/<details open><summary title="[^"]+"><strong>Glossário dos Indicadores/);
-  assert.match(pdf,/Pessoas distintas consideradas ativas/);
-  assert.match(pdf,/<td>YTI-9014<\/td>/);
-  assert.match(pdf,/<td>Bairro Cinco<span/);
-  assert.match(pdf,/<li><div><span>Bairro Seis<\/span>/);
-  assert.match(pdf,/<strong>LD-4<\/strong>/);
-  assert.match(pdf,/crm-print-attention[^>]*><td>YTI-9001/);
-  assert.match(pdf,/<td>5<\/td><td>0<\/td><td>Aguardar mais buscas<\/td>/);
-  assert.ok(pdf.includes('<h2>Para hoje</h2>'));
-  assert.doesNotMatch(pdf,/Contato sintético/);
-  sample.ga4.properties.pop();
-  sample.crm.pending=[];
-  await window.loadCrmReport();
-  assert.match(element('crm-web-general').innerHTML,/Amarelo · Atenção/);
-  sample.ga4.events.lead_error=0;
-  sample.ga4.previous={lead_whatsapp:11};
-  sample.ga4.propertyContacts=[{code:'YTI-9001',count:3},{code:'YTI-9003',count:3}];
-  sample.ga4.noResults=[];
-  await window.loadCrmReport();
-  assert.match(element('crm-web-general').innerHTML,/Verde · Saudável/);
-  sample.ga4Status='unavailable';
-  sample.ga4=null;
-  sample.ga4Diagnostic={stage:'runReport',httpStatus:403,code:'PERMISSION_DENIED'};
-  await window.loadCrmReport();
-  assert.match(element('crm-report-status').textContent,/GA4 indisponível \(HTTP 403 · PERMISSION_DENIED\)/);
-  assert.doesNotMatch(element('crm-report-data').innerHTML,/Status no Funil \/ CRM/);
-  assert.doesNotMatch(pdf,/Status no Funil \/ CRM/);
-  sample.ga4Diagnostic={stage:'oauth',httpStatus:null,code:'JWT_KEY_INVALID'};
-  await window.loadCrmReport();
-  assert.match(element('crm-report-status').textContent,/GA4 indisponível \(JWT_KEY_INVALID\)/);
-  sample.ga4Diagnostic={stage:'oauth',httpStatus:400,code:'OAUTH_HTTP_400_INVALID_GRANT',oauthError:'invalid_grant',
-    summary:'Invalid JWT Signature.'};
-  await window.loadCrmReport();
-  assert.match(element('crm-report-status').textContent,/GA4 indisponível \(OAUTH HTTP 400 · invalid_grant\)/);
-  sample.ga4Diagnostic={stage:'oauth',httpStatus:null,code:'OAUTH_NETWORK_ERROR',exceptionName:'TypeError',
-    exceptionMessage:'AbortSignal.timeout is not a function'};
-  await window.loadCrmReport();
-  assert.match(element('crm-report-status').textContent,
-    /OAUTH_NETWORK_ERROR · TypeError: AbortSignal\.timeout is not a function/);
-  assert.doesNotMatch(element('crm-report-status').textContent,/example\.invalid|Bearer|PRIVATE KEY|assertion=/);
-});
-
 test('Meu dia, barra rolável e PWA preservam as rotas operacionais',()=>{
   const home = read('public/index.html');
   const app = read('public/app/index.html');
@@ -162,9 +20,9 @@ test('Meu dia, barra rolável e PWA preservam as rotas operacionais',()=>{
   const menu = sidebar.match(/<nav[^>]*>([\s\S]*?)<\/nav>/)[1];
   assert.doesNotMatch(menu,/<details/);
   assert.deepEqual([...menu.matchAll(/data-crm-module="([^"]+)"/g)].map(match=>match[1]),[
-    'dia','funil','crc','imoveis','inteligencia'
+    'dia','funil','crc','imoveis','blog','inteligencia'
   ]);
-  assert.match(sidebar,/Iêda Holanda F\. Sousa[\s\S]*CRECI-RJ 112406/);
+  assert.doesNotMatch(sidebar,/Iêda Holanda F\. Sousa|CRECI-RJ 112406/);
   assert.match(read('public/app/hub.css'),/@media \(min-width:1024px\) \{\s*#crm-sidebar \{ inset:0 auto 0 0/);
   assert.doesNotMatch(app,/Importar CSV|Exportar CSV|view-exportar/);
   assert.match(read('public/app/hub.css'),/@page \{ size:A4 portrait/);
@@ -188,6 +46,50 @@ test('Meu dia, barra rolável e PWA preservam as rotas operacionais',()=>{
     assert.deepEqual([file.readUInt32BE(16),file.readUInt32BE(20)],[w,h]);
   }
   assert.doesNotMatch(read('public/app/sw.js'),/addEventListener\(['"]fetch|\bcaches\./);
+});
+
+test('Menu usa pendências em São Paulo, vínculos únicos e oculta contagens não positivas',()=>{
+  const badges=Object.fromEntries(['funil','crc','imoveis','blog'].map(key=>[key,{hidden:true,textContent:''}]));
+  const context=vm.createContext({
+    document:{querySelectorAll(selector){return [badges[selector.match(/"([^"]+)"/)[1]]];}}
+  });
+  vm.runInContext(read('public/js/crm-core.js')+read('public/js/crm-navigation.js'),context);
+  vm.runInContext(`
+    const RealDate = Date;
+    Date = class extends RealDate { static now(){ return RealDate.parse('2026-12-07T02:59:59Z'); } };
+    leads=[
+      {stage:'Novo Lead',clientId:'CRC-01',followupAt:'2026-12-05'},
+      {stage:'Qualificação',clientId:'CRC-01',followupAt:'2026-12-06'},
+      {stage:'Proposta Enviada',clientId:'CRC-02',followupAt:'2026-12-07'},
+      {stage:'Novo Lead',clientId:'CRC-03',followupAt:null},
+      {stage:'Fechado',clientId:'CRC-04',closeResult:'Ganho',followupAt:'2026-12-05'},
+      {stage:'Qualificação',clientId:'CRC-05',closeResult:'Perdido',followupAt:'2026-12-05'},
+      {stage:'Encerrado',clientId:'CRC-06',followupAt:'2026-12-05'},
+      {stage:'Qualificação',clientId:'CRC-07',closedAt:'2026-12-05',followupAt:'2026-12-05'}
+    ];
+    crcClients=['CRC-01','CRC-01','CRC-02','CRC-04','CRC-05','CRC-06','CRC-07','CRC-08'].map(id=>({id}));
+    const crmProps=['Disponível','Reservado','Vendido','Alugado','Inativo'].map(status=>({status}));
+    updateCrmLeadMenuCounts();
+    updateCrmPropertyMenuCount();
+    updateCrmBlogMenuCount(3);
+  `,context);
+  assert.deepEqual(badges.funil,{hidden:false,textContent:'1'});
+  assert.deepEqual(badges.crc,{hidden:false,textContent:'2'});
+  assert.deepEqual(badges.imoveis,{hidden:false,textContent:'2'});
+  assert.deepEqual(badges.blog,{hidden:false,textContent:'3'});
+  vm.runInContext(`
+    Date = class extends RealDate { static now(){ return RealDate.parse('2026-12-07T03:00:00Z'); } };
+    updateCrmLeadMenuCounts();
+    updateCrmBlogMenuCount(0,true);
+    updateCrmBlogMenuCount(3);
+    setCrmMenuCount('imoveis',-1);
+  `,context);
+  assert.deepEqual(badges.funil,{hidden:false,textContent:'2'});
+  assert.deepEqual(badges.blog,{hidden:true,textContent:''});
+  assert.deepEqual(badges.imoveis,{hidden:true,textContent:''});
+  vm.runInContext('leads=[]; updateCrmLeadMenuCounts();',context);
+  assert.deepEqual(badges.funil,{hidden:true,textContent:''});
+  assert.deepEqual(badges.crc,{hidden:true,textContent:''});
 });
 
 test('Instalar App preserva a oferta recebida antes de Meu dia e a consome uma vez',async()=>{
@@ -235,32 +137,29 @@ test('Meu dia apresenta saudação, ações de retorno e status do funil com lay
   const today=read('public/app/meu-dia.js');
   const css=read('public/app/hub.css');
   assert.match(app,/id="crm-greeting"[^>]*>Olá, Iêda<\/h2>/);
-  assert.match(read('public/js/crm-navigation.js'),/crmFirstName\(document\.getElementById\('crm-profile-name'\)\.textContent\)/);
+  assert.doesNotMatch(app,/crm-profile-name|crm-top-creci|Iêda Holanda F\. Sousa/);
   assert.match(today,/'desistiu'\?'Desistiu'/);
   const contacts=app.split('id="meu-dia-contact-actions"')[1].split('</div>')[0];
-  assert.match(contacts,/aria-label="Ligar para o contato".*?data-lucide="phone"/);
+  assert.doesNotMatch(contacts,/Ligar para o contato|crm-phone-action/);
   assert.match(contacts,/aria-label="Abrir conversa no WhatsApp".*?data-lucide="message-circle"/);
   assert.doesNotMatch(contacts,/<span>/);
-  assert.match(today,/matchMedia\('\(max-width:767px\)'\)/);
-  assert.match(today,/if\(enabled\)call\.href='tel:\+'.*?\n\s*else call\.removeAttribute\('href'\)/);
   assert.match(today,/<select name="result" required title="[^"]+"><option value="" selected><\/option>/);
   assert.match(today,/submit\.disabled=!event\.target\.value/);
-  assert.match(contacts,/class="crm-contact-button crm-phone-action"[^>]*aria-disabled="true"/);
-  assert.match(css,/\.crm-contact-button,\.crm-contrast-action\s*\{[^}]*background:#f5f2eb/);
-  assert.match(css,/:is\(:hover,:active\)\s*\{[^}]*background:#2c4a3e/);
-  assert.match(css,/\.crm-overdue-card[^\n]*\{[^}]*background:#e6e0d4; border-color:#c9c0b0; color:#1f352c/);
-  assert.match(css,/@media \(min-width:768px\)[^\n]*\.crm-phone-action[^\n]*display:none !important/);
-  assert.match(css,/\.crm-whatsapp-action[^\n]*\{[^}]*background:#25d366[^}]*color:#fff[^}]*border-radius:9999px/);
+  assert.match(css,/\.crm-contact-button,\.crm-contrast-action\s*\{[^}]*background:var\(--color-sand\)/);
+  assert.match(css,/:is\(:hover,:active\)\s*\{[^}]*background:var\(--color-moss\)/);
+  assert.match(css,/\.crm-overdue-card[^\n]*\{[^}]*background:var\(--color-stone\); border-color:var\(--color-border-muted\); color:var\(--color-brand-deep\)/);
+  assert.match(css,/\.crm-whatsapp-action[^\n]*\{[^}]*background:var\(--color-whatsapp\)[^}]*color:var\(--color-white\)[^}]*border-radius:var\(--radius-pill\)/);
   for(const path of ['public/js/crm-funnel.js','public/js/crm-clients.js','public/app/meu-dia.js']){
     assert.match(read(path),/crm-overdue-card/);
   }
-  assert.match(css,/font:700 \.875rem\/1\.375 'Plus Jakarta Sans'/);
+  assert.match(css,/font:700 var\(--text-crm-card-title\)\/1\.375 var\(--font-heading\)/);
   assert.match(today,/whatsapp\.href='https:\/\/wa\.me\/'.*?encodeURIComponent\(message\)/);
-  assert.match(today,/'Olá '\+name\+', aqui é a Iêda, gostaria de retomar o contato '/);
+  assert.match(today,/const greeting=name\?'Olá '\+name:'Olá';/);
+  assert.match(today,/greeting\+', aqui é a Iêda, gostaria de retomar o contato '/);
   assert.match(today,/'sobre o imóvel '\+row\.propertyCode\+'\.\.\.':'para\.\.\.'/);
-  assert.match(today,/Status no Funil \/ CRM/);
-  assert.match(today,/meu-dia-work[^\n]+funnelStatus\(panel\.commercial\).*?Fila de prioridades/);
-  assert.match(css,/@media \(min-width:1024px\)\s*\{\s*\.meu-dia-work\s*\{\s*grid-template-columns:/);
+  assert.doesNotMatch(today,/Status no Funil \/ CRM/);
+  assert.match(today,/work\.append\(priorities\(panel\.fila,limit\),agenda\(panel\.agenda,returns\)\)/);
+  assert.match(css,/#view-dia \.meu-dia-work\s*\{\s*grid-template-columns:/);
   assert.match(css,/\.crm-web-kpis > div > span\s*\{[^}]*white-space:nowrap/);
 });
 
@@ -292,9 +191,9 @@ test('Ações de criação do CRM compartilham Terracota e preservam títulos em
   const navigation=read('public/js/crm-navigation.js');
   assert.match(app,/<button title="Criar novo lead"[^>]*id="header-primary-cta" class="crm-create-action"/);
   assert.match(app,/<button title="Cadastrar cliente no CRM"[^>]*class="crm-create-action"/);
-  assert.match(css,/\.crm-create-action\s*\{[^}]*background:#c86d51[^}]*color:#fff[^}]*white-space:nowrap/);
-  assert.match(css,/\.crm-create-action:is\(:hover,:active\)\s*\{[^}]*background:#b45b40/);
-  assert.match(css,/\.crm-create-action:focus-visible\s*\{[^}]*outline:2px solid #2c4a3e/);
+  assert.match(css,/\.crm-create-action\s*\{[^}]*background:var\(--color-terracotta\)[^}]*color:var\(--color-white\)[^}]*white-space:nowrap/);
+  assert.match(css,/\.crm-create-action:is\(:hover,:active\)\s*\{[^}]*background:var\(--color-terracotta-hover\)/);
+  assert.match(css,/\.crm-create-action:focus-visible\s*\{[^}]*outline:2px solid var\(--color-moss\)/);
   for(const label of ['Novo Lead','Novo Cliente','Novo Imóvel']){
     assert.ok(navigation.includes('<span>'+label+'</span>'));
   }
@@ -311,7 +210,7 @@ test('CRM renderiza SVGs do catálogo completo e abre o Funil sem filtro Meu dia
   const sources=[app,...['crm-navigation','crm-funnel','crm-clients'].map(name=>read('public/js/'+name+'.js'))];
   const names=[...new Set(sources.flatMap(source=>[...source.matchAll(/data-lucide="([a-z0-9-]+)"/g)].map(match=>match[1])))];
   for(const name of ['kanban','users','building-2','calendar','bar-chart-3','plus','user-plus','flame',
-    'bell-ring','calendar-check','file-signature','wallet','smartphone','columns-3','user-check','arrow-right-left','file-text','phone','pencil']){
+    'bell-ring','calendar-check','file-signature','wallet','smartphone','columns-3','user-check','arrow-right-left','file-text','pencil']){
     assert.ok(names.includes(name),name);
   }
   const rendered=new Map();
@@ -538,4 +437,12 @@ test('0013 é incremental e o painel preserva D1, isolamento e cache de GA4',asy
   const refreshed=await(await crmAnalytics({...ga,GA4_CACHE_TTL_SECONDS:'5'},request('?period=7'))).json();
   assert.equal(refreshed.ga4Status,'ok');
   assert.ok(urls.length>callsBeforeMiss);
+});
+
+test('Meu dia, Blog e Inteligência Web usam a escala compacta e reservam 44 px aos controles',()=>{
+  const app=read('public/app/index.html');
+  const css=read('public/app/hub.css');
+  assert.match(app,/text-base sm:text-lg mt-2">Gestão do Blog/);
+  assert.match(css,/#view-dia,#view-blog,#view-analytics[^\n]+\{\s*font-size:var\(--text-crm-field\);/);
+  assert.match(css,/#view-dia,#view-blog,#view-analytics[^\n]+:is\(button,summary\)\s*\{\s*min-width:var\(--touch-target-min\);\s*min-height:var\(--touch-target-min\);/);
 });

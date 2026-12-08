@@ -53,7 +53,7 @@ async function call(handler, method, pathname, data = null, expected = 200, opts
   const body = opts.binary ? data : data == null ? undefined : JSON.stringify(data);
   const headers = (body || (handler === main && method !== 'GET')) ? { 'Content-Type':opts.binary ? 'image/webp' : 'application/json', ...(opts.headers || {}) } : (opts.headers || {});
   const request = new Request(`https://preview.example.test/api/${pathname}`, {method, body, headers:{ ...(!opts.unauthenticated ? authHeaders() : {}), ...headers }});
-  const params = handler === main ? {route:pathname.split('/')} : {path:pathname.replace(/^media\//,'').split('/')};
+  const params = handler === main ? {route:pathname.split('?')[0].split('/')} : {path:pathname.replace(/^media\//,'').split('/')};
   const response = await handler({request, env:opts.env || env, params});
   const result = (response.headers.get('content-type') || '').includes('json') ? await response.json() : response;
   assert.equal(response.status, expected, `${method} ${pathname}: ${JSON.stringify(result)}`);
@@ -235,3 +235,186 @@ for (const file of [crm, site]) {
   }
 }
 console.log(`PASSOU: ${tests} verificações de mídia R2/galeria, CRUD, limite 10, auth, preview/produção e compatibilidade.`);
+
+const categories = await call(main,'GET','blog-categories');
+assert.equal(categories.items.length,6);
+await call(main,'GET','blog-posts',null,401,{unauthenticated:true});
+await call(main,'POST','blog-categories',{nome:'DOCUMENTAÇAO'},409);
+const category = await call(main,'POST','blog-categories',{nome:'Guias locais'},201);
+const rename = await call(main,'PATCH','blog-categories/'+category.id,{nome:'Guias de imóveis'});
+assert.equal(rename.slug,category.slug);
+const draft = await call(main,'POST','blog-posts',{titulo:'Guia sintético de compra',categoria_id:category.id},201);
+const body = new FormData();
+body.set('main',new Blob([tinyWebp],{type:'image/webp'}),'full.webp');
+body.set('thumb',new Blob([tinyWebp],{type:'image/webp'}),'thumb.webp');
+for (const key of ['width','height','thumbWidth','thumbHeight']) body.set(key,'1');
+const uploaded = await media({env,params:{path:['blog',String(draft.id),'images']},request:new Request(
+  'https://preview.example.test/api/media/blog/'+draft.id+'/images?alt=Imagem+sint%C3%A9tica&legenda=Legenda',
+  {method:'PUT',headers:authHeaders(),body})});
+const upload = await uploaded.json();
+assert.equal(uploaded.status,201, JSON.stringify(upload));
+assert.match(upload.item.url,/^\/api\/media\/file\/blog\/\d+\/[a-f0-9-]+\.webp$/);
+const delivery = authenticated => media({env,params:{path:upload.item.url.split('/').slice(3)},request:new Request(
+  'https://preview.example.test'+upload.item.url,{headers:authenticated ? authHeaders() : {}})});
+assert.equal((await delivery(false)).status,404);
+assert.match((await delivery(true)).headers.get('cache-control'),/private/);
+env.ASSETS = {fetch: async () => new Response(fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8'))};
+const {articlePage,archivePage,listPage} = await import('../functions/_shared/blog-pages.js');
+const {onRequestGet: articles} = await import('../functions/api/artigos.js');
+const {onRequestGet: sitemap} = await import('../functions/sitemap.xml.js');
+assert.equal((await articlePage({env,params:{slug:draft.slug}})).status,404);
+await call(main,'PATCH','blog-posts/'+draft.id,{status:'publicado'},400);
+await call(main,'PATCH','blog-posts/'+draft.id,{status:'publicado',resumo:'Resumo sintético',capa_image_id:upload.item.id,capa_alt:'Capa sintética',corpo_md:'[Texto](/'+ 'a'.repeat(320)+')'},400);
+const markdown = '## Guia local\n\nTexto sintético. '.repeat(24) +
+  '\n\n<script>inofensivo</script> [inválido](javascript:alert) ![externa](https://example.invalid/a.jpg)\n\n![Imagem]('+upload.item.url+')';
+const published = await call(main,'PATCH','blog-posts/'+draft.id,{status:'publicado',resumo:'Resumo sintético',
+  capa_image_id:upload.item.id,capa_alt:'Capa sintética',corpo_md:markdown});
+assert.match(published.corpo_html,/&lt;script&gt;/);
+assert.doesNotMatch(published.corpo_html,/<script|href="javascript:|src="https:/);
+assert.match(published.corpo_html, /<figure><img/);
+assert.match((await delivery(false)).headers.get('cache-control'),/immutable/);
+const article = await articlePage({env,params:{slug:draft.slug}});
+assert.equal(article.status,200);
+const articleHtml = await article.text();
+assert.match(articleHtml, /BlogPosting/);
+assert.match(articleHtml, /<h1 class="[^"]*font-heading[^"]*text-2xl sm:text-3xl/);
+assert.match(articleHtml, /class="blog-prose prose-yolanda"/);
+assert.match(article.headers.get('x-robots-tag'),/noindex/);
+const listHtml = await (await listPage({env,request:new Request('http://localhost/blog')})).text();
+assert.match(listHtml, /Guia sintético de compra/);
+assert.doesNotMatch(listHtml,/href="\/blog\/arquivo"/);
+const emptyArchive = await archivePage({env,request:new Request('http://localhost/blog/arquivo')});
+assert.equal(emptyArchive.status,302);
+assert.equal(emptyArchive.headers.get('location'),'http://localhost/blog');
+for (const html of [listHtml,articleHtml]) {
+  assert.match(html, /Inter:wght@400;500;600;700&amp;family=Plus\+Jakarta\+Sans:wght@600;700;800/);
+  assert.match(html, /<body class="bg-sand text-charcoal font-sans text-base leading-relaxed public-blog"/);
+  assert.match(html, /<main class="mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl/);
+  assert.match(html, /<link rel="canonical"/);
+}
+assert.match(listHtml, /<h1 class="[^"]*font-heading[^"]*text-vitrine-hero/);
+assert.equal((await (await articles({env,request:new Request('http://localhost/api/artigos?limit=6')})).json()).items.length,1);
+await call(main,'GET','blog',null,401,{unauthenticated:true});
+assert.deepEqual((await call(main,'GET','blog')).items.map(item=>item.id),[draft.id]);
+assert.deepEqual((await call(main,'GET','public/blog?limit=6',null,200,{unauthenticated:true})).items.map(item=>item.slug),[draft.slug]);
+const production = {...env,MEDIA_ENV:'production'};
+assert.match(await (await sitemap({env:production})).text(), new RegExp('/blog/'+draft.slug));
+await call(main,'DELETE','blog-categories/'+category.id,null,409);
+await call(main,'DELETE','blog-categories/'+category.id+'?mover_para=1',null,200);
+const imagePath = ['blog',String(draft.id),'images',String(upload.item.id)];
+const changeImage = (method, body) => {
+  const headers = new Headers(authHeaders());
+  if (body) headers.set('Content-Type','application/json');
+  return media({env,params:{path:imagePath},request:new Request('https://preview.example.test/api/media/'+imagePath.join('/'),{method,headers,body:body ? JSON.stringify(body) : undefined})});
+};
+const renamedImage = await changeImage('PATCH',{alt:'Nome atualizado da foto',legenda:'Legenda atualizada'});
+assert.equal(renamedImage.status,200);
+const editedArticle = await (await articlePage({env,params:{slug:draft.slug}})).text();
+assert.match(editedArticle,/alt="Nome atualizado da foto"/);
+assert.match(editedArticle,/<figcaption[^>]*>Legenda atualizada/);
+const removedImage = await changeImage('DELETE');
+assert.equal(removedImage.status,200);
+assert.equal((await removedImage.json()).status,'rascunho');
+const detached = db.prepare('SELECT capa_image_id,capa_alt,corpo_md,corpo_html FROM blog_posts WHERE id=?').get(draft.id);
+assert.equal(detached.capa_image_id,null);
+assert.equal(detached.capa_alt,'');
+assert.ok(!detached.corpo_md.includes(upload.item.url) && !detached.corpo_html.includes(upload.item.url));
+assert.equal((await changeImage('DELETE')).status,404);
+assert.equal((await articlePage({env,params:{slug:draft.slug}})).status,404);
+assert.doesNotMatch(await (await sitemap({env:production})).text(), new RegExp('/blog/'+draft.slug));
+const sharedBlogKey=upload.item.url.slice('/api/media/file/'.length);
+db.prepare('UPDATE properties SET photo_url=? WHERE id=2').run(upload.item.url);
+const keysBefore = bucket.size;
+await call(main,'DELETE','blog-posts/'+draft.id);
+assert.equal(bucket.size,keysBefore-1);
+assert.ok(bucket.has(sharedBlogKey),'referência de imóvel ativo preservada');
+assert.equal(db.prepare('SELECT COUNT(*) AS n FROM blog_orphan_images').get().n,1);
+await call(media,'DELETE','media/blog-orphans',null,404);
+db.prepare("UPDATE properties SET photo_url='' WHERE id=2").run();
+R2.delete=async()=>{throw new Error('Falha sintética no R2');};
+await call(main,'DELETE','blog-posts/'+draft.id,null,503);
+assert.equal(db.prepare('SELECT COUNT(*) AS n FROM blog_orphan_images').get().n,1);
+R2.delete=oldDelete;
+await call(main,'DELETE','blog-posts/'+draft.id);
+assert.equal(bucket.size,keysBefore-2);
+assert.equal(db.prepare('SELECT COUNT(*) AS n FROM blog_orphan_images').get().n,0);
+
+const attached=await call(main,'POST','blog-posts',{titulo:'Artigo sintético com mídia anexada',categoria_id:1},201);
+const attachedUpload=await media({env,params:{path:['blog',String(attached.id),'images']},request:new Request(
+  'https://preview.example.test/api/media/blog/'+attached.id+'/images?alt=Imagem+sint%C3%A9tica',
+  {method:'PUT',headers:authHeaders(),body})});
+assert.equal(attachedUpload.status,201);
+const attachedImage=(await attachedUpload.json()).item;
+const attachedKey=attachedImage.url.slice('/api/media/file/'.length);
+const attachedThumb=attachedImage.thumb_url.slice('/api/media/file/'.length);
+assert.ok(bucket.has(attachedKey)&&bucket.has(attachedThumb));
+await call(main,'DELETE','blog-posts/'+attached.id);
+assert.ok(!bucket.has(attachedKey)&&!bucket.has(attachedThumb));
+assert.equal(db.prepare('SELECT COUNT(*) AS n FROM blog_orphan_images').get().n,0);
+
+const owned=await call(main,'POST','properties',{title:'Imóvel com mídia reutilizada',purpose:'Comprar',neighborhood:'Centro'},201);
+const ownedImage=await call(media,'PUT','media/properties/'+owned.code+'/images',tinyWebp,201,{binary:true});
+const ownedUrl=ownedImage.images[0].url;
+db.prepare('UPDATE properties SET photo_url=? WHERE id=2').run(ownedUrl);
+await call(main,'DELETE','properties/'+owned.code);
+assert.ok(bucket.has(ownedUrl.slice('/api/media/file/'.length)),'a referência ao objeto por outro imóvel o protegeu');
+assert.equal(db.prepare('PRAGMA quick_check').get().quick_check,'ok');
+assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
+
+
+// Synthetic publication queue and archive. No real media operations are required.
+const queueInsert = db.prepare("INSERT INTO blog_posts (slug,titulo,resumo,corpo_md,corpo_html,capa_alt,categoria_id,status,destaque,publicado_em,fila_em,atualizado_em) VALUES (?,?,?,?,?,'Capa sintética',1,?,?,?,?,?) RETURNING id");
+const imageInsert = db.prepare("INSERT INTO blog_post_images (post_id,object_key,thumb_key,content_type,size_bytes,position,width,height,thumb_width,thumb_height,alt) VALUES (?,?,?,'image/webp',100,0,640,480,480,360,'Capa sintética') RETURNING id");
+const initialDate = '2026-01-01T00:00:00.000Z';
+function queueSeed(index,state) {
+  const date = state==='publicado' ? initialDate : null;
+  const {id} = queueInsert.get('fila-'+index,'Avaliação sintética '+index,'Resumo de operação sintética',published.corpo_md,published.corpo_html,state,1,date,date,initialDate);
+  const {id:cover} = imageInsert.get(id,'blog/'+id+'/test.webp','blog/'+id+'/test-thumb.webp');
+  db.prepare('UPDATE blog_posts SET capa_image_id=? WHERE id=?').run(cover,id);
+  return id;
+}
+const activeIds = Array.from({length:9},(_,i)=>queueSeed(i+1,'publicado'));
+const tenth = queueSeed(10,'rascunho');
+const overflow = await call(main,'PATCH','blog-posts/'+tenth,{status:'publicado'});
+assert.deepEqual(overflow.arquivados_automaticamente.map(item=>item.id),[activeIds[0]]);
+const firstArchived = (await call(main,'GET','blog-posts/'+activeIds[0]));
+assert.equal(firstArchived.arquivado_motivo,'automatico');
+assert.equal(firstArchived.atualizado_em,initialDate);
+assert.equal((await articlePage({env,params:{slug:firstArchived.slug}})).status,200);
+assert.match(await (await sitemap({env:production})).text(),/\/blog\/fila-1</);
+assert.ok(!(await call(main,'GET','public/blog')).items.some(item=>item.slug==='fila-1'));
+const archivedVariant = await archivePage({env:production,request:new Request('https://preview.example.test/blog/arquivo?arq_q=avaliacao&arq_cat=compra&arq_de=2026-01-01&arq_ate=2026-01-01')});
+assert.equal(archivedVariant.headers.get('x-robots-tag'),'noindex, follow');
+const archivedHtml = await archivedVariant.text();
+const activeListing = await (await listPage({env,request:new Request('http://localhost/blog')})).text();
+assert.match(activeListing,/href="\/blog\/arquivo">Ver artigos arquivados \(1\)/);
+assert.doesNotMatch(activeListing,/id="arquivo"|href="\/blog\/fila-1"/);
+const oldFilter = await listPage({env,request:new Request('http://localhost/blog?arq_q=avaliacao')});
+assert.equal(oldFilter.status,302);
+assert.match(oldFilter.headers.get('location'),/\/blog\/arquivo\?arq_q=avaliacao#arquivo$/);
+assert.match(archivedHtml,/<link rel="canonical" href="https:\/\/yolandaimoveis\.com\.br\/blog\/arquivo">/);
+assert.match(archivedHtml,/<a[^>]*href="\/blog\/fila-1"[^>]*data-blog-origin="arquivo"/);
+assert.equal((await listPage({env,request:new Request('http://localhost/blog?page=2')})).status,404);
+const editedArchived = await call(main,'PATCH','blog-posts/'+activeIds[0],{resumo:'Resumo revisado'});
+assert.equal(editedArchived.arquivado_em,firstArchived.arquivado_em);
+const requeued = await call(main,'PATCH','blog-posts/'+activeIds[0],{acao:'republicar'});
+assert.equal(requeued.arquivado_em,null);
+assert.equal(requeued.publicado_em,initialDate);
+assert.equal(requeued.atualizado_em,editedArchived.atualizado_em);
+assert.deepEqual(requeued.arquivados_automaticamente.map(item=>item.id),[activeIds[1]]);
+assert.equal((await call(main,'GET','public/blog')).items[0].slug,'fila-1');
+const manual = await call(main,'PATCH','blog-posts/'+tenth,{acao:'arquivar'});
+assert.equal(manual.arquivado_motivo,'manual');
+const draftAgain = await call(main,'PATCH','blog-posts/'+tenth,{status:'rascunho'});
+assert.equal(draftAgain.arquivado_em,null);
+assert.equal((await articlePage({env,params:{slug:manual.slug}})).status,404);
+await call(main,'PATCH','blog-posts/'+tenth,{status:'publicado'});
+const allActive = db.prepare("SELECT id FROM blog_posts WHERE status='publicado' AND arquivado_em IS NULL ORDER BY id").all();
+for (const {id} of allActive.slice(0,-1)) await call(main,'PATCH','blog-posts/'+id,{acao:'arquivar'});
+const last = await call(main,'PATCH','blog-posts/'+allActive.at(-1).id,{acao:'arquivar'},409);
+assert.equal(last.error,'Mantenha ao menos um artigo ativo.');
+const archiveTwo = await (await archivePage({env,request:new Request('http://localhost/blog/arquivo?arq_q=avaliação&arq_page=2')})).text();
+assert.match(archiveTwo,/Página 2 de 2/);
+assert.ok((archiveTwo.match(/data-blog-origin="arquivo"/g)||[]).length<6);
+assert.equal(db.prepare('PRAGMA quick_check').get().quick_check,'ok');
+assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);

@@ -106,6 +106,8 @@ async function insertLead(env, v) {
         v.propertyId ?? null, v.external ? 1 : 0, v.extRef || ''),
     env.DB.prepare('SELECT last_insert_rowid() AS id'),
     env.DB.prepare("INSERT INTO lead_events (lead_id, kind, text, created_at) VALUES (last_insert_rowid(), 'criado', ?, ?)").bind(String(v.note).slice(0, 1000), t),
+    ...(v.additionalNote ? [env.DB.prepare(`INSERT INTO lead_events (lead_id, kind, text, created_at)
+      SELECT lead_id, 'nota', ?, ? FROM lead_events WHERE id = last_insert_rowid()`).bind(v.additionalNote, t)] : []),
     ...(v.clientId ? [env.DB.prepare('UPDATE clients SET last_contact_at = ? WHERE id = ?').bind(t, v.clientId)] : []),
     ...(v.reserve && v.propertyId ? [reserveStmt(env, v.propertyId, t)] : []),
   ]);
@@ -114,11 +116,12 @@ async function insertLead(env, v) {
 const openLeadFor = (env, phone, modality, category = 'Interessado') =>
   env.DB.prepare("SELECT id FROM leads WHERE phone = ? AND modality = ? AND category = ? AND stage != 'Fechado' AND deleted_at IS NULL LIMIT 1").bind(phone, modality, category).first();
 
-async function addEvent(env, leadId, kind, text) {
+async function addEvent(env, leadId, kind, text, additionalNote) {
   const t = nowIso();
   await env.DB.batch([
     env.DB.prepare('UPDATE leads SET updated_at = ? WHERE id = ?').bind(t, leadId),
     env.DB.prepare('INSERT INTO lead_events (lead_id, kind, text, created_at) VALUES (?,?,?,?)').bind(leadId, kind, text.slice(0, 1000), t),
+    ...(additionalNote ? [env.DB.prepare("INSERT INTO lead_events (lead_id, kind, text, created_at) VALUES (?,'nota',?,?)").bind(leadId, additionalNote, t)] : []),
     ...(kind === 'nota' ? [env.DB.prepare(
       'UPDATE clients SET last_contact_at = ? WHERE id = (SELECT client_id FROM leads WHERE id = ?)').bind(t, leadId)] : []),
   ]);

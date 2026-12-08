@@ -1,3 +1,5 @@
+export const MIN_TESTIMONIALS = 3;
+
 export const testimonialLength = value => [...value].length;
 
 export function normalizeTestimonial(value) {

@@ -3,8 +3,9 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import test from 'node:test';
 import {recordMeuDiaAction} from '../functions/_shared/api/meu-dia-actions.js';
-import {meuDiaDates,sortMeuDiaQueue} from '../functions/_shared/api/meu-dia-priority.js';
+import {classifyMeuDia,meuDiaDates,sortMeuDiaQueue} from '../functions/_shared/api/meu-dia-priority.js';
 import {getMeuDia} from '../functions/_shared/api/meu-dia.js';
+import {webWindows} from '../functions/_shared/api/web-intelligence.js';
 
 test('Meu dia usa fuso BRT e desempates determinísticos',()=>{
   assert.deepEqual(meuDiaDates(new Date('2026-11-30T02:59:00Z')),
@@ -19,6 +20,12 @@ test('Meu dia usa fuso BRT e desempates determinísticos',()=>{
   ];
   assert.deepEqual(sortMeuDiaQueue(rows).map(entry=>entry.id),['LD-2','LD-5','LD-4','LD-1','LD-3','LD-6']);
   assert.deepEqual(sortMeuDiaQueue([]),[]);
+  const now=new Date('2026-11-30T15:00:00Z');
+  const lead={createdAt:'2026-11-30T12:00:00Z',followupAt:'2026-11-30'};
+  assert.equal(classifyMeuDia({...lead,stage:'Visita Agendada'},'2026-11-30',now).level,5);
+  assert.equal(classifyMeuDia({...lead,stage:'Novo Lead',followupAt:null},'2026-11-30',now).level,2);
+  assert.equal(classifyMeuDia({...lead,stage:'Visita Agendada',followupAt:'2026-11-29'},'2026-11-30',now).level,1);
+  assert.equal(classifyMeuDia({...lead,stage:'Proposta Enviada'},'2026-11-30',now).level,5);
 });
 
 test('0014 é incremental e as ações preservam rollback e integridade',async t=>{
@@ -78,8 +85,57 @@ test('0014 é incremental e as ações preservam rollback e integridade',async t
   assert.deepEqual(initial.fila.map(row=>row.level),[1,2,4,4,5]);
   assert.deepEqual(initial.fila.map(row=>row.id),['LD-9102','LD-9110','LD-9101','LD-9103','LD-9104']);
   assert.equal(initial.fila[1].propertyCode,null);
+  assert.equal(initial.fila.find(row=>row.id==='LD-9102').canReschedule,true);
+  assert.equal(initial.fila.find(row=>row.id==='LD-9110').canReschedule,false);
+  const pendingFollowup=row(9010).followup_at;
+  const pendingHistory=()=>db.prepare('SELECT count(*) AS n FROM lead_events WHERE lead_id=9010').get().n;
+  const beforeRejectedReschedule=pendingHistory();
+  await assert.rejects(recordMeuDiaAction(env,9010,'reagendar',{date:meuDiaDates().today}),/primeiro contato/);
+  assert.equal(row(9010).followup_at,pendingFollowup);
+  assert.equal(pendingHistory(),beforeRejectedReschedule);
   assert.ok(initial.fila.every(row=>row.reason));
   assert.deepEqual((await getMeuDia(env,request)).fila.map(row=>row.id),initial.fila.map(row=>row.id));
+  assert.equal(initial.acervo.blog,null);
+  assert.equal(initial.acervo.testimonials,null);
+  for(const name of readdirSync(migrations).filter(name=>/^001[5-7]_.*\.sql$/.test(name)).sort()){
+    db.exec(readFileSync(new URL(name,migrations),'utf8'));
+  }
+  db.exec(`INSERT INTO blog_posts(slug,titulo,categoria_id,status,arquivado_em) VALUES
+    ('artigo-ativo','Artigo ativo sintético',(SELECT min(id) FROM blog_categories),'publicado',NULL),
+    ('artigo-guardado','Artigo em arquivo',(SELECT min(id) FROM blog_categories),'publicado','2026-11-20'),
+    ('artigo-criado','Artigo mais recente',(SELECT min(id) FROM blog_categories),'rascunho',NULL);
+    UPDATE clients SET depoimento_autorizado=1,depoimento_texto='Ótimo atendimento. contato@example.invalid, telefone (00) 12345-6789.',
+      depoimento_autorizado_em='2026-11-22' WHERE id=9001;
+    UPDATE clients SET depoimento_texto='Relato reservado não autorizado para publicação.' WHERE id=9002;
+    UPDATE properties SET status='Vendido' WHERE id=9003;`);
+  const {acervo}=await getMeuDia(env,request);
+  assert.deepEqual(acervo.properties,{latest:{code:'YTI-9003',title:'Terreno Vista Alegre'},published:2,rented:0,sold:1,inactive:0,views:60});
+  assert.deepEqual(acervo.blog,{latest:{title:'Artigo mais recente'},published:1,drafts:1,archived:1,views:0});
+  assert.equal(acervo.testimonials.published,1);
+  assert.equal(acervo.testimonials.archived,1);
+  assert.equal(acervo.testimonials.latest.author,'Cliente S.');
+  const metricDay=new Date('2099-12-04T18:00:00.000Z');
+  const firstCreated=row(9001).created_at, secondCreated=row(9002).created_at;
+  const reviseDate=db.prepare('UPDATE leads SET created_at=? WHERE id=?');
+  reviseDate.run('2099-12-03T17:59:59.999Z',9001);
+  reviseDate.run('2099-12-03T18:00:00.000Z',9002);
+  const {resumo}=await getMeuDia(env,request,metricDay);
+  reviseDate.run(firstCreated,9001);
+  reviseDate.run(secondCreated,9002);
+  assert.equal(resumo.novos24h,1);
+  assert.equal(resumo.novos,2);
+  const now=new Date();
+  const host='dev.yolanda-site.pages.dev';
+  const dates=webWindows(7,now);
+  const cache=db.prepare('INSERT INTO analytics_cache(property_id,period_key,payload,fetched_at) VALUES(?,?,?,?)');
+  const metadata={query:'overview',environment:'DEV',host,dates};
+  const metrics=(blog_view,testimonial_view)=>JSON.stringify({data:{events:{blog_view,testimonial_view}}});
+  cache.run('123',JSON.stringify(metadata),metrics(31,18),now.getTime());
+  cache.run('123',JSON.stringify({...metadata,host:'teste.yolanda-site.pages.dev',environment:'TESTE'}),metrics(90,90),now.getTime()+1);
+  const cached=(await getMeuDia({...env,GA4_PROPERTY_ID:'123'},new Request('https://'+host),now)).acervo;
+  assert.deepEqual([cached.blog.views,cached.testimonials.views],[31,18]);
+  assert.doesNotMatch(JSON.stringify(acervo.testimonials),/example\.invalid|12345-6789|Relato reservado/);
+  db.exec("UPDATE properties SET status='Disponível' WHERE id=9003");
   assert.deepEqual((await getMeuDia({...env,MEU_DIA_CONFIG:'{"insights":{"searches":999}}'},request)).insights.map(row=>row.title),
     ['Anúncio a revisar','Estoque baixo']);
   await recordMeuDiaAction({DB},9001,'registrar-retorno',{result:'falou com o cliente'});
