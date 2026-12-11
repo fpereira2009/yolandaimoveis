@@ -1,6 +1,6 @@
 import {HttpError,nowIso,propCode,parseId,str,oneOf,intIn,money,PURPOSES,PSTATUS,isUnique,HOLDING_STAGES_SQL} from './common.js';
 import {propOut} from './serialization.js';
-import {mediaEnabled,propertyImageRows,propertyImageMap,deletePhysicalImages} from '../property-media.js';
+import {mediaEnabled,propertyImageRows,propertyGalleryOrder,deletePhysicalImages} from '../property-media.js';
 // ---------- Imóveis ----------
 // Novas fotos entram exclusivamente via upload R2. Links antigos permanecem
 // armazenados na coluna legada, mas não são aceitos ou exibidos pela API.
@@ -46,6 +46,17 @@ async function patchProperty(env, id, b) {
   }
   const cols = Object.keys(vals);
   if (!cols.length) throw new HttpError(400, 'Nada para atualizar.');
+  if (b.image_ids !== undefined) {
+    const order = propertyGalleryOrder(env, id, b.image_ids);
+    const update = env.DB.prepare(`UPDATE properties SET ${cols.map(c => c + ' = ?').join(', ')}, updated_at = ?
+      WHERE id = ? AND deleted_at IS NULL AND ${order.condition} RETURNING *`)
+      .bind(...cols.map(c => vals[c]), nowIso(), id, ...order.bindings);
+    const [property, , ordered, gallery] = await env.DB.batch([update, ...order.statements]);
+    if (ordered.meta.changes !== b.image_ids.length || !property.results[0]) {
+      throw new HttpError(409, 'A seleção deve conter todas as fotos atuais deste imóvel. Atualize a galeria.');
+    }
+    return propOut(property.results[0], gallery.results, env);
+  }
   const row = await env.DB.prepare(`UPDATE properties SET ${cols.map((c) => c + ' = ?').join(', ')}, updated_at = ? WHERE id = ? AND deleted_at IS NULL RETURNING *`)
     .bind(...cols.map((c) => vals[c]), nowIso(), id).first();
   if (!row) throw new HttpError(404, 'Imóvel não encontrado.');

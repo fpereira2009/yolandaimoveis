@@ -67,7 +67,7 @@
         #new-crc-modal > div > div { min-height: 100dvh; }
         @media (min-width: 640px) { #new-crc-modal > div > div { min-height: 0; } }
     </style>
-    <link rel="stylesheet" href="/app/hub.css?v=4.14.0&amp;rev=24">
+    <link rel="stylesheet" href="/app/hub.css?v=4.16.2&amp;rev=24">
 <link rel="stylesheet" href="/css/editorial.css?v=4.13.0">
 <style>.crm-blog-dialog {width:min(48rem,calc(100% - 2rem));max-height:calc(100% - 2rem);margin:auto;padding:1.5rem;border:1px solid var(--color-sand-border);border-radius:var(--radius-card);color:var(--color-charcoal);background:var(--color-white)}.crm-blog-dialog::backdrop{background:color-mix(in srgb, var(--color-charcoal) 55.00000000000001%, transparent)}</style>
 </head>
@@ -495,7 +495,8 @@
                             onchange="selectPropertyPhotos(event)"
                             class="w-full px-3.5 py-2.5 rounded-xl bg-sand/70 border border-sand-border text-sm">
                         <p id="prop-gallery-count" class="text-xs text-charcoal/65" aria-live="polite">0 de 10 fotos</p>
-                        <div id="prop-gallery-editor" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5" aria-label="Galeria e escolha de capa"></div>
+                        <p id="prop-gallery-help" class="text-xs text-charcoal/65">As 4 primeiras fotos (1 destaque + 3 abaixo) serão usadas automaticamente ao gerar o Card do Instagram.</p>
+                        <div id="prop-gallery-editor" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5" role="group" aria-label="Ordem da galeria" aria-describedby="prop-gallery-help"></div>
                         <p class="text-[11px] text-charcoal/65">Toque em “Definir capa” na foto desejada. Fotos novas serão otimizadas antes do envio.</p>
                     </div>
                     <div class="flex flex-wrap gap-2.5 pt-2">
@@ -785,8 +786,8 @@
     <script src="/js/crm-lead-detail.js?v=4.15.7&amp;rev=2"></script>
     <script src="/js/crm-lead-actions.js?v=4.13.19"></script>
     <script src="/js/crm-clients.js?v=4.15.7&amp;rev=3"></script>
-    <script src="/js/crm-properties.js?v=4.15.2"></script>
-    <script src="/js/crm-social-card.js?v=4.15.1"></script>
+    <script src="/js/crm-properties.js?v=4.16.2"></script>
+    <script src="/js/crm-social-card.js?v=4.16.0"></script>
     <script src="/js/crm-lifecycle.js?v=4.15.2"></script>
     <section id="crm-print" hidden></section>
     <dialog id="meu-dia-sheet" aria-labelledby="meu-dia-sheet-title">
