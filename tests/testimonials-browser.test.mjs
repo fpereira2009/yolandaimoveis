@@ -112,7 +112,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         res.setHeader('Content-Type','image/svg+xml');
         return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><rect width="100%" height="100%" fill="green"/></svg>');
       }
-      const socialPhoto=socialPhotos.find(photo=>photo.url===url.pathname);
+      const socialPhoto=socialPhotos.find(photo=>photo.url===url.pathname.replace(/\/properties\/910[1-5]\//,'/properties/9104/'));
       if (socialPhoto) {
         const {width,height,rgb}=socialPhoto;
         res.setHeader('Content-Type','image/svg+xml');
@@ -1070,8 +1070,9 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       purpose:id===9102?'Alugar':'Comprar',
       type:'Casa', neighborhood:'Centro', city:'Resende - RJ', price:350000,
       area_m2:160, bedrooms:3, bathrooms:2, parking:1, status:'Disponível', ...attributes,
-      description:'**Descrição sintética longa.** '.repeat(70), photo_url:socialPhotos[0].url,
-      images:socialPhotos.slice(0,count).map(({url})=>({url})),
+      description:'**Descrição sintética longa.** '.repeat(70), photo_url:id===9104 ? socialPhotos[0].url : '',
+      images:(id===9104 ? [socialPhotos[3], ...socialPhotos.filter((_,index)=>index!==3)] : socialPhotos).slice(0,count)
+        .map(({url},index)=>({id:index+1, url:url.replace('/9104/','/'+id+'/'), cover:index===0, position:index+1})),
     }));
     await evaluate('('+(function installCardFixture(properties) {
       crmProps=properties;
@@ -1136,6 +1137,8 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     for(const {id,count,visible,values,logoUnavailable=false} of scenarios) {
       const code='YTI-'+id;
       const path=join(profile,'card-'+code+'.jpg');
+      const album=properties.find(property=>property.code===code).images;
+      const expectedPhotos=id===9104 ? [socialPhotos[3], ...socialPhotos.filter((_,index)=>index!==3)] : socialPhotos;
       await evaluate("cardFrames.length=0;cardDrawingText.length=0;cardIcons.length=0;cardLogo=null;cardPreview=null;cardLogoUnavailable="+logoUnavailable+";[...document.querySelectorAll('.crm-property-save-card')].find(button=>button.getAttribute('onclick').includes("+JSON.stringify(code)+")).click()");
       const file=await until(()=>{
         if(!existsSync(path)) return false;
@@ -1160,7 +1163,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       }).toString()+')('+JSON.stringify(src)+')');
 
       assert.deepEqual(card.size,[1080,1920]);
-      assert.deepEqual(card.frames.map(frame=>frame.path),socialPhotos.slice(0,visible).map(photo=>photo.url));
+      assert.deepEqual(card.frames.map(frame=>frame.path),album.slice(0,visible).map(photo=>photo.url));
       assert.ok(card.frames.every(frame=>frame.cors==='anonymous'));
       const [[heroX,heroY,heroW,heroH],...thumbnails]=card.frames.map(image=>image.frame);
       assert.deepEqual([heroX,heroY,heroW],[50,164,980]);
@@ -1180,7 +1183,7 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         assert.ok(Math.abs(dx+dw/2-x-w/2)<0.001 && Math.abs(dy+dh/2-y-h/2)<0.001);
       }
       const near=(actual,expected)=>actual.every((channel,index)=>Math.abs(channel-expected[index])<=8);
-      assert.ok(card.centers.every((pixel,index)=>near(pixel,socialPhotos[index].rgb)),JSON.stringify(card.centers));
+      assert.ok(card.centers.every((pixel,index)=>near(pixel,expectedPhotos[index].rgb)),JSON.stringify(card.centers));
       assert.ok(card.corners.every(pixel=>near(pixel,[245,242,235])),JSON.stringify(card.corners));
       const palette=[[41,67,53],[245,242,235],[245,242,235],[41,67,53],[180,98,69],[255,255,255]];
       assert.deepEqual([card.preview.header,card.preview.footer],[140,124]);
@@ -1229,6 +1232,126 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       assert.ok(description.at(-1).y<1516);
       assert.deepEqual(await evaluate('window.crmConsoleErrors'),[]);
       cardTest.diagnostic('Álbum de '+count+' foto(s) · '+(logoUnavailable?'fallback vetorial':'logo oficial')+' · '+visible+' quadro(s) · '+values.length+' atributo(s) · Canvas e JPEG 1080×1920 validados');
+    }
+    await evaluate("crmProps.unshift({code:'YTI-9100',title:'Sem fotos',images:[],status:'Disponível'});renderProps()");
+    assert.ok(await evaluate("document.querySelector('.crm-property-save-card[onclick*=YTI-9100]').disabled"));
+    await evaluate("downloadPropertySocialCard('YTI-9100')");
+    assert.equal(existsSync(join(profile,'card-YTI-9100.jpg')),false);
+
+    for (const width of [360,390,430,1280]) {
+      await viewport(width);
+      const layout = await evaluate(`(() => {
+        openNewPropertyModal();
+        propGallery = Array.from({length:10}, (_,index)=>({id:index+1,url:'/img/logo.png'}));
+        renderPropertyPhotoEditor();
+        const box=document.getElementById('prop-gallery-editor');
+        const cards=()=>[...box.querySelectorAll('[data-photo-key]')];
+        cards()[3].querySelector('[data-photo-action=cover]').click();
+        cards()[0].querySelector('[data-photo-action=next]').click();
+        const drag=(type,target,transfer,relatedTarget=null)=>target.dispatchEvent(
+          new DragEvent(type,{bubbles:true,cancelable:true,dataTransfer:transfer,relatedTarget}));
+        const source=cards()[1];
+        const target=cards()[4];
+        const size=card=>[card.offsetWidth,card.offsetHeight];
+        const sizesBefore=[size(source),size(target)];
+        const transfer=new DataTransfer();
+        drag('dragstart',source.querySelector('img'),transfer);
+        drag('dragover',target.querySelector('img'),transfer);
+        const visual=[getComputedStyle(source),getComputedStyle(target)].map(style=>[
+          style.backgroundColor,style.borderTopColor,style.borderTopStyle,style.transitionDuration
+        ]);
+        const dragSizeUnchanged=JSON.stringify(sizesBefore)===JSON.stringify([size(source),size(target)]);
+        drag('dragleave',target.querySelector('img'),transfer,box);
+        const targetClearedOnLeave=source.classList.contains('is-dragging') && !target.classList.contains('is-drop-target');
+        drag('dragover',target,transfer);
+        drag('dragend',source.querySelector('img'),transfer);
+        const statesAfterCancel=box.querySelectorAll('.is-dragging,.is-drop-target').length;
+
+        drag('dragstart',source.querySelector('img'),transfer);
+        drag('dragover',target,transfer);
+        drag('drop',target,transfer);
+        const statesAfterDrop=box.querySelectorAll('.is-dragging,.is-drop-target').length;
+        const colorsAfterDrop=cards().map(card=>getComputedStyle(card).backgroundColor);
+        const modal=document.getElementById('property-modal');
+        const controls=[...box.querySelectorAll('.crm-gallery-controls')];
+        const stars=[...box.querySelectorAll('button[data-photo-action=cover]')];
+        const tracks=getComputedStyle(box).gridTemplateColumns.split(' ').map(parseFloat);
+        const card=cards()[0].getBoundingClientRect();
+        return {
+          visual,dragSizeUnchanged,targetClearedOnLeave,statesAfterDrop,statesAfterCancel,colorsAfterDrop,
+          badges:[...box.querySelectorAll('.crm-gallery-badge')].map(el=>el.textContent),
+          order:propGallery.map(photo=>photo.id),
+          columns:tracks.length,
+          cardWidth:card.width,
+          trackAligned:cards().every((item,index)=>Math.abs(item.getBoundingClientRect().width-tracks[index%tracks.length])<.03),
+          buttonSizes:[...controls[0].children].map(button=>{
+            const rect=button.getBoundingClientRect();
+            return [rect.width,rect.height];
+          }),
+          stars:stars.map(button=>[button.title,button.getAttribute('aria-pressed'),getComputedStyle(button.querySelector('.lucide-star')).fill]),
+          icons:[...box.querySelectorAll('button')].every(button=>{
+            const icon=button.querySelector('svg');
+            return !button.textContent.trim() && !!button.getAttribute('aria-label') && icon.getAttribute('aria-hidden')==='true'
+              && icon.getBoundingClientRect().width===16 && icon.getBoundingClientRect().height===16;
+          }),
+          photosDraggable:cards().every(item=>item.querySelector('img[data-photo-drag]').draggable),
+          singleRow:controls.every(group=>{
+            const buttons=[...group.children];
+            const rects=buttons.map(button=>button.getBoundingClientRect());
+            const bounds=group.getBoundingClientRect();
+            const style=getComputedStyle(group);
+            return buttons.map(button=>button.dataset.photoAction).join(',')==='cover,previous,next,remove'
+              && style.flexWrap==='nowrap' && style.gap==='3px' && group.scrollWidth<=group.clientWidth
+              && rects.every((r,i)=>r.width>16 && r.height===44 && r.top===rects[0].top
+                && r.left>=bounds.left && r.right<=bounds.right+.03
+                && (i===0 || r.left-rects[i-1].right>=2.97));
+          }),
+          fits:document.documentElement.scrollWidth<=innerWidth && modal.scrollWidth<=modal.clientWidth && box.scrollWidth<=box.clientWidth
+        };
+      })()`);
+      assert.deepEqual(layout.badges,['★ Destaque (Card 1/4)','Card 2/4','Card 3/4','Card 4/4','5','6','7','8','9','10']);
+      assert.deepEqual(layout.order,[1,2,3,5,4,6,7,8,9,10]);
+      assert.equal(layout.columns,width<640?2:3);
+      assert.deepEqual(layout.visual,[
+        ['rgb(249, 236, 232)','rgb(200, 109, 81)','solid','0s'],
+        ['rgb(235, 240, 238)','rgb(44, 74, 62)','dashed','0s'],
+      ]);
+      assert.ok(layout.dragSizeUnchanged && layout.targetClearedOnLeave);
+      assert.deepEqual([layout.statesAfterDrop,layout.statesAfterCancel],[0,0]);
+      assert.ok(layout.colorsAfterDrop.every(color=>color==='rgb(245, 242, 235)'));
+      assert.deepEqual(layout.stars.map(([,pressed,fill])=>[pressed,fill]),
+        [['true','rgb(200, 109, 81)'], ...Array.from({length:9},()=>['false','none'])]);
+      assert.ok(layout.stars.every(([title])=>title==='Definir como destaque (Card 1/4)'));
+      assert.ok(layout.icons && layout.photosDraggable && layout.singleRow && layout.trackAligned && layout.fits, width+'px controles e galeria');
+      if (width === 390) {
+        await command('Emulation.setTouchEmulationEnabled',{enabled:true});
+        const points = await evaluate(`(() => {
+          const items=[...document.querySelectorAll('#prop-gallery-editor img[data-photo-drag]')];
+          items[1].scrollIntoView({block:'center',behavior:'instant'});
+          return [items[1],items[0]].map(item=>{
+            const rect=item.getBoundingClientRect();
+            return {x:Math.round(rect.x+rect.width/2),y:Math.round(rect.y+rect.height/2)};
+          });
+        })()`);
+        for (const type of ['touchCancel','touchEnd']) {
+          await command('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[points[0]]});
+          await command('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[points[1]]});
+          const active = await evaluate(`['.is-dragging','.is-drop-target'].map(selector=>{
+            const card=document.querySelector('#prop-gallery-editor '+selector);
+            return card && [card.dataset.photoKey,getComputedStyle(card).backgroundColor];
+          })`);
+          assert.deepEqual(active,[['saved-2','rgb(249, 236, 232)'],['saved-1','rgb(235, 240, 238)']]);
+          await command('Input.dispatchTouchEvent',{type,touchPoints:[]});
+          assert.equal(await evaluate("document.querySelectorAll('#prop-gallery-editor :is(.is-dragging,.is-drop-target)').length"),0);
+          assert.ok(await evaluate("[...document.querySelectorAll('#prop-gallery-editor .crm-gallery-photo')].every(card=>getComputedStyle(card).backgroundColor==='rgb(245, 242, 235)')"));
+          const order = type==='touchCancel' ? [1,2,3,5,4,6,7,8,9,10] : [2,1,3,5,4,6,7,8,9,10];
+          assert.deepEqual(await evaluate('propGallery.map(photo=>photo.id)'),order);
+        }
+        await command('Emulation.setTouchEmulationEnabled',{enabled:false});
+        cardTest.diagnostic('390px Pointer Events: Terracota na origem, Musgo no alvo e limpeza ao soltar ou cancelar');
+      }
+      await evaluate("closeModal('property-modal')");
+      cardTest.diagnostic(width+'px HTML5: cores de origem e alvo, limpeza e dimensões estáveis · card '+layout.cardWidth+' px');
     }
     await command('Page.setDownloadBehavior',{behavior:'default'});
   });

@@ -1,3 +1,5 @@
+import {HttpError} from './api/common.js';
+
 // A galeria R2 segue a mesma regra em Preview e Production.
 // Exigir um ambiente explícito e ambos os bindings evita operações de mídia sem configuração.
 // O isolamento de dados é feito pelos bindings DB / MEDIA_BUCKET definidos no wrangler.toml.
@@ -24,11 +26,45 @@ export function serializeImage(row, env) {
     thumbWidth: row.thumb_width || null, thumbHeight: row.thumb_height || null,
   };
 }
-export async function propertyImageRows(env, propertyId) {
-  if (!mediaEnabled(env)) return [];
-  return (await env.DB.prepare(
+function propertyGalleryQuery(env, propertyId) {
+  return env.DB.prepare(
     'SELECT * FROM property_images WHERE property_id = ? ORDER BY is_cover DESC, position ASC, id ASC'
-  ).bind(propertyId).all()).results;
+  ).bind(propertyId);
+}
+export async function propertyImageRows(env, propertyId) {
+  return mediaEnabled(env) ? (await propertyGalleryQuery(env, propertyId).all()).results : [];
+}
+export function propertyGalleryOrder(env, propertyId, ids) {
+  if (!Array.isArray(ids) || !ids.length || ids.length > 10 ||
+      ids.some(id => !Number.isSafeInteger(id) || id < 1) || new Set(ids).size !== ids.length) {
+    throw new HttpError(400, 'Informe image_ids com 1 a 10 IDs únicos de fotos.');
+  }
+  if (!mediaEnabled(env)) throw new HttpError(503, 'Galeria R2 indisponível.');
+
+  // Reavalie a composição dentro do batch para suportar uploads/exclusões entre requisições.
+  const placeholders = ids.map(() => '?').join(', ');
+  const condition = `EXISTS (SELECT 1 FROM properties WHERE id = ? AND deleted_at IS NULL)
+    AND (SELECT COUNT(*) FROM property_images WHERE property_id = ?) = ?
+    AND (SELECT COUNT(*) FROM property_images WHERE property_id = ? AND id IN (${placeholders})) = ?`;
+  const bindings = [propertyId, propertyId, ids.length, propertyId, ...ids, ids.length];
+  const positions = ids.map(() => 'WHEN ? THEN ?').join(' ');
+  return {
+    condition, bindings,
+    statements: [
+      env.DB.prepare(`UPDATE property_images SET is_cover = 0 WHERE property_id = ? AND is_cover = 1 AND ${condition}`)
+        .bind(propertyId, ...bindings),
+      env.DB.prepare(`UPDATE property_images SET position = CASE id ${positions} END, is_cover = (id = ?)
+        WHERE property_id = ? AND ${condition}`)
+        .bind(...ids.flatMap((id,index) => [id,index + 1]), ids[0], propertyId, ...bindings),
+      propertyGalleryQuery(env, propertyId),
+    ]
+  };
+}
+export async function reorderPropertyGallery(env, propertyId, ids) {
+  const {statements} = propertyGalleryOrder(env, propertyId, ids);
+  const [, ordered, gallery] = await env.DB.batch(statements);
+  if (ordered.meta.changes !== ids.length) throw new HttpError(409, 'A seleção deve conter todas as fotos atuais deste imóvel. Atualize a galeria.');
+  return gallery.results.map(row => serializeImage(row, env));
 }
 export async function propertyImageMap(env) {
   const result = new Map();
