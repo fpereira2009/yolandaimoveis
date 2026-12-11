@@ -104,7 +104,8 @@ const clients = [
   {id:'C3',name:'Cliente Antigo Aniversariante',regions:'Manejo',preferences:'Casa',modality:'Venda',birthdayMonth:true,pendingFollowup:false,lastContactAt:'2024-01-10T12:00:00Z',lastInteraction:'',nextAction:'',budget:'',phone:'24999999999'}
 ];
 const crcCtx = {
-  Date,console, activeCrcFilter:'Todos',crcClients:clients,
+  Date: class extends Date { static now() { return Date.parse('2026-11-21T15:00:00Z'); } },
+  console, activeCrcFilter:'Todos',crcClients:clients,
   addDaysBR(delta){const d = new Date('2026-11-21T15:00:00Z'); d.setUTCDate(d.getUTCDate()+delta);return d.toISOString().slice(0,10)},
   todayBR(){return '2026-11-21'},
   document:{querySelectorAll(){return buttons},getElementById(id){return id === 'crc-search' ? search : id === 'crc-cards-grid' ? grid : null;}},

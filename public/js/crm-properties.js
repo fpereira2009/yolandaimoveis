@@ -34,7 +34,7 @@
                         <select title="Alterar status do imóvel" onchange="changePropStatus('${esc(p.code)}', this.value)" class="crm-contrast-action crm-property-status">
                             ${PROP_STATUS.map(o => `<option${o === p.status ? ' selected' : ''}>${o}</option>`).join('')}
                         </select>
-                        <button type="button" onclick="downloadPropertySocialCard('${esc(p.code)}', this)" title="Baixar card para Instagram / Facebook" class="crm-contrast-action crm-property-save-card">
+                        <button type="button" onclick="downloadPropertySocialCard('${esc(p.code)}', this)" title="${p.images?.length ? 'Baixar card para Instagram / Facebook' : 'Adicione uma foto para salvar o card'}" class="crm-contrast-action crm-property-save-card"${p.images?.length ? '' : ' disabled'}>
                             <i data-lucide="image-down" class="w-3.5 h-3.5"></i>
                             <span>Salvar Card</span>
                         </button>
@@ -69,101 +69,215 @@
             syncPropertyDescription();
         }
 
-        // Galeria R2: foto principal, seleção em lote e processamento no navegador.
-        let propExistingImages = [];
-        let propPendingPhotos = [];
-        let propCoverChoice = null;
+        // Fotos novas e persistidas compartilham a mesma ordem visual.
+        let propGallery = [];
         let propNextLocalId = 0;
         let propSaving = false;
+        let propReordering = false;
 
-        function releasePendingPropertyPhotos() {
-            for (const item of propPendingPhotos) URL.revokeObjectURL(item.preview);
-            propPendingPhotos = [];
+        const propertyGalleryIcons = {
+            star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
+            'chevron-left': '<path d="m15 18-6-6 6-6"/>',
+            'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+            x: '<path d="m18 6-12 12M6 6l12 12"/>',
+        };
+        function propertyGalleryIcon(name) {
+            return `<svg class="lucide lucide-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${propertyGalleryIcons[name]}</svg>`;
         }
-        function renderPropertyPhotoEditor() {
+        function propertyPhotoKey(item) { return (item.file ? 'new-' : 'saved-') + item.id; }
+        function renderPropertyPhotoEditor(focus) {
             const box = document.getElementById('prop-gallery-editor');
-            const count = propExistingImages.length + propPendingPhotos.length;
-            document.getElementById('prop-gallery-count').textContent = count + ' de 10 fotos';
-            const items = [
-                ...propExistingImages.map(i => ({ type: 'existing', id: i.id, url: i.url })),
-                ...propPendingPhotos.map(i => ({ type: 'new', id: i.id, url: i.preview }))
-            ];
-            box.innerHTML = items.map(item => {
-                const selected = propCoverChoice && propCoverChoice.type === item.type && propCoverChoice.id === item.id;
-                const action = item.type === 'existing'
-                    ? `removePropertyImage(${item.id})` : `removePendingPropertyPhoto(${item.id})`;
-                return `<div class="rounded-xl border ${selected ? 'border-terracotta ring-2 ring-terracotta/40' : 'border-sand-border'} overflow-hidden bg-sand/60">
-                  <img src="${esc(item.url)}" class="w-full aspect-[4/3] object-cover" alt="Foto do imóvel">
-                  <div class="p-2 space-y-1.5">
-                    <button type="button" title="Definir foto como capa do imóvel" onclick="setPropertyCover('${item.type}', ${item.id})"
-                       class="w-full text-[11px] font-bold px-2 py-1.5 rounded-lg ${selected ? 'bg-terracotta text-white' : 'bg-white text-moss border border-sand-border'}">
-                       ${selected ? '★ Capa selecionada' : 'Definir capa'}</button>
-                    <button type="button" onclick="${action}" title="Remover foto do imóvel" class="w-full text-[11px] text-red-700 font-semibold py-1">Remover foto</button>
-                  </div>
-                </div>`;
+            document.getElementById('prop-gallery-count').textContent = propGallery.length + ' de 10 fotos';
+            box.innerHTML = propGallery.map((item, index) => {
+                const position = index + 1;
+                const badge = position === 1 ? '★ Destaque (Card 1/4)' : position <= 4 ? 'Card ' + position + '/4' : position;
+                return `
+                  <div class="crm-gallery-photo" data-photo-key="${propertyPhotoKey(item)}">
+                    <img draggable="true" data-photo-drag src="${esc(item.preview || item.thumbUrl || item.url)}" alt="Foto ${position} do imóvel">
+                    <span class="crm-gallery-badge${index === 0 ? ' is-cover' : ''}">${badge}</span>
+                    <div class="crm-gallery-controls">
+                      <button type="button" data-photo-action="cover" title="Definir como destaque (Card 1/4)" aria-label="Definir foto ${position} como destaque (Card 1/4)" aria-pressed="${index === 0}">${propertyGalleryIcon('star')}</button>
+                      <button type="button" data-photo-action="previous" title="Mover foto ${position} para trás" aria-label="Mover foto ${position} para trás"${index === 0 ? ' disabled' : ''}>${propertyGalleryIcon('chevron-left')}</button>
+                      <button type="button" data-photo-action="next" title="Mover foto ${position} para frente" aria-label="Mover foto ${position} para frente"${position === propGallery.length ? ' disabled' : ''}>${propertyGalleryIcon('chevron-right')}</button>
+                      <button type="button" data-photo-action="remove" title="Remover foto ${position}" aria-label="Remover foto ${position}">${propertyGalleryIcon('x')}</button>
+                    </div>
+                  </div>`;
             }).join('');
+            if (focus) {
+                const card = box.querySelector('[data-photo-key="' + focus.key + '"]');
+                const button = card?.querySelector('[data-photo-action="' + focus.action + '"]:not(:disabled)')
+                    || card?.querySelector('[data-photo-action=cover]');
+                button?.focus({preventScroll:true});
+            }
         }
-        function setPropertyCover(type, id) {
-            if (propSaving) return;
-            propCoverChoice = { type, id };
-            renderPropertyPhotoEditor();
+
+        function updateSavedPropertyGallery(code, images) {
+            const property = crmProps.find(item => item.code === code);
+            if (!property) return;
+            property.images = images;
+            property.photo_url = images[0]?.url || '';
+            property.coverImageId = images[0]?.id ?? null;
+            renderProps();
+        }
+
+        async function movePropertyPhoto(from, to, focus) {
+            if (propSaving || propReordering || from < 0 || to < 0 || to >= propGallery.length || from === to) return;
+            const previous = propGallery.slice();
+            const draft = propGallery;
+            const [item] = draft.splice(from, 1);
+            draft.splice(to, 0, item);
+            renderPropertyPhotoEditor(focus);
+            const code = document.getElementById('prop-edit-id').value;
+            if (!code || draft.some(photo => photo.file)) return;
+
+            propReordering = true;
+            try {
+                const result = await api('/crm/properties/' + code + '/images/order', {
+                    method:'PATCH', body:{image_ids:draft.map(photo => photo.id)}
+                });
+                updateSavedPropertyGallery(code, result.images);
+                if (propGallery === draft) propGallery = result.images;
+            } catch (error) {
+                if (propGallery === draft) {
+                    propGallery = previous;
+                    renderPropertyPhotoEditor(focus);
+                }
+                showToast(error.message);
+            } finally { propReordering = false; }
+        }
+
+        function bindPropertyGalleryControls() {
+            const box = document.getElementById('prop-gallery-editor');
+            const photoCard = element => {
+                const card = element?.closest('[data-photo-key]');
+                return box.contains(card ?? null) ? card : null;
+            };
+            const indexOf = key => propGallery.findIndex(item => propertyPhotoKey(item) === key);
+            const dragSurface = element => element?.closest('[data-photo-drag]');
+            box.onclick = event => {
+                const button = event.target.closest('button[data-photo-action]');
+                if (!button || propSaving || propReordering) return;
+                const key = photoCard(button)?.dataset.photoKey;
+                const from = indexOf(key);
+                const action = button.dataset.photoAction;
+                if (action === 'remove') {
+                    const item = propGallery[from];
+                    if (item?.file) {
+                        URL.revokeObjectURL(item.preview);
+                        propGallery.splice(from, 1);
+                        renderPropertyPhotoEditor();
+                    } else if (item) removePropertyImage(item.id);
+                } else {
+                    const to = action === 'cover' ? 0 : from + (action === 'previous' ? -1 : 1);
+                    movePropertyPhoto(from, to, {key, action});
+                }
+            };
+            let dragOrigin = null;
+            let dropTarget = null;
+            let dragPointer = null;
+
+            function setDropTarget(card) {
+                if (card === dragOrigin) card = null;
+                if (card === dropTarget) return;
+                dropTarget?.classList.remove('is-drop-target');
+                dropTarget = card;
+                dropTarget?.classList.add('is-drop-target');
+            }
+            function clearDrag() {
+                dragOrigin?.classList.remove('is-dragging');
+                dragOrigin = null;
+                dragPointer = null;
+                setDropTarget(null);
+            }
+            function startDrag(element) {
+                if (dragOrigin || propSaving || propReordering || !dragSurface(element)) return false;
+                dragOrigin = photoCard(element);
+                if (!dragOrigin) return false;
+                dragOrigin.classList.add('is-dragging');
+                return true;
+            }
+            function finishDrag(element) {
+                const from = indexOf(dragOrigin?.dataset.photoKey);
+                const to = indexOf(photoCard(element)?.dataset.photoKey);
+                clearDrag();
+                movePropertyPhoto(from, to);
+            }
+
+            box.ondragstart = event => {
+                if (!startDrag(event.target)) return event.preventDefault();
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', dragOrigin.dataset.photoKey);
+            };
+            box.ondragover = event => {
+                if (!dragOrigin || dragPointer !== null) return;
+                const card = photoCard(event.target);
+                setDropTarget(card);
+                if (card) event.preventDefault();
+            };
+            box.ondragleave = event => {
+                if (dropTarget?.contains(event.target) && !dropTarget.contains(event.relatedTarget)) setDropTarget(null);
+            };
+            box.ondrop = event => {
+                event.preventDefault();
+                if (dragPointer === null) finishDrag(event.target);
+            };
+            box.ondragend = () => { if (dragPointer === null) clearDrag(); };
+
+            box.onpointerdown = event => {
+                if (event.pointerType === 'mouse' || !startDrag(event.target)) return;
+                dragPointer = event.pointerId;
+                box.setPointerCapture(event.pointerId);
+            };
+            box.onpointermove = event => {
+                if (dragPointer === event.pointerId) {
+                    setDropTarget(photoCard(document.elementFromPoint(event.clientX, event.clientY)));
+                }
+            };
+            box.onpointerup = event => {
+                if (dragPointer === event.pointerId) finishDrag(document.elementFromPoint(event.clientX, event.clientY));
+            };
+            box.onpointercancel = box.onlostpointercapture = event => {
+                if (dragPointer === event.pointerId) clearDrag();
+            };
         }
         function selectPropertyPhotos(event) {
-            if (propSaving) { event.target.value = ''; return; }
+            if (propSaving || propReordering) { event.target.value = ''; return; }
             const files = Array.from(event.target.files || []);
             event.target.value = '';
-            const slots = 10 - propExistingImages.length - propPendingPhotos.length;
-            if (files.length > slots) showToast(`Limite de 10 fotos. Você pode adicionar mais ${Math.max(0, slots)}.`);
-            for (const file of files.slice(0, Math.max(0, slots))) {
+            const slots = 10 - propGallery.length;
+            if (files.length > slots) showToast(`Limite de 10 fotos. Você pode adicionar mais ${slots}.`);
+            for (const file of files.slice(0, slots)) {
                 const mime = (file.type || '').toLowerCase();
                 const extension = file.name.split('.').pop().toLowerCase();
                 const accepted = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'].includes(mime)
                     || ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'].includes(extension);
-                if (!accepted) {
-                    showToast('Use fotos JPG, PNG, WebP ou HEIC.'); continue;
-                }
-                const item = { id: ++propNextLocalId, file, preview: URL.createObjectURL(file) };
-                propPendingPhotos.push(item);
-                if (!propCoverChoice) propCoverChoice = { type: 'new', id: item.id };
+                if (!accepted) { showToast('Use fotos JPG, PNG, WebP ou HEIC.'); continue; }
+                propGallery.push({id:++propNextLocalId, file, preview:URL.createObjectURL(file)});
             }
             renderPropertyPhotoEditor();
         }
-        function removePendingPropertyPhoto(id) {
-            if (propSaving) return;
-            const index = propPendingPhotos.findIndex(p => p.id === id);
-            if (index < 0) return;
-            URL.revokeObjectURL(propPendingPhotos[index].preview);
-            propPendingPhotos.splice(index, 1);
-            if (propCoverChoice && propCoverChoice.type === 'new' && propCoverChoice.id === id) {
-                propCoverChoice = propExistingImages.length ? {type:'existing', id:propExistingImages[0].id}
-                    : propPendingPhotos.length ? {type:'new', id:propPendingPhotos[0].id} : null;
-            }
-            renderPropertyPhotoEditor();
-        }
-        async function refreshPropertyImageState(code) {
-            const data = await api('/media/properties/' + code + '/images');
-            propExistingImages = data.images || [];
-            const list = await api('/properties');
-            crmProps = list.items || [];
-            const p = crmProps.find(x => x.code === code);
-            if (p) {
-                const currentCover = propExistingImages.find(i => i.cover);
-                if (!propCoverChoice || (propCoverChoice.type === 'existing' && !propExistingImages.some(i => i.id === propCoverChoice.id))) {
-                    propCoverChoice = currentCover ? {type:'existing', id:currentCover.id} : null;
-                }
-            }
-            renderProps();
+        function reconcilePropertyGallery(images) {
+            const current = new Map(images.map(image => [image.id, image]));
+            propGallery = propGallery.flatMap(item => {
+                if (item.file) return [item];
+                const saved = current.get(item.id);
+                current.delete(item.id);
+                return saved ? [saved] : [];
+            }).concat([...current.values()]);
             renderPropertyPhotoEditor();
         }
         async function removePropertyImage(id) {
             const code = document.getElementById('prop-edit-id').value;
-            if (!code || propSaving || !confirm('Remover esta foto permanentemente do imóvel?')) return;
+            if (!code || propSaving || propReordering || !confirm('Remover esta foto permanentemente do imóvel?')) return;
+            const draft = propGallery;
+            propReordering = true;
             try {
-                await api('/media/properties/' + code + '/images/' + id, {method:'DELETE'});
-                if (propCoverChoice && propCoverChoice.type === 'existing' && propCoverChoice.id === id) propCoverChoice = null;
-                await refreshPropertyImageState(code);
+                const {images} = await api('/media/properties/' + code + '/images/' + id, {method:'DELETE'});
+                updateSavedPropertyGallery(code, images);
+                if (propGallery === draft) reconcilePropertyGallery(images);
                 showToast('Foto removida.');
             } catch (error) { showToast(error.message); }
+            finally { propReordering = false; }
         }
         async function optimizePropertyPhoto(file) {
             const {optimizeImage} = await import('./image-optimizer.js?v=4.13.0');
@@ -205,11 +319,10 @@
         }
 
         function fillPropForm(p) {
-            releasePendingPropertyPhotos();
-            propExistingImages = Array.isArray(p?.images) ? p.images.map(i => ({...i})) : [];
-            const existingCover = propExistingImages.find(i => i.cover) || propExistingImages[0];
-            propCoverChoice = existingCover ? {type:'existing', id:existingCover.id} : null;
+            for (const item of propGallery) if (item.file) URL.revokeObjectURL(item.preview);
+            propGallery = (p?.images || []).slice();
             document.getElementById('prop-files').value = '';
+            bindPropertyGalleryControls();
             renderPropertyPhotoEditor();
             const set = (id, v) => document.getElementById(id).value = v;
             set('prop-edit-id', p ? p.code : '');
@@ -233,7 +346,7 @@
 
         async function handleSaveProperty(event) {
             event.preventDefault();
-            if (propSaving) return;
+            if (propSaving || propReordering) return;
             const g = id => document.getElementById(id).value;
             const markdown = syncPropertyDescription();
             if (markdown.length > 2000) { showToast('A descrição pode ter até 2.000 caracteres.'); return; }
@@ -247,35 +360,44 @@
             const button = document.getElementById('prop-save-btn');
             const oldLabel = button.textContent;
             let saved;
+            const draft = propGallery;
+            const pendingPhotos = draft.filter(item => item.file);
             propSaving = true; button.disabled = true; document.getElementById('prop-files').disabled = true;
             try {
-                saved = editId
-                    ? await api('/properties/' + editId, { method: 'PATCH', body })
-                    : await api('/properties', { method: 'POST', body });
-                document.getElementById('prop-edit-id').value = saved.code;
-                const uploadedIds = new Map();
-                for (const pending of [...propPendingPhotos]) {
-                    button.textContent = `Otimizando e enviando foto ${uploadedIds.size + 1} / ${propPendingPhotos.length}…`;
+                if (!editId) saved = await api('/properties', {method:'POST', body});
+                else if (!pendingPhotos.length && draft.length) {
+                    saved = await api('/crm/properties/' + editId, {
+                        method:'PUT', body:{...body,image_ids:draft.map(item => item.id)}
+                    });
+                } else saved = await api('/properties/' + editId, {method:'PATCH', body});
+                if (propGallery === draft) document.getElementById('prop-edit-id').value = saved.code;
+                for (const [index, pending] of pendingPhotos.entries()) {
+                    button.textContent = `Otimizando e enviando foto ${index + 1} / ${pendingPhotos.length}…`;
                     const blob = await optimizePropertyPhoto(pending.file);
-                    const created = await sendPropertyImage(saved.code, blob);
-                    uploadedIds.set(pending.id, created.id);
-                    if (propCoverChoice?.type === 'new' && propCoverChoice.id === pending.id) {
-                        propCoverChoice = {type:'existing', id:created.id};
-                    }
+                    draft[draft.indexOf(pending)] = await sendPropertyImage(saved.code, blob);
                     URL.revokeObjectURL(pending.preview);
-                    propPendingPhotos = propPendingPhotos.filter(i => i.id !== pending.id);
                 }
-                let coverId = null;
-                if (propCoverChoice?.type === 'existing') coverId = propCoverChoice.id;
-                if (propCoverChoice?.type === 'new') coverId = uploadedIds.get(propCoverChoice.id);
-                if (coverId) await api('/media/properties/' + saved.code + '/images/' + coverId, {method:'PATCH', body:{cover:true}});
-                propCoverChoice = null;
-                await refreshPropertyImageState(saved.code);
+                if (pendingPhotos.length) {
+                    const ordered = await api('/crm/properties/' + saved.code + '/images/order', {
+                        method:'PATCH', body:{image_ids:draft.map(item => item.id)}
+                    });
+                    saved.images = ordered.images;
+                    saved.photo_url = ordered.images[0]?.url || '';
+                    saved.coverImageId = ordered.images[0]?.id ?? null;
+                }
+                upsertBy(crmProps, saved, 'code');
+                renderProps();
+                if (propGallery !== draft) return;
                 closeModal('property-modal');
                 showToast(editId ? `${saved.code} atualizado!` : `Imóvel cadastrado com o código ${saved.code}!`);
             } catch (e) {
                 if (saved?.code) {
-                    try { await refreshPropertyImageState(saved.code); } catch (refreshError) { console.error(refreshError); }
+                    try {
+                        const {images} = await api('/media/properties/' + saved.code + '/images');
+                        upsertBy(crmProps, saved, 'code');
+                        updateSavedPropertyGallery(saved.code, images);
+                        if (propGallery === draft) reconcilePropertyGallery(images);
+                    } catch (refreshError) { console.error(refreshError); }
                     showToast('Dados salvos, mas a galeria não foi concluída. ' + e.message + ' Reabra ou tente salvar novamente.');
                 } else showToast(e.message);
             } finally {

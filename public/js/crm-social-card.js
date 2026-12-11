@@ -12,11 +12,13 @@
 
         async function loadSocialPhotos(property) {
             const album = Array.isArray(property.images) ? property.images : [];
-            const urls = [property.photo_url, ...album.map(image => image.url)]
-                .map(url => String(url ?? '').trim())
-                .filter(url => /^\/api\/media\/file\/properties\/\d+\/[0-9a-f-]{36}\.(?:webp|jpg)$/i.test(url));
-            const photos = await Promise.all([...new Set(urls)].slice(0, 4).map(loadCanvasImageSafe));
-            return photos.filter(Boolean);
+            const propertyId = Number(property.code.slice(4));
+            const photos = await Promise.all(album.slice(0, 4).map(({url}) => {
+                const match = /^\/api\/media\/file\/properties\/(\d+)\/[0-9a-f-]{36}\.(?:webp|jpg)$/i.exec(url);
+                return match && Number(match[1]) === propertyId ? loadCanvasImageSafe(url) : null;
+            }));
+            if (!photos[0]) throw new Error('A foto de destaque está indisponível.');
+            return [photos[0], ...photos.slice(1).filter(Boolean)];
         }
 
         function socialCardFeatures(property) {
@@ -144,6 +146,10 @@
         async function downloadPropertySocialCard(code, btnEl) {
             const p = crmProps.find(item => item.code === code);
             if (!p) return;
+            if (!p.images?.length) {
+                showToast('Adicione uma foto ao imóvel antes de salvar o card.');
+                return;
+            }
 
             if (btnEl) {
                 btnEl.disabled = true;
@@ -218,27 +224,7 @@
                 const tileSide = (imgW - 2 * tileGap) / 3;
                 const imgH = mediaHeight - (thumbnails.length ? tileSide + rowGap : 0);
 
-                if (photoImg) {
-                    drawSocialCoverImage(ctx, photoImg, imgX, imgY, imgW, imgH, 32);
-                } else {
-                    ctx.save();
-                    drawSocialRoundedRect(ctx, imgX, imgY, imgW, imgH, 32);
-                    ctx.clip();
-                    const grad = ctx.createLinearGradient(imgX, imgY, imgX + imgW, imgY + imgH);
-                    grad.addColorStop(0, brand);
-                    grad.addColorStop(1, color('moss-dark'));
-                    ctx.fillStyle = grad;
-                    ctx.fillRect(imgX, imgY, imgW, imgH);
-
-                    ctx.textAlign = 'center';
-                    ctx.fillStyle = color('sand');
-                    ctx.font = '700 30px ' + headingFont;
-                    ctx.fillText('Yolanda Transações Imobiliárias', W / 2, imgY + imgH / 2 - 10);
-                    ctx.fillStyle = color('sand-border');
-                    ctx.font = '600 22px ' + bodyFont;
-                    ctx.fillText(eyebrow, W / 2, imgY + imgH / 2 + 28, imgW - 80);
-                    ctx.restore();
-                }
+                drawSocialCoverImage(ctx, photoImg, imgX, imgY, imgW, imgH, 32);
 
                 ctx.strokeStyle = color('sand-border');
                 ctx.lineWidth = 3;
