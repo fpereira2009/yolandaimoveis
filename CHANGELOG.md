@@ -7,6 +7,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 Nenhuma alteração pendente registrada.
 
+## [4.16.3] - 2026-12-11
+
+- Destaca a miniatura arrastada em Terracota suave e o destino em Musgo suave. O destaque some ao soltar ou cancelar, preserva as dimensões dos cartões e respeita a preferência por movimento reduzido.
+
 ## [4.16.2] - 2026-12-10
 
 - Alinha destaque, anterior, próximo e remover numa única linha, preservando a largura e as colunas da galeria. A própria miniatura continua disponível para arrastar com mouse ou toque.

@@ -148,17 +148,16 @@
 
         function bindPropertyGalleryControls() {
             const box = document.getElementById('prop-gallery-editor');
-            const photoKey = element => element?.closest('[data-photo-key]')?.dataset.photoKey;
+            const photoCard = element => {
+                const card = element?.closest('[data-photo-key]');
+                return box.contains(card ?? null) ? card : null;
+            };
             const indexOf = key => propGallery.findIndex(item => propertyPhotoKey(item) === key);
             const dragSurface = element => element?.closest('[data-photo-drag]');
-            const moveToTarget = (key, target) => {
-                const destination = target && box.contains(target) ? indexOf(photoKey(target)) : -1;
-                if (key) movePropertyPhoto(indexOf(key), destination);
-            };
             box.onclick = event => {
                 const button = event.target.closest('button[data-photo-action]');
                 if (!button || propSaving || propReordering) return;
-                const key = photoKey(button);
+                const key = photoCard(button)?.dataset.photoKey;
                 const from = indexOf(key);
                 const action = button.dataset.photoAction;
                 if (action === 'remove') {
@@ -173,32 +172,73 @@
                     movePropertyPhoto(from, to, {key, action});
                 }
             };
-            let draggedKey;
-            let touch;
+            let dragOrigin = null;
+            let dropTarget = null;
+            let dragPointer = null;
+
+            function setDropTarget(card) {
+                if (card === dragOrigin) card = null;
+                if (card === dropTarget) return;
+                dropTarget?.classList.remove('is-drop-target');
+                dropTarget = card;
+                dropTarget?.classList.add('is-drop-target');
+            }
+            function clearDrag() {
+                dragOrigin?.classList.remove('is-dragging');
+                dragOrigin = null;
+                dragPointer = null;
+                setDropTarget(null);
+            }
+            function startDrag(element) {
+                if (dragOrigin || propSaving || propReordering || !dragSurface(element)) return false;
+                dragOrigin = photoCard(element);
+                if (!dragOrigin) return false;
+                dragOrigin.classList.add('is-dragging');
+                return true;
+            }
+            function finishDrag(element) {
+                const from = indexOf(dragOrigin?.dataset.photoKey);
+                const to = indexOf(photoCard(element)?.dataset.photoKey);
+                clearDrag();
+                movePropertyPhoto(from, to);
+            }
+
             box.ondragstart = event => {
-                if (!dragSurface(event.target) || propSaving || propReordering) return event.preventDefault();
-                draggedKey = photoKey(event.target);
+                if (!startDrag(event.target)) return event.preventDefault();
                 event.dataTransfer.effectAllowed = 'move';
-                event.dataTransfer.setData('text/plain', draggedKey);
+                event.dataTransfer.setData('text/plain', dragOrigin.dataset.photoKey);
             };
-            box.ondragover = event => { if (draggedKey && photoKey(event.target)) event.preventDefault(); };
+            box.ondragover = event => {
+                if (!dragOrigin || dragPointer !== null) return;
+                const card = photoCard(event.target);
+                setDropTarget(card);
+                if (card) event.preventDefault();
+            };
+            box.ondragleave = event => {
+                if (dropTarget?.contains(event.target) && !dropTarget.contains(event.relatedTarget)) setDropTarget(null);
+            };
             box.ondrop = event => {
                 event.preventDefault();
-                moveToTarget(draggedKey, event.target);
-                draggedKey = null;
+                if (dragPointer === null) finishDrag(event.target);
             };
-            box.ondragend = () => { draggedKey = null; };
+            box.ondragend = () => { if (dragPointer === null) clearDrag(); };
+
             box.onpointerdown = event => {
-                if (event.pointerType === 'mouse' || !dragSurface(event.target) || propSaving || propReordering) return;
-                touch = {id:event.pointerId, key:photoKey(event.target)};
+                if (event.pointerType === 'mouse' || !startDrag(event.target)) return;
+                dragPointer = event.pointerId;
                 box.setPointerCapture(event.pointerId);
             };
-            box.onpointerup = event => {
-                if (touch?.id !== event.pointerId) return;
-                moveToTarget(touch.key, document.elementFromPoint(event.clientX, event.clientY));
-                touch = null;
+            box.onpointermove = event => {
+                if (dragPointer === event.pointerId) {
+                    setDropTarget(photoCard(document.elementFromPoint(event.clientX, event.clientY)));
+                }
             };
-            box.onpointercancel = box.onlostpointercapture = () => { touch = null; };
+            box.onpointerup = event => {
+                if (dragPointer === event.pointerId) finishDrag(document.elementFromPoint(event.clientX, event.clientY));
+            };
+            box.onpointercancel = box.onlostpointercapture = event => {
+                if (dragPointer === event.pointerId) clearDrag();
+            };
         }
         function selectPropertyPhotos(event) {
             if (propSaving || propReordering) { event.target.value = ''; return; }

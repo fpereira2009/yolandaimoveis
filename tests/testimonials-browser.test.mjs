@@ -1248,18 +1248,37 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         const cards=()=>[...box.querySelectorAll('[data-photo-key]')];
         cards()[3].querySelector('[data-photo-action=cover]').click();
         cards()[0].querySelector('[data-photo-action=next]').click();
-        const dragAndDrop=(source,target)=>{
-          const transfer=new DataTransfer();
-          source.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:transfer}));
-          target.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer}));
-        };
-        dragAndDrop(cards()[1].querySelector('img'),cards()[4]);
+        const drag=(type,target,transfer,relatedTarget=null)=>target.dispatchEvent(
+          new DragEvent(type,{bubbles:true,cancelable:true,dataTransfer:transfer,relatedTarget}));
+        const source=cards()[1];
+        const target=cards()[4];
+        const size=card=>[card.offsetWidth,card.offsetHeight];
+        const sizesBefore=[size(source),size(target)];
+        const transfer=new DataTransfer();
+        drag('dragstart',source.querySelector('img'),transfer);
+        drag('dragover',target.querySelector('img'),transfer);
+        const visual=[getComputedStyle(source),getComputedStyle(target)].map(style=>[
+          style.backgroundColor,style.borderTopColor,style.borderTopStyle,style.transitionDuration
+        ]);
+        const dragSizeUnchanged=JSON.stringify(sizesBefore)===JSON.stringify([size(source),size(target)]);
+        drag('dragleave',target.querySelector('img'),transfer,box);
+        const targetClearedOnLeave=source.classList.contains('is-dragging') && !target.classList.contains('is-drop-target');
+        drag('dragover',target,transfer);
+        drag('dragend',source.querySelector('img'),transfer);
+        const statesAfterCancel=box.querySelectorAll('.is-dragging,.is-drop-target').length;
+
+        drag('dragstart',source.querySelector('img'),transfer);
+        drag('dragover',target,transfer);
+        drag('drop',target,transfer);
+        const statesAfterDrop=box.querySelectorAll('.is-dragging,.is-drop-target').length;
+        const colorsAfterDrop=cards().map(card=>getComputedStyle(card).backgroundColor);
         const modal=document.getElementById('property-modal');
         const controls=[...box.querySelectorAll('.crm-gallery-controls')];
         const stars=[...box.querySelectorAll('button[data-photo-action=cover]')];
         const tracks=getComputedStyle(box).gridTemplateColumns.split(' ').map(parseFloat);
         const card=cards()[0].getBoundingClientRect();
         return {
+          visual,dragSizeUnchanged,targetClearedOnLeave,statesAfterDrop,statesAfterCancel,colorsAfterDrop,
           badges:[...box.querySelectorAll('.crm-gallery-badge')].map(el=>el.textContent),
           order:propGallery.map(photo=>photo.id),
           columns:tracks.length,
@@ -1293,6 +1312,13 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       assert.deepEqual(layout.badges,['★ Destaque (Card 1/4)','Card 2/4','Card 3/4','Card 4/4','5','6','7','8','9','10']);
       assert.deepEqual(layout.order,[1,2,3,5,4,6,7,8,9,10]);
       assert.equal(layout.columns,width<640?2:3);
+      assert.deepEqual(layout.visual,[
+        ['rgb(249, 236, 232)','rgb(200, 109, 81)','solid','0s'],
+        ['rgb(235, 240, 238)','rgb(44, 74, 62)','dashed','0s'],
+      ]);
+      assert.ok(layout.dragSizeUnchanged && layout.targetClearedOnLeave);
+      assert.deepEqual([layout.statesAfterDrop,layout.statesAfterCancel],[0,0]);
+      assert.ok(layout.colorsAfterDrop.every(color=>color==='rgb(245, 242, 235)'));
       assert.deepEqual(layout.stars.map(([,pressed,fill])=>[pressed,fill]),
         [['true','rgb(200, 109, 81)'], ...Array.from({length:9},()=>['false','none'])]);
       assert.ok(layout.stars.every(([title])=>title==='Definir como destaque (Card 1/4)'));
@@ -1307,15 +1333,25 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
             return {x:Math.round(rect.x+rect.width/2),y:Math.round(rect.y+rect.height/2)};
           });
         })()`);
-        await command('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[points[0]]});
-        await command('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[points[1]]});
-        await command('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-        assert.deepEqual(await evaluate('propGallery.map(photo=>photo.id)'),[2,1,3,5,4,6,7,8,9,10]);
+        for (const type of ['touchCancel','touchEnd']) {
+          await command('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[points[0]]});
+          await command('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[points[1]]});
+          const active = await evaluate(`['.is-dragging','.is-drop-target'].map(selector=>{
+            const card=document.querySelector('#prop-gallery-editor '+selector);
+            return card && [card.dataset.photoKey,getComputedStyle(card).backgroundColor];
+          })`);
+          assert.deepEqual(active,[['saved-2','rgb(249, 236, 232)'],['saved-1','rgb(235, 240, 238)']]);
+          await command('Input.dispatchTouchEvent',{type,touchPoints:[]});
+          assert.equal(await evaluate("document.querySelectorAll('#prop-gallery-editor :is(.is-dragging,.is-drop-target)').length"),0);
+          assert.ok(await evaluate("[...document.querySelectorAll('#prop-gallery-editor .crm-gallery-photo')].every(card=>getComputedStyle(card).backgroundColor==='rgb(245, 242, 235)')"));
+          const order = type==='touchCancel' ? [1,2,3,5,4,6,7,8,9,10] : [2,1,3,5,4,6,7,8,9,10];
+          assert.deepEqual(await evaluate('propGallery.map(photo=>photo.id)'),order);
+        }
         await command('Emulation.setTouchEmulationEnabled',{enabled:false});
-        cardTest.diagnostic('390px arraste por toque validado diretamente pela miniatura');
+        cardTest.diagnostic('390px Pointer Events: Terracota na origem, Musgo no alvo e limpeza ao soltar ou cancelar');
       }
       await evaluate("closeModal('property-modal')");
-      cardTest.diagnostic(width+'px galeria com badges e arraste HTML5 · '+layout.columns+' colunas · card '+layout.cardWidth+' px · botões '+JSON.stringify(layout.buttonSizes));
+      cardTest.diagnostic(width+'px HTML5: cores de origem e alvo, limpeza e dimensões estáveis · card '+layout.cardWidth+' px');
     }
     await command('Page.setDownloadBehavior',{behavior:'default'});
   });
