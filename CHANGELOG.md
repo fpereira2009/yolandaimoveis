@@ -5,6 +5,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Unreleased]
 
+Nenhuma alteração pendente registrada.
+
+## [4.15.9] - 2026-12-10
+
+- O botão «Enviar no WhatsApp» dos artigos abre o seletor de destinatário para compartilhar com terceiros e preenche a mensagem com o título e a URL canônica do artigo. O botão «Conversar sobre este tema» continua direcionado à corretora.
+
+## [4.15.8] - 2026-12-08
+
 ### EXP · Prateleira
 
 - Estabiliza a verificação de hover do filtro Comprar no Chromium aguardando a transição CSS e conferindo a cor final, a área de toque e a responsividade.

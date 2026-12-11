@@ -161,6 +161,8 @@ export async function articlePage({env,params}) {
     if (!article) return unavailable(env);
     const path = '/blog/' + article.slug;
     const canonical = origin + path;
+    const shareMessage = `Olha este artigo do blog da Yolanda Imóveis: "${article.titulo}" — ${canonical}`;
+    const shareUrl = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(shareMessage);
     const recent = await publicArticles(env,{limit:2,exclude:article.slug});
     const codes = JSON.parse(article.imoveis_relacionados);
     const related = codes.length ? (await (await publicProperties(env)).json()).items
@@ -185,7 +187,7 @@ export async function articlePage({env,params}) {
       (article.capa_legenda ? '<figcaption class="mt-2 text-xs italic text-center">' + esc(article.capa_legenda) + '</figcaption>' : '') + '</figure>' +
       '<div class="blog-prose prose-yolanda">' + article.corpo_html + '</div>' +
       '<div class="space-y-6 pt-4 border-t border-sand-border"><p class="text-sm text-moss"><strong class="font-heading">Iêda Holanda</strong> • Corretora de Imóveis • CRECI-RJ 112406</p><div class="flex flex-wrap items-center gap-2"><p>Compartilhar este artigo:</p>' +
-      '<a class="' + articleShareClass + '" data-blog-share="whatsapp" href="' + esc(contact(canonical)) + '" target="_blank" rel="noopener noreferrer">' +
+      '<a class="' + articleShareClass + '" data-blog-share="whatsapp" href="' + esc(shareUrl) + '" target="_blank" rel="noopener noreferrer">' +
       '<i data-lucide="send" class="w-4 h-4 text-terracotta" aria-hidden="true"></i><span>Enviar no WhatsApp</span></a>' +
       '<button type="button" class="' + articleShareClass + '" data-blog-share="copy_link" data-url="' + esc(canonical) + '">' +
       '<i data-lucide="link" class="w-4 h-4 text-terracotta" aria-hidden="true"></i><span>Copiar link</span></button></div><p role="status" data-blog-status></p>' +
