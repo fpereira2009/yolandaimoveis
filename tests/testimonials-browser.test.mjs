@@ -18,6 +18,7 @@ const chrome = [
   '/usr/bin/google-chrome', '/usr/bin/chromium'
 ].find(path => path && existsSync(path));
 const publicRoot = new URL('../public/', import.meta.url);
+const packageVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const socialPhotos = [
   [960,480,[66,123,169]], [240,480,[188,89,86]], [480,240,[92,138,87]],
   [360,360,[125,101,163]], [320,240,[175,123,55]],
@@ -826,7 +827,9 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     await evaluate("document.getElementById('crm-report-expand').click()");
     assert.deepEqual(await collapseState(),[4,false,false]);
     assert.ok(await evaluate("!!document.querySelector('#crm-report-refresh .lucide-refresh-cw') && !!document.querySelector('#crm-report-pdf .lucide-file-chart-column')"));
-    assert.match(await evaluate("document.getElementById('crm-environment').textContent"),/EXP.*4\.14\.0.*GA4 sintético/);
+    const environmentLabel = await evaluate("document.getElementById('crm-environment').textContent");
+    assert.match(environmentLabel, /EXP.*GA4 sintético/);
+    assert.ok(environmentLabel.includes('App ' + packageVersion + ' ·'));
     assert.match(await evaluate("document.getElementById('crm-report-data').textContent"),/Estoque baixo/);
     const executive=await evaluate("(() => { const section=document.querySelector('.crm-week-summary'); const grid=document.querySelector('.web-executive-kpis'); return {title:section.querySelector('h2').textContent, eyebrow:section.querySelector('.web-executive-eyebrow').textContent, period:section.querySelector('.web-executive-period').textContent, scope:section.querySelector('.web-executive-scope').textContent, reading:[...section.querySelectorAll('ol strong')].map(el=>el.textContent), labels:[...grid.querySelectorAll('dt')].map(el=>el.textContent), sources:[...grid.querySelectorAll('.web-executive-source')].map(el=>el.textContent), deltas:grid.querySelectorAll('.web-executive-delta').length, cols:getComputedStyle(grid).gridTemplateColumns.split(' ').length, boxes:getComputedStyle(section.querySelector('.web-executive-overview')).gridTemplateColumns.split(' ').length, contact:grid.querySelector('.web-executive-kpi-contact dt').textContent, looks:[getComputedStyle(section.querySelector('.web-executive-eyebrow')).color,getComputedStyle(section.querySelector('h2')).color,getComputedStyle(section.querySelector('.web-executive-card')).backgroundColor,getComputedStyle(section.querySelector('.web-executive-card')).borderColor]}; })()");
     assert.equal(executive.title,'Resumo Executivo e Semáforo');
@@ -1250,7 +1253,21 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
       }
       assert.deepEqual(await articleButtonStyle('[data-blog-cta]'),contactModel);
       assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
-      t.diagnostic(width+ 'px localhost: modelos do artigo com paridade de estilos e sem overflow');
+      const whatsapp = await evaluate(`(() => {
+        const share = document.querySelector('[data-blog-share=whatsapp]');
+        const direct = document.querySelector('[data-blog-cta]');
+        const floating = document.querySelector('[data-contact-origin=floating_button]');
+        return {share:share.href, direct:direct.href, floating:floating.href,
+          target:share.target, rel:share.rel, label:share.textContent.trim(),
+          height:share.offsetHeight, canonical:document.querySelector('link[rel=canonical]').href};
+      })()`);
+      const message = `Olha este artigo do blog da Yolanda Imóveis: "${article.titulo}" — ${whatsapp.canonical}`;
+      assert.equal(whatsapp.share, 'https://api.whatsapp.com/send?text=' + encodeURIComponent(message));
+      assert.match(whatsapp.direct, /^https:\/\/wa\.me\/5524999040775\?text=/);
+      assert.match(whatsapp.floating, /^https:\/\/wa\.me\/5524999040775(?:\?|$)/);
+      assert.deepEqual([whatsapp.target,whatsapp.rel,whatsapp.label], ['_blank','noopener noreferrer','Enviar no WhatsApp']);
+      assert.ok(whatsapp.height >= 44);
+      t.diagnostic(width + 'px localhost: compartilhamento sem destinatário fixo, atendimento direto e estilos preservados');
     }
   }
   if (process.env.YTI_CHECK_EXP_CRM === '1') {
@@ -1467,8 +1484,12 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
     const hover = async selector => {
       const {x,y} = await evaluate("(() => {const el=document.querySelector("+JSON.stringify(selector)+");el.scrollIntoView({block:'center',behavior:'instant'});const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()");
       await command('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
-      await until(() => evaluate("document.querySelector("+JSON.stringify(selector)+").matches(':hover')"));
-      await delay(200);
+      await until(() => evaluate(`(() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        return el.matches(':hover') && !el.getAnimations().some(animation =>
+          animation instanceof CSSTransition && (animation.pending || animation.playState === 'running')
+        );
+      })()`));
     };
     const clearHover = async () => {
       await command('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
@@ -1489,7 +1510,14 @@ test('Prateleira no Chromium headless: layout, teclado, toque, cache, eventos e 
         homeSelected = await filterStyle('[data-fin=Todos]');
         await hover('[data-fin=Comprar]');
         homeHovered = await filterStyle('[data-fin=Comprar]');
-        assert.notEqual(homeHovered[8],homeFilter[8]);
+        assert.equal(homeFilter[8], 'rgb(245, 242, 235)', width + 'px Comprar em repouso (Areia)');
+        assert.equal(homeHovered[8], 'rgb(235, 240, 238)', width + 'px Comprar sob o ponteiro (Musgo suave)');
+        assert.ok(await evaluate(`(() => {
+          const button = document.querySelector('[data-fin=Comprar]');
+          const {width, height} = button.getBoundingClientRect();
+          return button.matches(':hover') && width >= 44 && height >= 44;
+        })()`), width + 'px Comprar mantém hover e alvo de 44 × 44 px');
+        t.diagnostic(width + 'px Comprar: ' + homeFilter[8] + ' → ' + homeHovered[8]);
         await clearHover();
         await until(() => evaluate("!!document.querySelector('#blog-track [data-blog-cover] img')"));
         await evaluate("document.querySelector('#blog-track [data-blog-cover] img').loading = 'eager'");
