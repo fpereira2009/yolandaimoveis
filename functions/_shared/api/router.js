@@ -11,7 +11,7 @@ import {publicProperties,publicContact} from './public.js';
 import {crmAnalytics,crmToday} from './analytics.js';
 import {crmWebIntelligence,webAnalyticsVersion} from './web-intelligence.js';
 import {respondMeuDia} from './meu-dia.js';
-import {mediaEnabled,propertyImageMap} from '../property-media.js';
+import {mediaEnabled,propertyImageMap,reorderPropertyGallery} from '../property-media.js';
 // ---------- Roteador ----------
 export async function onRequest({ request, env, params }) {
   try {
@@ -42,7 +42,8 @@ export async function onRequest({ request, env, params }) {
       if (parts[2] === 'today') return await crmToday(env);
       if (['funnel','demand','showcase'].includes(parts[2])) return await crmAnalytics(env,request);
     }
-    const [res, id, sub] = parts;
+    const resource = parts[0] === 'crm' && parts[1] === 'properties' ? parts.slice(1) : parts;
+    const [res, id, sub] = resource;
     if (blog && parts.length <= 2) return await respondBlog(env, res, id, method, body, request);
     // Diagnóstico autenticado: mesma regra de disputa para ambos os ambientes;
     // MEDIA_ENV controla apenas a disponibilidade da integração R2.
@@ -74,15 +75,25 @@ export async function onRequest({ request, env, params }) {
       }
     }
     if (res === 'properties') {
+      if (method === 'PATCH' && id && sub === 'images' && resource[3] === 'order' && resource.length === 4) {
+        const images = await reorderPropertyGallery(env, parseId(id, 0, 'YTI'), body.image_ids);
+        return json({images});
+      }
+      if (resource.length > 2) throw new HttpError(404, 'Rota não encontrada.');
       if (!id) {
         if (method === 'GET') {
           const rows = (await env.DB.prepare('SELECT * FROM properties WHERE deleted_at IS NULL ORDER BY id DESC').all()).results;
           const galleries = await propertyImageMap(env);
           return json({ items: rows.map(r => propOut(r, galleries.get(r.id) || [], env)) });
         }
-        if (method === 'POST') return json(await insertProperty(env, await propValues(body, { defaults: true })), 201);
+        if (method === 'POST') {
+          if (body.image_ids !== undefined && (!Array.isArray(body.image_ids) || body.image_ids.length)) {
+            throw new HttpError(400, 'Cadastre o imóvel antes de enviar suas fotos.');
+          }
+          return json(await insertProperty(env, await propValues(body, { defaults: true })), 201);
+        }
       } else if (!sub) {
-        if (method === 'PATCH') return json(await patchProperty(env, parseId(id, 0, 'YTI'), body));
+        if (method === 'PATCH' || method === 'PUT') return json(await patchProperty(env, parseId(id, 0, 'YTI'), body));
         if (method === 'DELETE') return json(await deletePropertyWithMedia(env, parseId(id, 0, 'YTI')));
       }
     }

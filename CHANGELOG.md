@@ -7,6 +7,24 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 Nenhuma alteração pendente registrada.
 
+## [4.16.3] - 2026-12-11
+
+- Destaca a miniatura arrastada em Terracota suave e o destino em Musgo suave. O destaque some ao soltar ou cancelar, preserva as dimensões dos cartões e respeita a preferência por movimento reduzido.
+
+## [4.16.2] - 2026-12-10
+
+- Alinha destaque, anterior, próximo e remover numa única linha, preservando a largura e as colunas da galeria. A própria miniatura continua disponível para arrastar com mouse ou toque.
+
+## [4.16.1] - 2026-12-10
+
+- Compacta os controles da galeria em botões de 44 × 44 px. A estrela indica a foto de destaque, e o ícone de arraste ou a própria miniatura permitem reordenar o álbum com mouse ou toque.
+
+## [4.16.0] - 2026-12-10
+
+- Numera as fotos da galeria, identifica as quatro que compõem o card do Instagram e permite ordenar por setas, destaque ou arraste.
+- Salva a ordem e a capa em uma única transação de metadados. A galeria do CRM, a Vitrine, a ficha pública e o card usam a mesma ordem. A operação de ordenação preserva os objetos do R2 e dispensa migrations.
+- Bloqueia a exportação de imóveis sem fotos e mantém a capa e a sequência do álbum ao exportar com até três miniaturas.
+
 ## [4.15.9] - 2026-12-10
 
 - O botão «Enviar no WhatsApp» dos artigos abre o seletor de destinatário para compartilhar com terceiros e preenche a mensagem com o título e a URL canônica do artigo. O botão «Conversar sobre este tema» continua direcionado à corretora.

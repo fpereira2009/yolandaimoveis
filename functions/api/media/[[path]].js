@@ -2,7 +2,7 @@
 // GET /api/media/file/properties/:id/:uuid.webp          (público)
 // GET|PUT /api/media/properties/:code/images             (CRC / Access)
 // PATCH|DELETE /api/media/properties/:code/images/:id    (CRC / Access)
-import { mediaEnabled, mediaPath, parsePropertyCode, propertyImageRows, serializeImage } from '../../_shared/property-media.js';
+import { mediaEnabled, mediaPath, parsePropertyCode, propertyImageRows, serializeImage, reorderPropertyGallery } from '../../_shared/property-media.js';
 import { authenticate } from '../../_shared/access-auth.js';
 import { verifyWriteOrigin, readJson } from '../../_shared/request-guards.js';
 import {renderMarkdown} from '../../../public/js/blog-markdown.js';
@@ -141,14 +141,15 @@ async function upload(env, propertyId, request) {
     const result = await env.DB.prepare(
       `INSERT INTO property_images (property_id, object_key, content_type, size_bytes, position,
          is_cover, created_at, thumb_key, width, height, thumb_width, thumb_height)
-       SELECT p.id,?,?,?,?,?,?,?,?,?,?,? FROM properties p
-       WHERE p.id = ? AND p.deleted_at IS NULL RETURNING *`
-    ).bind(key, mainMime, full.byteLength,
-      images.length ? Math.max(...images.map(i=>i.position))+1 : 0,
-      images.length ? 0 : 1, new Date().toISOString(),thumbKey,
+       SELECT p.id,?,?,?,
+         COALESCE((SELECT MAX(position) FROM property_images WHERE property_id = p.id), 0) + 1,
+         NOT EXISTS (SELECT 1 FROM property_images WHERE property_id = p.id),?,?,?,?,?,?
+       FROM properties p WHERE p.id = ? AND p.deleted_at IS NULL
+         AND (SELECT COUNT(*) FROM property_images WHERE property_id = p.id) < 10 RETURNING *`
+    ).bind(key, mainMime, full.byteLength, new Date().toISOString(),thumbKey,
       dims?.w||null,dims?.h||null,dims?.tw||null,dims?.th||null,
       propertyId).first();
-    if (!result) throw new ApiError(409, 'Imóvel excluído durante o upload.');
+    if (!result) throw new ApiError(409, 'Imóvel excluído ou limite de fotos atingido durante o upload.');
     return json({item:serializeImage(result,env), images:(await propertyImageRows(env,propertyId)).map(r=>serializeImage(r,env))},201);
   } catch(error) {
     // Compensação por falha R2 ou D1. IDs novos e imutáveis evitam sobrescrita acidental.
@@ -160,13 +161,9 @@ async function upload(env, propertyId, request) {
   }
 }
 async function setCover(env, propertyId, imageId) {
-  const image = await env.DB.prepare('SELECT id FROM property_images WHERE id = ? AND property_id = ?').bind(imageId, propertyId).first();
-  if (!image) throw new ApiError(404, 'Imagem não encontrada.');
-  await env.DB.batch([
-    env.DB.prepare('UPDATE property_images SET is_cover = 0 WHERE property_id = ? AND is_cover = 1').bind(propertyId),
-    env.DB.prepare('UPDATE property_images SET is_cover = 1 WHERE id = ? AND property_id = ?').bind(imageId, propertyId),
-  ]);
-  return json({ images: (await propertyImageRows(env, propertyId)).map(r => serializeImage(r, env)) });
+  const ids = (await propertyImageRows(env, propertyId)).map(row => row.id);
+  if (!ids.includes(imageId)) throw new ApiError(404, 'Imagem não encontrada.');
+  return json({images: await reorderPropertyGallery(env, propertyId, [imageId, ...ids.filter(id => id !== imageId)])});
 }
 async function removeImage(env, propertyId, imageId) {
   const image = await env.DB.prepare('SELECT * FROM property_images WHERE id = ? AND property_id = ?').bind(imageId, propertyId).first();
@@ -179,6 +176,11 @@ async function removeImage(env, propertyId, imageId) {
     env.DB.prepare(`UPDATE property_images SET is_cover = 1
       WHERE property_id = ? AND id = (SELECT id FROM property_images WHERE property_id = ? ORDER BY position, id LIMIT 1)
       AND NOT EXISTS (SELECT 1 FROM property_images WHERE property_id = ? AND is_cover = 1)`).bind(propertyId, propertyId, propertyId),
+    env.DB.prepare(`WITH ranked AS MATERIALIZED (
+      SELECT id, ROW_NUMBER() OVER (ORDER BY is_cover DESC, position ASC, id ASC) AS rank
+      FROM property_images WHERE property_id = ?
+    ) UPDATE property_images SET position = (SELECT rank FROM ranked WHERE ranked.id = property_images.id)
+      WHERE property_id = ?`).bind(propertyId, propertyId),
   ]);
   return json({ images: (await propertyImageRows(env, propertyId)).map(r => serializeImage(r, env)) });
 }

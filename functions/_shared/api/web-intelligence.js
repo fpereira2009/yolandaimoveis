@@ -1,7 +1,7 @@
 import {openGa4Report, unquote} from './analytics.js';
 import {HttpError, json, leadCode} from './common.js';
 
-export const webAnalyticsVersion = '4.15.9';
+export const webAnalyticsVersion = '4.16.3';
 const zone = 'America/Sao_Paulo';
 const ttl = 30 * 60_000;
 const cooldown = 60_000;
